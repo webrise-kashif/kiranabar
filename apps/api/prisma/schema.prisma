@@ -94,13 +94,15 @@ model RefreshToken {
 /// (parent/children). See docs/database.md for why this was chosen over a
 /// flat structure or a separate closure table.
 model Collection {
-  id          String         @id @default(uuid(7))
+  id          String           @id @default(uuid(7))
   name        String
-  slug        String         @unique
+  slug        String           @unique
   description String?
   status      CollectionStatus @default(DRAFT)
+  /// Shown on the store's collection tiles; typically from POST /uploads/images.
+  imageUrl    String?          @map("image_url")
 
-  parentId String?    @map("parent_id")
+  parentId String?      @map("parent_id")
   parent   Collection?  @relation("CollectionHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
   children Collection[] @relation("CollectionHierarchy")
 
@@ -137,7 +139,7 @@ model Product {
 
   status ProductStatus @default(DRAFT)
 
-  collectionId String?   @map("collection_id")
+  collectionId String?     @map("collection_id")
   collection   Collection? @relation(fields: [collectionId], references: [id], onDelete: SetNull)
 
   images     ProductImage[]
@@ -381,8 +383,8 @@ model OrderItem {
   variantId String?         @map("variant_id")
   variant   ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
 
-  productName String  @map("product_name")
-  productSku  String  @map("product_sku")
+  productName String @map("product_name")
+  productSku  String @map("product_sku")
 
   /// Snapshots of the variant, populated only when variantId is set -- same
   /// "never rewrite a past receipt" principle as productName/productSku

@@ -14,6 +14,7 @@ function collection(overrides: Partial<Collection> = {}): Collection {
     description: null,
     status: "ACTIVE",
     parentId: null,
+    imageUrl: null,
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
     ...overrides,
@@ -94,6 +95,29 @@ describe("Landing page", () => {
       "/products?collection=c1",
       "/products?collection=c2",
     ]);
+  });
+
+  it("shows a collection's image on its tile, keeping the name readable", async () => {
+    const imageUrl = "http://localhost:7070/kiranabar-images/images/shirts.jpg";
+    mockFetchRoutes({
+      "/collections": () =>
+        jsonResponse(
+          page([
+            collection({ imageUrl }),
+            collection({ id: "c2", name: "Snacks", slug: "snacks" }),
+          ]),
+        ),
+      "/products": () => jsonResponse(page([])),
+    });
+
+    const wrapper = await mountLanding();
+
+    const [withImage, plain] = wrapper.findAll("[data-collection-tile]");
+    // Decorative: the tile's link text already names the collection.
+    expect(withImage!.find("img").attributes()).toMatchObject({ src: imageUrl, alt: "" });
+    expect(withImage!.text()).toBe("Shirts");
+    expect(plain!.find("img").exists()).toBe(false);
+    expect(plain!.text()).toBe("Snacks");
   });
 
   it("hides the collection section when there are no collections", async () => {

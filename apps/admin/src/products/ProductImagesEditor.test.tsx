@@ -48,6 +48,57 @@ describe("ProductImagesEditor", () => {
     });
   });
 
+  it("uploads a file and adds it to the product, with its alt text and primary flag", async () => {
+    const uploadedUrl = "http://localhost:7070/kiranabar-images/images/tee-back.png";
+    let addBody: unknown;
+    mockFetchRoutes({
+      "POST /uploads/images": () => jsonResponse({ data: { url: uploadedUrl } }, 201),
+      "POST /products/p1/images": (init) => {
+        addBody = JSON.parse(init?.body as string);
+        return jsonResponse({ data: { ...IMAGE, url: uploadedUrl } }, 201);
+      },
+    });
+    const onChange = vi.fn();
+
+    render(<ProductImagesEditor productId="p1" images={[]} onChange={onChange} />);
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText("Alt text"), "Tee, back");
+    await user.click(screen.getByLabelText("Primary"));
+    await user.upload(
+      screen.getByLabelText("Upload an image file"),
+      new File(["png-bytes"], "tee-back.png", { type: "image/png" }),
+    );
+
+    await vi.waitFor(() => {
+      expect(onChange).toHaveBeenCalled();
+    });
+    expect(addBody).toEqual({ url: uploadedUrl, altText: "Tee, back", isPrimary: true });
+  });
+
+  it("shows why an upload was refused, adding nothing", async () => {
+    mockFetchRoutes({
+      "POST /uploads/images": () =>
+        jsonResponse(
+          { error: { code: "PAYLOAD_TOO_LARGE", message: "Images can be at most 5 MB" } },
+          413,
+        ),
+    });
+    const onChange = vi.fn();
+
+    render(<ProductImagesEditor productId="p1" images={[]} onChange={onChange} />);
+
+    await userEvent
+      .setup()
+      .upload(
+        screen.getByLabelText("Upload an image file"),
+        new File(["png-bytes"], "huge.png", { type: "image/png" }),
+      );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Images can be at most 5 MB");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("removes an image and calls onChange", async () => {
     mockFetchRoutes({
       "DELETE /products/p1/images/img1": () => jsonResponse({ data: { success: true } }),

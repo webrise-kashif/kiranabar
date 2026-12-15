@@ -1,44 +1,80 @@
 import { z } from "zod";
 
-const envSchema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  PORT: z.coerce.number().int().positive().default(3000),
+const httpUrl = z
+  .string()
+  .regex(/^https?:\/\/\S+$/, "Expected an http(s) URL")
+  .transform((url) => url.replace(/\/+$/, ""));
 
-  DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
+/** Required once STORAGE_PROVIDER=s3, so a half-configured bucket fails at startup. */
+const S3_REQUIRED = [
+  "STORAGE_BUCKET",
+  "STORAGE_REGION",
+  "STORAGE_ACCESS_KEY_ID",
+  "STORAGE_SECRET_ACCESS_KEY",
+  "STORAGE_PUBLIC_URL",
+] as const;
 
-  // Comma-separated list of allowed browser origins. Only relevant to the two
-  // browser clients (Web Store, Admin Portal) -- the future React Native app
-  // isn't subject to CORS.
-  CORS_ORIGINS: z.string().default(""),
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    PORT: z.coerce.number().int().positive().default(3000),
 
-  // Signing secrets for access vs. refresh tokens are deliberately distinct
-  // -- a leaked access-token secret must not also compromise refresh
-  // tokens. Both are required: there is no safe default for a secret.
-  AUTH_JWT_ACCESS_SECRET: z
-    .string()
-    .min(32, "AUTH_JWT_ACCESS_SECRET must be at least 32 characters"),
-  AUTH_JWT_REFRESH_SECRET: z
-    .string()
-    .min(32, "AUTH_JWT_REFRESH_SECRET must be at least 32 characters"),
-  // Matches the subset of `ms`-style durations this app actually uses (see
-  // apps/api/src/auth/duration.util.ts, which parses this same shape).
-  AUTH_JWT_ACCESS_TTL: z
-    .string()
-    .regex(/^\d+(ms|s|m|h|d)$/, 'Expected a duration like "15m" or "30d"')
-    .default("15m"),
-  AUTH_JWT_REFRESH_TTL: z
-    .string()
-    .regex(/^\d+(ms|s|m|h|d)$/, 'Expected a duration like "15m" or "30d"')
-    .default("30d"),
+    DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
 
-  // Not consumed anywhere yet -- for future product image / file uploads.
-  STORAGE_PROVIDER: z.enum(["local", "s3"]).default("local"),
-  STORAGE_BUCKET: z.string().optional(),
-  STORAGE_REGION: z.string().optional(),
-  STORAGE_ACCESS_KEY_ID: z.string().optional(),
-  STORAGE_SECRET_ACCESS_KEY: z.string().optional(),
-  STORAGE_ENDPOINT: z.string().optional(),
-});
+    // Comma-separated list of allowed browser origins. Only relevant to the two
+    // browser clients (Web Store, Admin Portal) -- the future React Native app
+    // isn't subject to CORS.
+    CORS_ORIGINS: z.string().default(""),
+
+    // Signing secrets for access vs. refresh tokens are deliberately distinct
+    // -- a leaked access-token secret must not also compromise refresh
+    // tokens. Both are required: there is no safe default for a secret.
+    AUTH_JWT_ACCESS_SECRET: z
+      .string()
+      .min(32, "AUTH_JWT_ACCESS_SECRET must be at least 32 characters"),
+    AUTH_JWT_REFRESH_SECRET: z
+      .string()
+      .min(32, "AUTH_JWT_REFRESH_SECRET must be at least 32 characters"),
+    // Matches the subset of `ms`-style durations this app actually uses (see
+    // apps/api/src/auth/duration.util.ts, which parses this same shape).
+    AUTH_JWT_ACCESS_TTL: z
+      .string()
+      .regex(/^\d+(ms|s|m|h|d)$/, 'Expected a duration like "15m" or "30d"')
+      .default("15m"),
+    AUTH_JWT_REFRESH_TTL: z
+      .string()
+      .regex(/^\d+(ms|s|m|h|d)$/, 'Expected a duration like "15m" or "30d"')
+      .default("30d"),
+
+    // Image uploads (POST /uploads/images). "none" leaves them switched off
+    // (the endpoint answers 503); "s3" is any S3-compatible bucket -- AWS S3,
+    // Cloudflare R2, or versitygw in development (docker-compose.yml).
+    STORAGE_PROVIDER: z.enum(["none", "s3"]).default("none"),
+    STORAGE_BUCKET: z.string().min(1).optional(),
+    STORAGE_REGION: z.string().min(1).optional(),
+    STORAGE_ACCESS_KEY_ID: z.string().min(1).optional(),
+    STORAGE_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+    // Only for a non-AWS service (R2, versitygw, ...); omit for AWS S3.
+    STORAGE_ENDPOINT: httpUrl.optional(),
+    // Bucket in the path (http://host/bucket/key) instead of the hostname --
+    // what most self-hosted S3 servers need.
+    STORAGE_FORCE_PATH_STYLE: z.stringbool().default(false),
+    // Where browsers read uploaded files: the bucket's public URL or a CDN in
+    // front of it. An uploaded object's URL is this + "/" + its key.
+    STORAGE_PUBLIC_URL: httpUrl.optional(),
+  })
+  .superRefine((env, ctx) => {
+    if (env.STORAGE_PROVIDER !== "s3") return;
+    for (const key of S3_REQUIRED) {
+      if (env[key] === undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: [key],
+          message: `${key} is required when STORAGE_PROVIDER=s3`,
+        });
+      }
+    }
+  });
 
 export type Env = z.infer<typeof envSchema>;
 

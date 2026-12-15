@@ -11,5 +11,22 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
 
+  # S3-compatible object storage for image uploads (versitygw serving a
+  # folder). Matches the STORAGE_* values in apps/api/.env.example; create
+  # the bucket once with `pnpm --filter @kiranabar/api storage:setup`.
+  storage:
+    image: versity/versitygw:v1.12.0
+    restart: unless-stopped
+    environment:
+      VGW_BACKEND: posix
+      VGW_BACKEND_ARG: /data
+      ROOT_ACCESS_KEY_ID: kiranabar
+      ROOT_SECRET_ACCESS_KEY: kiranabar-dev-secret
+    ports:
+      - "7070:7070"
+    volumes:
+      - storage-data:/data
+
 volumes:
   postgres-data:
+  storage-data:

@@ -65,6 +65,29 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      # S3-compatible storage for the image upload specs -- the same
+      # versitygw as docker-compose.yml, configured by env (no args needed).
+      storage:
+        image: versity/versitygw:v1.12.0
+        env:
+          VGW_BACKEND: posix
+          VGW_BACKEND_ARG: /data
+          ROOT_ACCESS_KEY_ID: kiranabar
+          ROOT_SECRET_ACCESS_KEY: kiranabar-dev-secret
+        ports:
+          - 7070:7070
+        volumes:
+          - /tmp/versitygw-data:/data
+    # Test-only values matching the storage service above.
+    env:
+      STORAGE_PROVIDER: s3
+      STORAGE_BUCKET: kiranabar-images
+      STORAGE_REGION: us-east-1
+      STORAGE_ACCESS_KEY_ID: kiranabar
+      STORAGE_SECRET_ACCESS_KEY: kiranabar-dev-secret
+      STORAGE_ENDPOINT: http://localhost:7070
+      STORAGE_FORCE_PATH_STYLE: "true"
+      STORAGE_PUBLIC_URL: http://localhost:7070/kiranabar-images
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -76,6 +99,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @kiranabar/api prisma:generate
       - run: pnpm --filter @kiranabar/api exec prisma migrate deploy
+      # The storage image has no health check; wait for it to answer, then
+      # create the bucket the upload specs write to.
+      - run: for i in $(seq 1 30); do curl -s -o /dev/null http://localhost:7070 && exit 0; sleep 1; done; exit 1
+      - run: pnpm --filter @kiranabar/api storage:setup
       # e2e specs log in as the seeded users (e.g. admin@example.com).
       - run: pnpm --filter @kiranabar/api prisma:seed
       # The shared packages resolve to dist/, so build the API's workspace

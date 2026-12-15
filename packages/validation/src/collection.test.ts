@@ -37,6 +37,27 @@ describe("createCollectionSchema", () => {
   });
 });
 
+describe("collection imageUrl", () => {
+  const base = { name: "Rings", slug: "rings" };
+
+  it("accepts an http(s) image URL on create", () => {
+    expect(
+      createCollectionSchema.parse({ ...base, imageUrl: "https://images.example.com/rings.jpg" })
+        .imageUrl,
+    ).toBe("https://images.example.com/rings.jpg");
+  });
+
+  it("rejects something that isn't an http(s) URL", () => {
+    for (const imageUrl of ["not a url", "javascript:alert(1)", "ftp://host/rings.jpg"]) {
+      expect(createCollectionSchema.safeParse({ ...base, imageUrl }).success).toBe(false);
+    }
+  });
+
+  it("accepts null on update to remove the image", () => {
+    expect(updateCollectionSchema.parse({ imageUrl: null })).toEqual({ imageUrl: null });
+  });
+});
+
 describe("updateCollectionSchema", () => {
   it("allows a partial update", () => {
     expect(updateCollectionSchema.parse({ status: "ACTIVE" })).toEqual({ status: "ACTIVE" });

@@ -32,6 +32,10 @@ at endpoints ahead of time.
 
 - **Product management**: create/edit/delete products (with optional
   variants like size/color), collections, and stock levels.
+- **Images**: upload image files (JPEG, PNG, WebP, GIF; up to 5 MB) for
+  products and collections, stored in an S3-compatible bucket. A product's
+  photo can still be added by URL. Collection images show on the store's
+  "Shop by collection" tiles.
 - **Order management**: view orders, update order status.
 - **Customer visibility**: view customer accounts and their order history
   (read-only for the MVP — no impersonation, no editing customer data).

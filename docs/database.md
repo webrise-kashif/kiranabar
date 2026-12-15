@@ -23,7 +23,7 @@ and `docs/authentication.md` for the auth design this schema supports.
 | ---------------- | ------------------ | ----------------------------------------------------------------------------- |
 | `User`           | `users`            | An account with a single role and a hashed password.                          |
 | `RefreshToken`   | `refresh_tokens`   | One row per issued refresh token (hash only, never the raw value).            |
-| `Collection`     | `collections`      | A catalog collection, optionally nested under a parent.                       |
+| `Collection`     | `collections`      | A catalog collection, optionally nested under a parent, and its image URL.    |
 | `Product`        | `products`         | A sellable item's structural/catalog data, and its own price/sku/stock.       |
 | `ProductVariant` | `product_variants` | Optional, additive: one specific variant (color/size/...) of a product.       |
 | `ProductImage`   | `product_images`   | An ordered image reference (URL only) for a product or one of its variants.   |
@@ -234,9 +234,10 @@ Product (id, name, slug, description, collectionId, status, sku, price,
 
 ### Product images
 
-- **URL only — no binary data in Postgres.** `url` is expected to point at
-  external object storage/CDN (see `AppConfigService.storage` placeholders
-  in `docs/architecture.md`); the database never stores image bytes.
+- **URL only — no binary data in Postgres.** `url` usually comes from
+  `POST /uploads/images` (object storage -- see "Image uploads and storage"
+  in `docs/architecture.md`), or any other image URL; the database never
+  stores image bytes. The same goes for `collections.image_url`.
 - **`position`** (integer, ascending) orders a product's gallery.
 - **`isPrimary`** flags the lead image. Still **not** enforced at the
   database level as "exactly one true per product" — Postgres partial

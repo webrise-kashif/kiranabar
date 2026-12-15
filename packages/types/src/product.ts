@@ -12,6 +12,8 @@ export interface Collection extends CollectionSummary {
   description: string | null;
   status: CollectionStatus;
   parentId: string | null;
+  /** Shown on the store's collection tiles; null when the collection has none. */
+  imageUrl: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -83,4 +85,9 @@ export interface Product {
   variants: ProductVariant[];
   createdAt: string;
   updatedAt: string;
+}
+
+/** What `POST /uploads/images` returns: where the stored image can be read. */
+export interface UploadedImage {
+  url: string;
 }

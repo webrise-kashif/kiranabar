@@ -18,6 +18,9 @@ build/
 # Prisma
 apps/api/prisma/*.db
 
+# Local image storage (`pnpm --filter @kiranabar/api storage:dev`)
+apps/api/.storage/
+
 # Testing / coverage
 coverage/
 *.tsbuildinfo

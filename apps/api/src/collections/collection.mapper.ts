@@ -9,6 +9,7 @@ export function toCollection(collection: PrismaCollection): Collection {
     description: collection.description,
     status: collection.status,
     parentId: collection.parentId,
+    imageUrl: collection.imageUrl,
     createdAt: collection.createdAt.toISOString(),
     updatedAt: collection.updatedAt.toISOString(),
   };

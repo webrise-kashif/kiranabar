@@ -15,9 +15,12 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:validate": "prisma validate",
     "prisma:seed": "prisma db seed",
+    "storage:dev": "mkdir -p .storage && versitygw --access kiranabar --secret kiranabar-dev-secret --port :7070 posix .storage",
+    "storage:setup": "tsx scripts/storage-setup.ts",
     "test:e2e:watch": "vitest -c vitest.config.e2e.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1190.0",
     "@kiranabar/types": "workspace:*",
     "@kiranabar/validation": "workspace:*",
     "@nestjs/common": "11.2.3",

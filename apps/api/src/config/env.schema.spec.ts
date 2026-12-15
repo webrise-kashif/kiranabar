@@ -14,7 +14,7 @@ describe("validateEnv", () => {
     expect(result.NODE_ENV).toBe("development");
     expect(result.PORT).toBe(3000);
     expect(result.CORS_ORIGINS).toBe("");
-    expect(result.STORAGE_PROVIDER).toBe("local");
+    expect(result.STORAGE_PROVIDER).toBe("none");
     expect(result.AUTH_JWT_ACCESS_TTL).toBe("15m");
   });
 
@@ -45,9 +45,46 @@ describe("validateEnv", () => {
     expect(() => validateEnv({ ...baseEnv, STORAGE_PROVIDER: "gcs" })).toThrow();
   });
 
-  it("passes through optional storage placeholders when provided", () => {
-    const result = validateEnv({ ...baseEnv, STORAGE_BUCKET: "product-images" });
+  describe("S3 storage", () => {
+    const s3Env = {
+      ...baseEnv,
+      STORAGE_PROVIDER: "s3",
+      STORAGE_BUCKET: "kiranabar-images",
+      STORAGE_REGION: "us-east-1",
+      STORAGE_ACCESS_KEY_ID: "key",
+      STORAGE_SECRET_ACCESS_KEY: "secret",
+      STORAGE_PUBLIC_URL: "https://images.example.com",
+    };
 
-    expect(result.STORAGE_BUCKET).toBe("product-images");
+    it("accepts a complete configuration, with an optional endpoint and path-style addressing", () => {
+      const result = validateEnv({
+        ...s3Env,
+        STORAGE_ENDPOINT: "http://localhost:7070",
+        STORAGE_FORCE_PATH_STYLE: "true",
+      });
+
+      expect(result).toMatchObject({
+        STORAGE_PROVIDER: "s3",
+        STORAGE_BUCKET: "kiranabar-images",
+        STORAGE_ENDPOINT: "http://localhost:7070",
+        STORAGE_FORCE_PATH_STYLE: true,
+      });
+    });
+
+    it("defaults to virtual-hosted addressing (AWS S3)", () => {
+      expect(validateEnv(s3Env).STORAGE_FORCE_PATH_STYLE).toBe(false);
+    });
+
+    it("throws at startup, naming each missing setting, when S3 is chosen but incomplete", () => {
+      const { STORAGE_BUCKET: _bucket, STORAGE_PUBLIC_URL: _publicUrl, ...incomplete } = s3Env;
+
+      expect(() => validateEnv(incomplete)).toThrow(/STORAGE_BUCKET[\s\S]*STORAGE_PUBLIC_URL/);
+    });
+
+    it("rejects a public URL that isn't http(s)", () => {
+      expect(() => validateEnv({ ...s3Env, STORAGE_PUBLIC_URL: "images.example.com" })).toThrow(
+        /STORAGE_PUBLIC_URL/,
+      );
+    });
   });
 });

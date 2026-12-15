@@ -137,15 +137,41 @@ intentional exception" below for why.
 
 ## Configuration architecture
 
+### Image uploads and storage
+
+`POST /api/v1/uploads/images` (`ADMIN`/`SUPER_ADMIN`) takes one multipart
+file and returns `{ url }`; attaching it is a separate, ordinary call
+(`POST /products/:id/images`, or a collection's `imageUrl`). Keeping upload
+and attach apart means one endpoint serves every client and every kind of
+image, including the future React Native app.
+
+- **Where files go:** `StorageService` (`apps/api/src/storage`) is the only
+  code that talks to object storage -- any S3-compatible bucket (AWS S3,
+  Cloudflare R2, or versitygw in development and CI). Objects are written
+  with credentials and read by browsers from `STORAGE_PUBLIC_URL` (the
+  bucket's public URL or a CDN), so the bucket must allow anonymous
+  `GetObject` -- but not listing. `pnpm --filter @kiranabar/api
+storage:setup` creates such a bucket for development.
+- **What's accepted:** JPEG, PNG, WebP, and GIF, recognised by their first
+  bytes -- never the file name or the client's declared type. SVG is
+  refused: it can carry scripts. The 5 MB limit is enforced while the file
+  streams in, so an oversized upload is cut off rather than buffered.
+- **Names:** each object gets a random key (`images/<uuid>.<ext>`), so a URL
+  never changes content and is served `Cache-Control: immutable`.
+- **Not handled yet:** deleting a file when its product image or collection
+  image is removed, and files uploaded but never attached. Both leave
+  unreferenced objects in the bucket; a cleanup job can sweep them later.
+
 Environment configuration is centralized in `apps/api/src/config`:
 
 - **`env.schema.ts`** — a Zod schema (`validateEnv`) covering every environment
   variable the app reads: `NODE_ENV`, `PORT`, `DATABASE_URL`, `CORS_ORIGINS`,
   the auth signing secrets/TTLs (`AUTH_JWT_*`, required now that AuthModule
-  consumes them -- see `docs/authentication.md`), and placeholders for
-  future storage config (`STORAGE_*`) that nothing consumes yet. Storage
-  placeholders are optional so the app boots without them; `DATABASE_URL`
-  and the two `AUTH_JWT_*_SECRET` variables are the required ones.
+  consumes them -- see `docs/authentication.md`), and image storage
+  (`STORAGE_*`). `DATABASE_URL` and the two `AUTH_JWT_*_SECRET` variables
+  are always required; `STORAGE_PROVIDER` defaults to `none` (uploads
+  answer 503), and `s3` makes the bucket, region, keys, and public URL
+  required, so a half-configured bucket fails at startup.
 - **`app-config.module.ts`** — a `@Global()` module that calls
   `ConfigModule.forRoot({ isGlobal: true, validate: validateEnv })`. Validation
   runs once at startup, so a misconfigured environment fails immediately with
@@ -554,10 +580,6 @@ them now would mean inventing requirements:
   without a way to actually reverse the charge isn't a complete feature.
 - Login rate limiting — a real gap before production, deliberately not
   added yet; see `docs/authentication.md`'s "Deliberately out of scope."
-- Product image **upload** — `POST /products/:id/images` accepts a URL, not
-  a file; nothing in the app talks to object storage yet (the `STORAGE_*`
-  config placeholders remain unconsumed). An admin uploads to external
-  storage/a CDN by some other means today and pastes the resulting URL.
 - Whether `products`/`collections`/`inventory` end up staying three NestJS
   modules or folding into fewer as more catalog features are added — the
   current split matches `docs/requirements.md`'s scope, not a permanent
