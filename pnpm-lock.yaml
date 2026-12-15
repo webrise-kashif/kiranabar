@@ -118,7 +118,7 @@ importers:
   apps/api:
     dependencies:
       '@aws-sdk/client-s3':
-        specifier: ^3.1190.0
+        specifier: 3.1190.0
         version: 3.1190.0
       '@kiranabar/types':
         specifier: workspace:*
