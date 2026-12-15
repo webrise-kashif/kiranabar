@@ -104,7 +104,7 @@ describe("Cart (e2e)", () => {
     it("GET /cart is empty and sets no cookie before anything is added", async () => {
       const res = await request(app.getHttpServer()).get("/api/v1/cart").expect(200);
 
-      expect(res.body.data).toEqual({ id: null, items: [], subtotal: "0.00", currency: "USD" });
+      expect(res.body.data).toEqual({ id: null, items: [], subtotal: "0.00", currency: "PKR" });
       expect(extractCookies(res)).toHaveLength(0);
     });
 
@@ -149,7 +149,7 @@ describe("Cart (e2e)", () => {
       expect(first.body.data.items).toHaveLength(1);
 
       const second = await request(app.getHttpServer()).get("/api/v1/cart").expect(200);
-      expect(second.body.data).toEqual({ id: null, items: [], subtotal: "0.00", currency: "USD" });
+      expect(second.body.data).toEqual({ id: null, items: [], subtotal: "0.00", currency: "PKR" });
     });
 
     it("adding the same product again increases the existing line's quantity", async () => {

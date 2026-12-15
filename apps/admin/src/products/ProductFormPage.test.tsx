@@ -76,7 +76,7 @@ describe("ProductFormPage", () => {
       screen.getByText('Product "Classic Tee" created. Add images, stock, and variants below.'),
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Images" })).toBeInTheDocument();
-    expect(postBody).toMatchObject({ name: "Classic Tee", currency: "USD" });
+    expect(postBody).toMatchObject({ name: "Classic Tee", currency: "PKR" });
   });
 
   it("creates a product with an uploaded image as its primary photo", async () => {
@@ -122,7 +122,9 @@ describe("ProductFormPage", () => {
     renderAt("/products/new");
 
     expect(screen.queryByLabelText(/^Currency/)).not.toBeInTheDocument();
-    expect(screen.getByText("Prices are in USD.")).toBeInTheDocument();
+    expect(screen.getByText("Prices are in PKR.")).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Price/)).toHaveAccessibleDescription("PKR");
+    expect(screen.getByLabelText(/^Sale price/)).toHaveAccessibleDescription("PKR");
   });
 
   it("loads an existing product's fields for editing", async () => {

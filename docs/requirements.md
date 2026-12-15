@@ -52,7 +52,9 @@ at endpoints ahead of time.
 
 - Multiple payment providers or payment methods per order.
 - Discounts, coupons, promotions, or gift cards.
-- Multi-currency or multi-region pricing/tax.
+- Multi-currency or multi-region pricing/tax. The store sells in one
+  currency, Pakistani rupees (PKR, shown as "Rs 1,500"); `STORE_CURRENCY`
+  in `packages/validation` is the single place it's set.
 - Product reviews/ratings.
 - Wishlists/favorites.
 - Inventory across multiple warehouses.

@@ -226,7 +226,7 @@ missing collection, or a non-`ACTIVE` one when the caller isn't staff.
 // POST /api/v1/products  (ADMIN/SUPER_ADMIN)
 {
   "name": "Classic Tee", "slug": "classic-tee", "sku": "TSHIRT-001",
-  "price": "24.99", "salePrice": "19.99", "currency": "USD", "status": "ACTIVE",
+  "price": "24.99", "salePrice": "19.99", "currency": "PKR", "status": "ACTIVE",
   "collectionId": "01a0...", "initialQuantity": 100,
   "images": [{ "url": "https://cdn.example.com/tee.jpg", "isPrimary": true }]
 }
@@ -235,7 +235,7 @@ missing collection, or a non-`ACTIVE` one when the caller isn't staff.
 {
   "data": {
     "id": "...", "name": "Classic Tee", "slug": "classic-tee", "sku": "TSHIRT-001",
-    "price": "24.99", "salePrice": "19.99", "currency": "USD", "status": "ACTIVE",
+    "price": "24.99", "salePrice": "19.99", "currency": "PKR", "status": "ACTIVE",
     "collectionId": "01a0...", "collection": { "id": "01a0...", "name": "Shirts", "slug": "shirts" },
     "images": [{ "id": "...", "url": "https://cdn.example.com/tee.jpg", "altText": null,
                  "position": 0, "isPrimary": true, "variantId": null }],
@@ -253,9 +253,9 @@ violating this is `400` on create, and on update if both are present in the
 same request (an update that only touches `salePrice` is checked against
 the product's current stored `price` in the service layer, not statically).
 
-`currency` (on products and variants) defaults to `"USD"` and is the only
+`currency` (on products and variants) defaults to `"PKR"` and is the only
 accepted value — the store sells in a single currency for the MVP, so a
-cart never mixes currencies. Anything else is `400` (`"Only USD is
+cart never mixes currencies. Anything else is `400` (`"Only PKR is
 supported"`, case-insensitive).
 
 `GET /api/v1/products` accepts `page`, `pageSize`, `collectionId`, `status`
@@ -280,7 +280,7 @@ because of variants.
 {
   "data": {
     "id": "...", "productId": "01a0...", "sku": "TSHIRT-001-RED-M",
-    "price": "26.99", "salePrice": null, "currency": "USD",
+    "price": "26.99", "salePrice": null, "currency": "PKR",
     "attributes": { "color": "Red", "size": "M" }, "status": "ACTIVE",
     "images": [], "inventory": { "quantityAvailable": 10, "quantityReserved": 0, "version": 0 },
     "createdAt": "...", "updatedAt": "..."
@@ -363,7 +363,7 @@ The guest token's transport follows the same per-platform split as auth
       {
         "productId": "01a0...",
         "product": { "id": "01a0...", "name": "Classic Tee", "slug": "classic-tee",
-                     "price": "24.99", "salePrice": "19.99", "currency": "USD",
+                     "price": "24.99", "salePrice": "19.99", "currency": "PKR",
                      "status": "ACTIVE", "image": "https://cdn.example.com/tee.jpg" },
         "variantId": "01a1...",
         "variant": { "id": "01a1...", "sku": "TSHIRT-001-RED-M",
@@ -375,12 +375,12 @@ The guest token's transport follows the same per-platform split as auth
       }
     ],
     "subtotal": "53.98",
-    "currency": "USD"
+    "currency": "PKR"
   }
 }
 
 // GET /api/v1/cart with no cart yet (no cookie, or a cookie matching nothing)
-{ "data": { "id": null, "items": [], "subtotal": "0.00", "currency": "USD" } }
+{ "data": { "id": null, "items": [], "subtotal": "0.00", "currency": "PKR" } }
 ```
 
 `unitPrice` is `variant?.salePrice ?? variant?.price ?? product.salePrice
@@ -430,7 +430,7 @@ database transaction and why status transitions are forward-only.
         "variantAttributes": { "color": "Red", "size": "M" },
         "unitPrice": "26.99", "quantity": 2, "lineTotal": "53.98" }
     ],
-    "subtotal": "39.98", "currency": "USD",
+    "subtotal": "39.98", "currency": "PKR",
     "shippingAddress": { "recipientName": "Jane Doe", "line1": "123 Main St", "line2": null,
                           "city": "Springfield", "state": "IL", "postalCode": "62704",
                           "country": "US", "phone": null },

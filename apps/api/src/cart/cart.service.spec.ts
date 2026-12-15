@@ -13,7 +13,7 @@ const PRODUCT: Product = {
   sku: "TSHIRT-001",
   price: "20.00",
   salePrice: null,
-  currency: "USD",
+  currency: "PKR",
   status: "ACTIVE",
   collectionId: null,
   collection: null,
@@ -33,7 +33,7 @@ const PRODUCT_WITH_VARIANT: Product = {
       sku: "TSHIRT-001-RED-M",
       price: "22.00",
       salePrice: null,
-      currency: "USD",
+      currency: "PKR",
       attributes: { color: "Red", size: "M" },
       status: "ACTIVE",
       images: [],
@@ -94,7 +94,7 @@ describe("CartService", () => {
     it("returns an empty cart for an owner with neither userId nor guestToken", async () => {
       const result = await service.getCart({});
 
-      expect(result).toEqual({ id: null, items: [], subtotal: "0.00", currency: "USD" });
+      expect(result).toEqual({ id: null, items: [], subtotal: "0.00", currency: "PKR" });
       expect(prisma.cart.findUnique).not.toHaveBeenCalled();
     });
 

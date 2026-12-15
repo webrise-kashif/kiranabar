@@ -65,7 +65,7 @@ async function main(): Promise<void> {
       sku: "TSHIRT-CLASSIC-001",
       price: 24.99,
       salePrice: 19.99,
-      currency: "USD",
+      currency: "PKR",
       status: ProductStatus.ACTIVE,
       collectionId: shirts.id,
       images: {

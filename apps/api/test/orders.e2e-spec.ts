@@ -167,7 +167,7 @@ describe("Orders (e2e)", () => {
     orderId = checkout.body.data.id as string;
     expect(checkout.body.data.status).toBe("PLACED");
     expect(checkout.body.data.subtotal).toBe("45.00");
-    expect(checkout.body.data.currency).toBe("USD");
+    expect(checkout.body.data.currency).toBe("PKR");
     expect(checkout.body.data.items).toEqual([
       expect.objectContaining({
         productId,

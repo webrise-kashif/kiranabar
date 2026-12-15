@@ -146,7 +146,7 @@ catalog that doesn't have a confirmed depth requirement.
   column doesn't. No currency-specific decimal-place handling (e.g. 0 for
   JPY, 3 for KWD) is implemented — `Decimal(12, 2)` is a fixed-precision
   simplification, flagged here for whoever adds multi-currency support.
-  **For the MVP, only `USD` is accepted** (`STORE_CURRENCY` in
+  **For the MVP, only `PKR` is accepted** (`STORE_CURRENCY` in
   `packages/validation`, enforced on product and variant create/update):
   multi-currency is out of scope, and allowing per-product currencies let a
   cart sum USD and EUR prices into one meaningless total. The column stays,

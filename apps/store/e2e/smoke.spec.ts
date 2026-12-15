@@ -130,7 +130,7 @@ test("an item added to the cart is still there after a full page reload", async 
     const line = page.locator("[data-cart-line]").filter({ hasText: PRODUCT.name });
     await expect(line).toBeVisible();
     await expect(line.getByRole("spinbutton")).toHaveValue("2");
-    await expect(page.locator("[data-subtotal]")).toHaveText("$25.00");
+    await expect(page.locator("[data-subtotal]")).toHaveText("Rs\u00a025");
   }
   expect(errors).toEqual([]);
 });
