@@ -32,6 +32,7 @@ and `docs/authentication.md` for the auth design this schema supports.
 | `CartItem`       | `cart_items`       | A product (+ optional variant) and quantity in a cart. No price -- see below. |
 | `Wishlist`       | `wishlists`        | Saved products for a `User` or a guest (the cart's guest token), never both.  |
 | `WishlistItem`   | `wishlist_items`   | One saved product (no variant) in a wishlist, at most once per wishlist.      |
+| `Slide`          | `slides`           | A home page slide: images, optional text/button, order, on/off, schedule.     |
 | `Order`          | `orders`           | A placed order: status, subtotal, and a snapshotted shipping address.         |
 | `OrderItem`      | `order_items`      | A line item with its price/name/SKU (+ optional variant) frozen at checkout.  |
 

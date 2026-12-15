@@ -18,12 +18,23 @@ at endpoints ahead of time.
 ### Customer-facing (Web Store, and later the React Native app)
 
 - **Product catalog**: browse products, view a single product's detail page,
-  browse by collection, keyword search.
+  browse by collection (a Collections page lists them all), keyword search,
+  New arrivals (products added in the last 30 days), and Clearance sale
+  (products with a sale price, on the product or a variant).
+- **Header**: logo; a centred main menu (Home, Collections, New arrivals,
+  Products, Clearance sale; behind a Menu button on phones); account,
+  wishlist, and cart icons, the cart showing how many items it holds, and
+  the account icon opening a menu with My account and My orders.
 - **Product page**: quantity stepper; real-data cues only -- "Hurry, only N
   left!" at 5 or fewer in stock, "N sold in the last 24 hours" from actual
   (non-cancelled) orders, and an expected delivery window of 3–5 working
   days (Saturday and Sunday skipped, Pakistan time; public holidays not
   counted). No invented numbers (e.g. fake "N people viewing").
+- **Home page slideshow**: the slides an admin set up (image, optional phone
+  image, heading, text, and button), autoplaying every 5 seconds with
+  arrows, dots, and swipe; paused on hover/focus and still for visitors who
+  ask for reduced motion. Falls back to the standard banner when no slide
+  is live.
 - **Wishlist**: save products to buy later, with or without an account
   (a guest's wishlist joins the account on sign-in, like the cart).
 - **Enquiry**: a WhatsApp chat link about the product, to the store's
@@ -41,6 +52,8 @@ at endpoints ahead of time.
 
 - **Product management**: create/edit/delete products (with optional
   variants like size/color), collections, and stock levels.
+- **Slideshow**: add, edit, delete, and reorder the home page slides;
+  switch each on/off and optionally schedule it (show from / until).
 - **Images**: upload image files (JPEG, PNG, WebP, GIF; up to 5 MB) for
   products and collections, stored in an S3-compatible bucket. A product's
   photo can still be added by URL. Collection images show on the store's

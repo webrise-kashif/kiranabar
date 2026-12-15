@@ -188,6 +188,13 @@ message.
 | `GET`    | `/api/v1/wishlist`                                   | Public (guest or logged-in)        | The caller's saved products (ACTIVE only), newest first                                                          |
 | `POST`   | `/api/v1/wishlist/items`                             | Public (guest or logged-in)        | Save `{ productId }` (idempotent; 404 unless ACTIVE)                                                             |
 | `DELETE` | `/api/v1/wishlist/items/:productId`                  | Public (guest or logged-in)        | Remove a saved product                                                                                           |
+| `GET`    | `/api/v1/slides`                                     | Public                             | The live home page slides (switched on, within their dates), in display order -- the same for every caller       |
+| `GET`    | `/api/v1/slides/all`                                 | `ADMIN`, `SUPER_ADMIN`             | Every slide, hidden and scheduled ones included, in display order                                                |
+| `GET`    | `/api/v1/slides/:id`                                 | `ADMIN`, `SUPER_ADMIN`             | One slide                                                                                                        |
+| `POST`   | `/api/v1/slides`                                     | `ADMIN`, `SUPER_ADMIN`             | Add a slide (goes last)                                                                                          |
+| `PATCH`  | `/api/v1/slides/:id`                                 | `ADMIN`, `SUPER_ADMIN`             | Edit a slide (`null` clears an optional field; rules re-checked against the stored slide)                        |
+| `PUT`    | `/api/v1/slides/order`                               | `ADMIN`, `SUPER_ADMIN`             | Reorder: `{ ids }` must list every slide exactly once (400 otherwise)                                            |
+| `DELETE` | `/api/v1/slides/:id`                                 | `ADMIN`, `SUPER_ADMIN`             | Delete a slide (hard delete; there's no history to keep)                                                         |
 | `POST`   | `/api/v1/orders/checkout`                            | Any authenticated user             | Convert the caller's cart into an order                                                                          |
 | `GET`    | `/api/v1/orders`                                     | Any authenticated user, role-aware | Own orders (`CUSTOMER`) or every order, optionally filtered by `userId` (`ADMIN`/`SUPER_ADMIN`)                  |
 | `GET`    | `/api/v1/orders/:id`                                 | Any authenticated user, role-aware | One order -- own only (`CUSTOMER`) or any (`ADMIN`/`SUPER_ADMIN`)                                                |
@@ -262,8 +269,11 @@ cart never mixes currencies. Anything else is `400` (`"Only PKR is
 supported"`, case-insensitive).
 
 `GET /api/v1/products` accepts `page`, `pageSize`, `collectionId`, `status`
-(role-aware, see above), and `search` (case-insensitive, matches product
-name) query params. `409` for a duplicate `slug` or `sku`.
+(role-aware, see above), `search` (case-insensitive, matches product
+name), `onSale` (`true`: only products with a `salePrice` on the product
+or on a variant the caller can see), and `newArrivals` (`true`: only
+products added in the last 30 days) query params. `onSale`/`newArrivals`
+take `true`/`false`; anything else is `400`. `409` for a duplicate `slug` or `sku`.
 
 `variants` is always present (an empty array for a product with none) --
 see "Product Variant" below. It's an optional, additive sub-resource:

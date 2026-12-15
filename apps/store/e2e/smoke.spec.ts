@@ -99,28 +99,94 @@ test("the landing page and the catalog load in the browser, hydrate, and list pr
   // Landing page: the newest products include the one just created.
   await page.goto("/");
   await expectHydrated(page, errors);
-  await expect(
-    page.getByRole("heading", { name: "Everything you need, all in one place" }),
-  ).toBeVisible();
+  // The top of the page: the slideshow when the database has live slides,
+  // otherwise the standard banner.
+  await expect(page.locator("[data-hero], [data-slideshow]").first()).toBeVisible();
   await expect(
     page.locator("[data-new-arrivals]").getByRole("heading", { name: PRODUCT.name }),
   ).toBeVisible();
 
   // The catalog, via the header (client-side navigation).
-  await page.getByRole("banner").getByRole("link", { name: "Shop" }).click();
+  const menu = page.getByRole("banner").getByRole("navigation", { name: "Main" });
+  await menu.getByRole("link", { name: "Products", exact: true }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/products");
   await expect(page.getByRole("heading", { name: PRODUCT.name })).toBeVisible();
+
+  // The same page, switched to another view from the menu while it's open.
+  await menu.getByRole("link", { name: "Clearance sale" }).click();
+  await expect(page).toHaveURL((url) => url.searchParams.get("filter") === "sale");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Clearance sale");
   expect(errors).toEqual([]);
+});
+
+test("the header stays at the top of the window while the page scrolls", async ({ page }) => {
+  const errors = trackBrowserErrors(page);
+
+  await page.goto("/");
+  await expectHydrated(page, errors);
+  await page.mouse.wheel(0, 1500);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+
+  const header = page.getByRole("banner");
+  await expect(header).toBeInViewport();
+  expect((await header.boundingBox())?.y).toBe(0);
+  // Still usable up there: the menu works from a scrolled page.
+  await header
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Collections" })
+    .click();
+  await expect(page).toHaveURL((url) => url.pathname === "/collections");
+  expect(errors).toEqual([]);
+});
+
+test("the home page slideshow shows the admin's slides and moves once hydrated", async ({
+  page,
+}) => {
+  const headings = [`Smoke Slide A ${RUN_ID}`, `Smoke Slide B ${RUN_ID}`];
+  const slideIds: string[] = [];
+  try {
+    for (const heading of headings) {
+      const created = await admin.post("slides", {
+        data: { imageUrl: "https://cdn.example.com/smoke-slide.jpg", heading },
+      });
+      expect(created.ok(), "create a smoke-test slide").toBe(true);
+      slideIds.push(((await created.json()) as { data: { id: string } }).data.id);
+    }
+
+    const errors = trackBrowserErrors(page);
+    // Still slides: autoplay mustn't move them while the test does.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await expectHydrated(page, errors);
+
+    // The database may hold real slides too, so go to this run's first one by its dot.
+    const first = page.locator("[data-slide]").filter({ hasText: headings[0] });
+    const position = Number((await first.getAttribute("aria-label"))!.split(" ")[0]);
+    await page.getByRole("button", { name: `Go to slide ${position}` }).click();
+    await expect(page.getByRole("heading", { name: headings[0] })).toBeVisible();
+
+    await page.getByRole("button", { name: "Next slide" }).click();
+    await expect(page.getByRole("heading", { name: headings[1] })).toBeVisible();
+    await expect(page.getByRole("heading", { name: headings[0] })).toBeHidden();
+    expect(errors).toEqual([]);
+  } finally {
+    for (const id of slideIds) await admin.delete(`slides/${id}`);
+  }
 });
 
 test("an item added to the cart is still there after a full page reload", async ({ page }) => {
   const errors = trackBrowserErrors(page);
+  // The header's bag icon, named with the cart's item count.
+  const cartLink = (items: number) =>
+    page.getByRole("banner").getByRole("link", { name: `Cart, ${items} items` });
 
   await page.goto(`/products/${PRODUCT.slug}`);
   await expectHydrated(page, errors);
+  await expect(cartLink(0)).toBeVisible();
   await page.getByRole("main").getByRole("spinbutton", { name: "Quantity" }).fill("2");
   await page.getByRole("button", { name: "Add to cart" }).click();
   await expect(page.getByRole("status")).toHaveText("Added to cart.");
+  await expect(cartLink(2)).toBeVisible();
 
   // A full page load (typed URL), then a reload: the cart must come from the
   // browser's own session, not an empty server-side fetch.
@@ -131,6 +197,7 @@ test("an item added to the cart is still there after a full page reload", async 
     await expect(line).toBeVisible();
     await expect(line.getByRole("spinbutton")).toHaveValue("2");
     await expect(page.locator("[data-subtotal]")).toHaveText("Rs\u00a025");
+    await expect(cartLink(2)).toBeVisible();
   }
   expect(errors).toEqual([]);
 });
@@ -258,10 +325,18 @@ test("a shopper signs in from a page that needs it, returns there, and logs out"
   await expect(page).toHaveURL((url) => url.pathname === "/checkout");
   await page.reload();
   await expectHydrated(page, errors);
-  await expect(page.getByRole("banner").getByRole("link", { name: "Account" })).toBeVisible();
+  const accountButton = page.getByRole("banner").getByRole("button", { name: "Account" });
+  await expect(accountButton).toBeVisible();
   await expect(page.getByText("Sign in to check out")).toBeHidden();
 
-  await page.getByRole("banner").getByRole("link", { name: "Account" }).click();
+  // The account menu: My orders, and the account page (where Log out is).
+  // A click elsewhere closes it -- a listener only the browser runs.
+  await accountButton.click();
+  await expect(page.getByRole("banner").getByRole("link", { name: "My orders" })).toBeVisible();
+  await page.getByRole("main").click({ position: { x: 5, y: 5 } });
+  await expect(page.getByRole("banner").getByRole("link", { name: "My orders" })).toBeHidden();
+  await accountButton.click();
+  await page.getByRole("banner").getByRole("link", { name: "My account" }).click();
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" })).toBeVisible();
   expect(errors).toEqual([]);

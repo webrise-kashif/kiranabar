@@ -1,8 +1,10 @@
 <script setup lang="ts">
 const { fetchProducts, fetchCollections } = useCatalog();
+const { fetchSlides } = useSlides();
 
 // Public catalog data: server-rendered (no session involved), and each
 // section fails on its own so one bad request doesn't blank the page.
+const { data: slides } = await useAsyncData("landing-slides", fetchSlides);
 const { data: collections } = await useAsyncData("landing-collections", fetchCollections);
 const { data: newArrivals, error: newArrivalsError } = await useAsyncData(
   "landing-new-arrivals",
@@ -33,7 +35,9 @@ const BENEFITS = [
 
 <template>
   <main>
-    <section data-hero class="bg-gradient-to-br from-primary to-[#699C7C] text-white">
+    <!-- The banner stays as the fallback: no live slides, or they couldn't load. -->
+    <HeroSlideshow v-if="slides?.length" :slides="slides" />
+    <section v-else data-hero class="bg-gradient-to-br from-primary to-[#699C7C] text-white">
       <div class="mx-auto max-w-6xl px-4 py-20 sm:py-28">
         <h1 class="max-w-2xl text-4xl font-bold tracking-tight sm:text-5xl">
           Everything you need, all in one place
@@ -53,32 +57,11 @@ const BENEFITS = [
       <section v-if="topCollections.length > 0" data-collections>
         <h2 class="text-2xl font-bold tracking-tight text-gray-900">Shop by collection</h2>
         <div class="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-          <NuxtLink
+          <CollectionTile
             v-for="collection in topCollections"
             :key="collection.id"
-            :to="`/products?collection=${collection.id}`"
-            data-collection-tile
-            class="relative flex aspect-square justify-center overflow-hidden rounded-lg p-4 text-center font-semibold shadow-sm transition-shadow hover:shadow-md"
-            :class="
-              collection.imageUrl
-                ? 'items-end text-white'
-                : 'items-center bg-gradient-to-br from-indigo-50 to-purple-100 text-indigo-900'
-            "
-          >
-            <template v-if="collection.imageUrl">
-              <!-- Decorative: the link's text already names the collection. -->
-              <img
-                :src="collection.imageUrl"
-                alt=""
-                class="absolute inset-0 h-full w-full object-cover"
-              />
-              <span
-                class="absolute inset-0 bg-gradient-to-t from-gray-900/70 via-gray-900/10 to-transparent"
-                aria-hidden="true"
-              />
-            </template>
-            <span class="relative">{{ collection.name }}</span>
-          </NuxtLink>
+            :collection="collection"
+          />
         </div>
       </section>
 

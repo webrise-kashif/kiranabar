@@ -74,6 +74,61 @@ describe("Landing page", () => {
     expect(hero.text()).not.toMatch(/kiranabar/i);
   });
 
+  it("shows the slideshow in place of the banner when there are live slides", async () => {
+    mockFetchRoutes({
+      "/slides": () =>
+        jsonResponse({
+          data: [
+            {
+              id: "s1",
+              imageUrl: "https://cdn.example.com/s1.jpg",
+              mobileImageUrl: null,
+              heading: "Winter sale",
+              text: null,
+              buttonLabel: null,
+              buttonUrl: null,
+              position: 0,
+              isActive: true,
+              startsAt: null,
+              endsAt: null,
+              createdAt: "2026-12-01T00:00:00.000Z",
+              updatedAt: "2026-12-01T00:00:00.000Z",
+            },
+          ],
+        }),
+      "/collections": () => jsonResponse(page([])),
+      "/products": () => jsonResponse(page([])),
+    });
+
+    const wrapper = await mountLanding();
+
+    expect(wrapper.find("[data-slideshow] h2").text()).toBe("Winter sale");
+    expect(wrapper.find("[data-hero]").exists()).toBe(false);
+  });
+
+  it.each([
+    ["there are no live slides", () => jsonResponse({ data: [] })],
+    [
+      "the slides can't be loaded",
+      () =>
+        jsonResponse(
+          { error: { code: "INTERNAL_SERVER_ERROR", message: "Internal server error" } },
+          500,
+        ),
+    ],
+  ])("keeps the banner when %s", async (_case, slides) => {
+    mockFetchRoutes({
+      "/slides": slides,
+      "/collections": () => jsonResponse(page([])),
+      "/products": () => jsonResponse(page([])),
+    });
+
+    const wrapper = await mountLanding();
+
+    expect(wrapper.find("[data-slideshow]").exists()).toBe(false);
+    expect(wrapper.find("[data-hero] h1").exists()).toBe(true);
+  });
+
   it("shows a tile per top-level collection, each opening the filtered catalog", async () => {
     mockFetchRoutes({
       "/collections": () =>

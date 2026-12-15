@@ -71,6 +71,17 @@ describe("App", () => {
     );
   });
 
+  it("links to the slideshow from the sidebar", async () => {
+    mockFetchRoutes({
+      "/auth/me": () => jsonResponse({ data: { user: ADMIN_USER } }),
+    });
+
+    renderApp();
+
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    expect(within(nav).getByRole("link", { name: "Slideshow" })).toHaveAttribute("href", "/slides");
+  });
+
   it("shows the Kiranabar logo in the signed-in sidebar", async () => {
     mockFetchRoutes({
       "/auth/me": () => jsonResponse({ data: { user: ADMIN_USER } }),

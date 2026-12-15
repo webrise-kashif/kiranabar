@@ -6,6 +6,8 @@ export type CatalogQuery = {
   pageSize?: number;
   search?: string;
   collectionId?: string;
+  onSale?: boolean;
+  newArrivals?: boolean;
 };
 
 /**
