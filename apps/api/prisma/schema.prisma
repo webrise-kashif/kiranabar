@@ -58,6 +58,7 @@ model User {
 
   refreshTokens RefreshToken[]
   cart          Cart?
+  wishlist      Wishlist?
   orders        Order[]
 
   createdAt DateTime @default(now()) @map("created_at")
@@ -142,11 +143,12 @@ model Product {
   collectionId String?     @map("collection_id")
   collection   Collection? @relation(fields: [collectionId], references: [id], onDelete: SetNull)
 
-  images     ProductImage[]
-  inventory  Inventory?
-  cartItems  CartItem[]
-  orderItems OrderItem[]
-  variants   ProductVariant[]
+  images        ProductImage[]
+  inventory     Inventory?
+  cartItems     CartItem[]
+  wishlistItems WishlistItem[]
+  orderItems    OrderItem[]
+  variants      ProductVariant[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -400,4 +402,40 @@ model OrderItem {
   createdAt DateTime @default(now()) @map("created_at")
 
   @@map("order_items")
+}
+
+/// Products a shopper saved for later. Like Cart: owned by a user or, for a
+/// guest, by the same opaque guest token the cart uses (one per visitor),
+/// and merged into the user's wishlist on login/register. Exactly one of
+/// userId/guestToken is set (enforced by WishlistService).
+model Wishlist {
+  id String @id @default(uuid(7))
+
+  userId String? @unique @map("user_id")
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  guestToken String? @unique @map("guest_token")
+
+  items WishlistItem[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("wishlists")
+}
+
+/// A whole product (no variant): the shopper picks options when buying.
+model WishlistItem {
+  id         String   @id @default(uuid(7))
+  wishlistId String   @map("wishlist_id")
+  wishlist   Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
+
+  productId String  @map("product_id")
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([wishlistId, productId])
+  @@index([productId])
+  @@map("wishlist_items")
 }

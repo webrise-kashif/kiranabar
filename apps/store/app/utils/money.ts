@@ -21,3 +21,28 @@ export function formatMoney(amount: string, currency: string): string {
     maximumFractionDigits: 2,
   }).format(value);
 }
+
+/** "1619.10" → 161910 paisa (or cents): whole numbers, so subtracting is exact. */
+function toMinorUnits(amount: string): number {
+  const [whole = "0", fraction = ""] = amount.split(".");
+  return Number(whole) * 100 + Number(fraction.padEnd(2, "0").slice(0, 2));
+}
+
+/**
+ * What a sale price saves off the regular price, e.g. "3999.00" → "1619.10"
+ * saves { amount: "2379.90", percentOff: 59 }; null when nothing is saved.
+ * The percent rounds down, so it never claims more off than the real discount.
+ */
+export function saving(
+  price: string,
+  salePrice: string | null,
+): { amount: string; percentOff: number } | null {
+  if (salePrice === null) return null;
+  const regular = toMinorUnits(price);
+  const saved = regular - toMinorUnits(salePrice);
+  if (saved <= 0) return null;
+  return {
+    amount: `${Math.floor(saved / 100)}.${String(saved % 100).padStart(2, "0")}`,
+    percentOff: Math.floor((saved * 100) / regular),
+  };
+}

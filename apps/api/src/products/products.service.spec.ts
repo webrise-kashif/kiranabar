@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CollectionsService } from "../collections/collections.service";
 import type { PrismaService } from "../prisma/prisma.service";
 import { ProductsService } from "./products.service";
@@ -74,6 +74,9 @@ function buildPrismaMock() {
       update: vi.fn(),
       delete: vi.fn(),
       findUnique: vi.fn(),
+    },
+    orderItem: {
+      aggregate: vi.fn().mockResolvedValue({ _sum: { quantity: null } }),
     },
   };
 }
@@ -238,6 +241,44 @@ describe("ProductsService", () => {
       prisma.product.findFirst.mockResolvedValue({ ...DB_PRODUCT, status: "DRAFT" });
 
       await expect(service.findOne("classic-tee", false)).rejects.toThrow("Product not found");
+    });
+
+    describe("units sold in the last 24 hours", () => {
+      const NOW = new Date("2026-12-15T12:00:00.000Z");
+
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(NOW);
+        prisma.product.findFirst.mockResolvedValue(DB_PRODUCT);
+      });
+
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it("adds up quantities from orders placed in the last 24 hours, leaving out cancelled ones", async () => {
+        prisma.orderItem.aggregate.mockResolvedValue({ _sum: { quantity: 13 } });
+
+        const product = await service.findOne("classic-tee", false);
+
+        expect(product.soldLast24Hours).toBe(13);
+        expect(prisma.orderItem.aggregate).toHaveBeenCalledWith({
+          _sum: { quantity: true },
+          where: {
+            productId: DB_PRODUCT.id,
+            order: {
+              status: { not: "CANCELLED" },
+              createdAt: { gte: new Date("2026-12-14T12:00:00.000Z") },
+            },
+          },
+        });
+      });
+
+      it("is 0 when nothing sold", async () => {
+        const product = await service.findOne("classic-tee", false);
+
+        expect(product.soldLast24Hours).toBe(0);
+      });
     });
 
     it("returns a DRAFT product for staff", async () => {

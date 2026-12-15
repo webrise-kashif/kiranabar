@@ -19,6 +19,15 @@ at endpoints ahead of time.
 
 - **Product catalog**: browse products, view a single product's detail page,
   browse by collection, keyword search.
+- **Product page**: quantity stepper; real-data cues only -- "Hurry, only N
+  left!" at 5 or fewer in stock, "N sold in the last 24 hours" from actual
+  (non-cancelled) orders, and an expected delivery window of 3–5 working
+  days (Saturday and Sunday skipped, Pakistan time; public holidays not
+  counted). No invented numbers (e.g. fake "N people viewing").
+- **Wishlist**: save products to buy later, with or without an account
+  (a guest's wishlist joins the account on sign-in, like the cart).
+- **Enquiry**: a WhatsApp chat link about the product, to the store's
+  number (`NUXT_PUBLIC_WHATSAPP_NUMBER`; hidden when unset).
 - **Cart**: add/remove/update line items, persisted for a logged-in customer,
   usable without an account until checkout.
 - **Customer accounts**: register, log in, log out, view order history, manage a
@@ -56,7 +65,6 @@ at endpoints ahead of time.
   currency, Pakistani rupees (PKR, shown as "Rs 1,500"); `STORE_CURRENCY`
   in `packages/validation` is the single place it's set.
 - Product reviews/ratings.
-- Wishlists/favorites.
 - Inventory across multiple warehouses.
 - Admin roles beyond a single "admin" role (no granular permission tiers yet).
 - The React Native app itself — only the backend's readiness for it.

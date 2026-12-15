@@ -30,6 +30,9 @@ export default defineNuxtConfig({
   runtimeConfig: {
     public: {
       apiBaseUrl: "http://localhost:3000/api/v1",
+      // The store's WhatsApp number in international form, digits only
+      // (e.g. 923001234567). Empty hides the product page's Enquiry link.
+      whatsappNumber: "",
     },
   },
   typescript: {

@@ -115,6 +115,12 @@ describe("Orders (e2e)", () => {
     await app.close();
   });
 
+  /** What a shopper sees on the product page. */
+  async function soldLast24Hours(): Promise<number> {
+    const res = await request(app.getHttpServer()).get(`/api/v1/products/${slug}`).expect(200);
+    return (res.body as { data: { soldLast24Hours: number } }).data.soldLast24Hours;
+  }
+
   async function getInventory(): Promise<{ quantityAvailable: number; version: number }> {
     const res = await request(app.getHttpServer())
       .get(`/api/v1/products/${productId}/inventory`)
@@ -194,6 +200,7 @@ describe("Orders (e2e)", () => {
     const after = await getInventory();
     expect(after.quantityAvailable).toBe(7);
     expect(after.version).toBe(before.version + 1);
+    expect(await soldLast24Hours()).toBe(3);
   });
 
   it("lists the order for its owner and returns it by id", async () => {
@@ -244,6 +251,8 @@ describe("Orders (e2e)", () => {
 
     const after = await getInventory();
     expect(after.quantityAvailable).toBe(before.quantityAvailable + 3);
+    // A cancelled order isn't a sale.
+    expect(await soldLast24Hours()).toBe(0);
   });
 
   it("rejects cancelling an order that is no longer PLACED", async () => {

@@ -1,5 +1,5 @@
 import { ApiClientError } from "@kiranabar/api-client";
-import type { Collection, PaginatedResult, Product } from "@kiranabar/types";
+import type { Collection, PaginatedResult, Product, ProductDetail } from "@kiranabar/types";
 
 export type CatalogQuery = {
   page?: number;
@@ -20,9 +20,9 @@ export function useCatalog() {
     fetchProducts: (query: CatalogQuery) =>
       apiClient.get<PaginatedResult<Product>>("/products", { query }),
     /** `null` when there's no such (visible) product -- the API answers 404. */
-    fetchProduct: async (slug: string): Promise<Product | null> => {
+    fetchProduct: async (slug: string): Promise<ProductDetail | null> => {
       try {
-        return await apiClient.get<Product>(`/products/${encodeURIComponent(slug)}`);
+        return await apiClient.get<ProductDetail>(`/products/${encodeURIComponent(slug)}`);
       } catch (error) {
         if (error instanceof ApiClientError && error.status === 404) {
           return null;

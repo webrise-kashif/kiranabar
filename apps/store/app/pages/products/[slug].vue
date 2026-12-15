@@ -43,6 +43,60 @@ const gallery = computed(() => {
   return ordered((product.value?.images ?? []).filter((image) => image.variantId === null));
 });
 
+const priceSaving = computed(() =>
+  priced.value ? saving(priced.value.price, priced.value.salePrice) : null,
+);
+
+// Real stock, not a sales trick: shown only when it's actually running out.
+const LOW_STOCK_THRESHOLD = 5;
+const lowStock = computed(
+  () => !needsVariant.value && available.value > 0 && available.value <= LOW_STOCK_THRESHOLD,
+);
+
+// Something can be bought: the product itself, or at least one option.
+const purchasable = computed(() =>
+  variants.value.length > 0
+    ? variants.value.some((variant) => (variant.inventory?.quantityAvailable ?? 0) > 0)
+    : available.value > 0,
+);
+// Computed once during server rendering and reused by the browser, so a
+// page rendered just before midnight doesn't show two different dates.
+const deliveryWindow = useState("delivery-window", () => expectedDelivery(new Date()));
+
+// Browser-only, like the cart: the wishlist is identified by the shopper's
+// cookies, which a server-side render doesn't have.
+const wishlist = useWishlist();
+const { data: savedList } = useAsyncData("wishlist", wishlist.getWishlist, {
+  server: false,
+  lazy: true,
+});
+const saved = computed(
+  () => savedList.value?.items.some((item) => item.product.id === product.value?.id) ?? false,
+);
+const savingWishlist = ref(false);
+
+async function toggleWishlist() {
+  if (!product.value || savingWishlist.value) return;
+  savingWishlist.value = true;
+  try {
+    savedList.value = saved.value
+      ? await wishlist.removeItem(product.value.id)
+      : await wishlist.addItem(product.value.id);
+  } finally {
+    savingWishlist.value = false;
+  }
+}
+
+// A WhatsApp chat with the store, opened with a note about this product.
+const whatsappNumber = useRuntimeConfig().public.whatsappNumber as string;
+const requestUrl = useRequestURL();
+const enquiryLink = computed(() => {
+  if (!whatsappNumber || !product.value) return null;
+  const productUrl = `${requestUrl.origin}/products/${product.value.slug}`;
+  const text = `Hi, I have a question about "${product.value.name}": ${productUrl}`;
+  return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(text)}`;
+});
+
 const selectedImageId = ref<string | null>(null);
 
 watch(selectedVariantId, () => {
@@ -111,6 +165,10 @@ const mainImage = computed(
             :currency="priced!.currency"
             size="lg"
           />
+          <span v-if="priceSaving" data-saving class="ml-2 text-lg whitespace-nowrap text-gray-700"
+            >| Save {{ formatMoney(priceSaving.amount, priced!.currency) }}
+            <span class="text-red-600">({{ priceSaving.percentOff }}% off)</span></span
+          >
         </p>
 
         <p
@@ -121,6 +179,42 @@ const mainImage = computed(
           "
         >
           {{ needsVariant ? "Choose an option" : available > 0 ? "In stock" : "Out of stock" }}
+        </p>
+        <p
+          v-if="product.soldLast24Hours > 0"
+          data-recent-sales
+          class="mt-3 flex items-center gap-1.5 text-sm text-gray-700"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            class="size-5 shrink-0 text-orange-500"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M15.362 5.214A8.252 8.252 0 0 1 12 21 8.25 8.25 0 0 1 6.038 7.047 8.287 8.287 0 0 0 9 9.601a8.983 8.983 0 0 1 3.361-6.867 8.21 8.21 0 0 0 3 2.48Z"
+            />
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M12 18a3.75 3.75 0 0 0 .495-7.468 5.99 5.99 0 0 0-1.925 3.547 5.975 5.975 0 0 1-2.133-1.001A3.75 3.75 0 0 0 12 18Z"
+            />
+          </svg>
+          <span
+            ><strong class="font-semibold text-gray-900">{{ product.soldLast24Hours }}</strong> sold
+            in the last <strong class="font-semibold text-gray-900">24</strong> hours</span
+          >
+        </p>
+        <p
+          v-if="lowStock"
+          data-low-stock
+          class="mt-3 inline-block bg-amber-400 px-3 py-1 text-sm font-semibold text-white"
+        >
+          Hurry, only {{ available }} left!
         </p>
 
         <fieldset v-if="variants.length > 0" class="mt-6">
@@ -142,25 +236,94 @@ const mainImage = computed(
           </div>
         </fieldset>
 
-        <form class="mt-6 flex items-end gap-3" @submit.prevent="addToCart">
-          <label class="block text-sm font-medium text-gray-700">
-            Quantity
-            <input
-              v-model.number="quantity"
-              type="number"
-              min="1"
-              :max="Math.max(available, 1)"
-              class="mt-1 block w-20 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
-            />
-          </label>
+        <form class="mt-6 flex flex-col gap-3" @submit.prevent="addToCart">
+          <QuantityStepper v-model="quantity" :max="available" class="self-start" />
           <button
             type="submit"
             :disabled="!canAdd || adding"
-            class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+            class="h-11 w-full cursor-pointer rounded-full bg-indigo-600 px-6 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Add to cart
           </button>
         </form>
+
+        <a
+          v-if="enquiryLink"
+          :href="enquiryLink"
+          data-enquiry
+          target="_blank"
+          rel="noopener noreferrer"
+          class="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#25D366] text-sm font-semibold text-white shadow-sm hover:bg-[#1ebe5b]"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            class="size-5"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M8.625 12a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H8.25m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H12m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 0 1-2.555-.337A5.972 5.972 0 0 1 5.41 20.97a5.969 5.969 0 0 1-.474-.065 4.48 4.48 0 0 0 .978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25Z"
+            />
+          </svg>
+          <span>WhatsApp</span>
+        </a>
+
+        <div class="mt-6 flex flex-wrap items-center gap-6 text-sm text-gray-700">
+          <button
+            type="button"
+            data-wishlist
+            :aria-pressed="saved"
+            :disabled="savingWishlist"
+            class="flex cursor-pointer items-center gap-2 hover:text-indigo-600 disabled:cursor-wait"
+            @click="toggleWishlist"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              :fill="saved ? 'currentColor' : 'none'"
+              stroke="currentColor"
+              stroke-width="1.5"
+              class="size-5"
+              :class="saved ? 'text-red-500' : ''"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z"
+              />
+            </svg>
+            <span>{{ saved ? "Remove from wishlist" : "Add to wishlist" }}</span>
+          </button>
+        </div>
+
+        <p
+          v-if="purchasable"
+          data-delivery
+          class="mt-4 flex items-center gap-2 text-sm text-gray-600"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            class="size-5 shrink-0"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
+            />
+          </svg>
+          <span
+            >Expected delivery:
+            <strong class="font-semibold text-gray-900">{{ deliveryWindow }}</strong></span
+          >
+        </p>
 
         <p v-if="added" role="status" class="mt-3 text-sm font-medium text-green-700">
           Added to cart.

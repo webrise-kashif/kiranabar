@@ -87,6 +87,15 @@ export interface Product {
   updatedAt: string;
 }
 
+/**
+ * One product as `GET /products/:idOrSlug` returns it: the product plus a
+ * recent-sales count, which list endpoints leave out (it's an extra query).
+ */
+export interface ProductDetail extends Product {
+  /** Units in orders placed in the last 24 hours, cancelled orders excluded. */
+  soldLast24Hours: number;
+}
+
 /** What `POST /uploads/images` returns: where the stored image can be read. */
 export interface UploadedImage {
   url: string;

@@ -25,6 +25,7 @@ onMounted(async () => {
         <nav class="ml-auto flex items-center gap-4 text-sm font-medium text-gray-700">
           <NuxtLink to="/products" class="hover:text-indigo-600">Shop</NuxtLink>
           <NuxtLink v-if="user" to="/orders" class="hover:text-indigo-600">My orders</NuxtLink>
+          <NuxtLink to="/wishlist" class="hover:text-indigo-600">Wishlist</NuxtLink>
           <NuxtLink to="/cart" class="hover:text-indigo-600">Cart</NuxtLink>
           <NuxtLink v-if="user" to="/account" class="hover:text-indigo-600">Account</NuxtLink>
           <NuxtLink
