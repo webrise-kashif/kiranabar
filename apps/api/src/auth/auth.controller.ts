@@ -12,6 +12,7 @@ import {
 import type { PublicUser } from "@kiranabar/types";
 import type { Request, Response } from "express";
 import { CartService } from "../cart/cart.service";
+import { WishlistService } from "../wishlist/wishlist.service";
 import { AppConfigService } from "../config/app-config.service";
 import { GUEST_CART_TOKEN_COOKIE, readGuestCartToken } from "../cart/guest-cart-cookie.util";
 import { AuthService, type AuthSession } from "./auth.service";
@@ -42,6 +43,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly cartService: CartService,
+    private readonly wishlistService: WishlistService,
     private readonly config: AppConfigService,
   ) {}
 
@@ -126,9 +128,10 @@ export class AuthController {
   }
 
   /**
-   * Folds a guest cart (if any) into the now-authenticated user's cart. See
-   * CartService. The guest token comes from the cookie (web) or the
-   * X-Guest-Cart-Token header (mobile).
+   * Folds a guest's cart and wishlist (if any) into the now-authenticated
+   * user's. See CartService/WishlistService. The guest token -- one per
+   * visitor, shared by both -- comes from the cookie (web) or the
+   * X-Guest-Cart-Token header (mobile), and is cleared once both are merged.
    */
   private async mergeGuestCart(req: Request, res: Response, userId: string): Promise<void> {
     const guestToken = readGuestCartToken(req);
@@ -138,6 +141,7 @@ export class AuthController {
     }
 
     await this.cartService.mergeGuestCartIntoUser(guestToken, userId);
+    await this.wishlistService.mergeGuestWishlistIntoUser(guestToken, userId);
     res.clearCookie(GUEST_CART_TOKEN_COOKIE, { path: "/" });
   }
 

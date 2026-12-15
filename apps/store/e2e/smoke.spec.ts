@@ -118,7 +118,7 @@ test("an item added to the cart is still there after a full page reload", async 
 
   await page.goto(`/products/${PRODUCT.slug}`);
   await expectHydrated(page, errors);
-  await page.getByRole("main").getByLabel("Quantity").fill("2");
+  await page.getByRole("main").getByRole("spinbutton", { name: "Quantity" }).fill("2");
   await page.getByRole("button", { name: "Add to cart" }).click();
   await expect(page.getByRole("status")).toHaveText("Added to cart.");
 
@@ -196,6 +196,38 @@ test("a product card links its title to the product and its collection to the fi
   await title.click();
   await expect(page).toHaveURL((url) => url.pathname === `/products/${PRODUCT.slug}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(PRODUCT.name);
+  expect(errors).toEqual([]);
+});
+
+test("the product page shows real stock and delivery, and a guest's wishlist survives a reload", async ({
+  page,
+}) => {
+  const errors = trackBrowserErrors(page);
+
+  await page.goto(`/products/${PRODUCT.slug}`);
+  await expectHydrated(page, errors);
+  // The smoke product starts with 5 in stock: low enough to warn.
+  await expect(page.locator("[data-low-stock]")).toHaveText("Hurry, only 5 left!");
+  await expect(page.locator("[data-delivery]")).toContainText("Expected delivery:");
+
+  const quantity = page.getByRole("spinbutton", { name: "Quantity" });
+  await page.getByRole("button", { name: "Increase quantity" }).click();
+  await expect(quantity).toHaveValue("2");
+
+  const wishlistButton = page.locator("button[data-wishlist]");
+  await expect(wishlistButton).toHaveText("Add to wishlist");
+  await wishlistButton.click();
+  await expect(wishlistButton).toHaveText("Remove from wishlist");
+
+  // A full page load, then a reload: the wishlist comes from the browser's
+  // own guest cookie, not a server-side fetch without it.
+  for (const load of [() => page.goto("/wishlist"), () => page.reload()]) {
+    await load();
+    await expectHydrated(page, errors);
+    await expect(
+      page.locator("[data-wishlist-item]").getByRole("link", { name: PRODUCT.name }),
+    ).toBeVisible();
+  }
   expect(errors).toEqual([]);
 });
 

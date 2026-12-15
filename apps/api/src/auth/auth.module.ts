@@ -3,6 +3,7 @@ import { APP_GUARD } from "@nestjs/core";
 import { JwtModule } from "@nestjs/jwt";
 import { PassportModule } from "@nestjs/passport";
 import { CartModule } from "../cart/cart.module";
+import { WishlistModule } from "../wishlist/wishlist.module";
 import { AppConfigModule } from "../config/app-config.module";
 import { AppConfigService } from "../config/app-config.service";
 import { UsersModule } from "../users/users.module";
@@ -18,6 +19,7 @@ import { JwtStrategy } from "./strategies/jwt.strategy";
   imports: [
     UsersModule,
     CartModule,
+    WishlistModule,
     PassportModule,
     JwtModule.registerAsync({
       imports: [AppConfigModule],

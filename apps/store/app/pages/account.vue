@@ -100,7 +100,7 @@ function inputState(field: Field) {
       <div class="mt-6 flex items-center gap-4">
         <NuxtLink
           to="/orders"
-          class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
+          class="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark"
           >My orders</NuxtLink
         >
         <button
@@ -163,7 +163,7 @@ function inputState(field: Field) {
         <button
           type="submit"
           :disabled="submitting"
-          class="w-full rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+          class="w-full rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50"
         >
           {{ mode === "login" ? "Sign in" : "Create account" }}
         </button>
@@ -172,7 +172,7 @@ function inputState(field: Field) {
       <button
         type="button"
         data-switch-mode
-        class="mt-4 text-sm text-indigo-600 hover:underline"
+        class="mt-4 text-sm text-primary hover:underline"
         @click="switchMode"
       >
         {{ mode === "login" ? "New here? Create an account" : "Already have an account? Sign in" }}

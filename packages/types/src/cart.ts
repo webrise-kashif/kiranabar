@@ -1,4 +1,4 @@
-import type { ProductStatus } from "./product";
+import type { Product, ProductStatus } from "./product";
 
 /** The subset of Product needed to render a cart line item. */
 export interface CartItemProduct {
@@ -45,6 +45,22 @@ export interface Cart {
    * has no cookie jar: the token identifying this guest cart, to store and
    * send back as the `X-Guest-Cart-Token` header. Web clients never get it
    * here -- theirs stays in the httpOnly `guest_cart_token` cookie.
+   */
+  guestCartToken?: string;
+}
+
+/** One saved product. Only products still on sale (ACTIVE) are listed. */
+export interface WishlistItem {
+  product: Product;
+  addedAt: string;
+}
+
+/** `GET /wishlist`: the caller's saved products, most recently added first. */
+export interface Wishlist {
+  items: WishlistItem[];
+  /**
+   * Only for a mobile guest (no cookie jar): the guest token to send back as
+   * `X-Guest-Cart-Token` -- the same token as the cart's, one per visitor.
    */
   guestCartToken?: string;
 }

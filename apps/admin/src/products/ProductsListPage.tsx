@@ -8,6 +8,7 @@ import { LinkButton } from "../components/LinkButton";
 import { PageHeader } from "../components/PageHeader";
 import { Pagination } from "../components/Pagination";
 import { Table, TableBody, TableHead, Td, Th, Tr } from "../components/Table";
+import { Thumbnail } from "../components/Thumbnail";
 import { Toast } from "../components/Toast";
 import { usePaginatedList } from "../lib/use-paginated-list";
 import { useFlashMessage } from "../lib/use-flash-message";
@@ -17,6 +18,12 @@ import { archiveProduct, deleteProduct } from "./api";
 
 const STATUS_OPTIONS: ProductStatus[] = ["DRAFT", "ACTIVE", "ARCHIVED"];
 const PAGE_SIZE = 20;
+
+/** The product's lead photo: the general gallery's primary, else its first, else any photo. */
+function primaryImage(product: Product) {
+  const general = product.images.filter((image) => image.variantId === null);
+  return general.find((image) => image.isPrimary) ?? general[0] ?? product.images[0];
+}
 
 export function ProductsListPage() {
   const flashMessage = useFlashMessage();
@@ -127,8 +134,8 @@ export function ProductsListPage() {
           <Table>
             <TableHead>
               <tr>
+                <Th>Image</Th>
                 <Th>Name</Th>
-                <Th>SKU</Th>
                 <Th>Price</Th>
                 <Th>Status</Th>
                 <Th>Stock</Th>
@@ -138,15 +145,17 @@ export function ProductsListPage() {
             <TableBody>
               {data.items.map((product) => (
                 <Tr key={product.id}>
+                  <Td>
+                    <Thumbnail src={primaryImage(product)?.url} alt={product.name} />
+                  </Td>
                   <Td className="font-medium text-gray-900">
                     <Link
                       to={`/products/${product.id}`}
-                      className="text-indigo-600 hover:text-indigo-800"
+                      className="text-primary hover:text-primary-dark"
                     >
                       {product.name}
                     </Link>
                   </Td>
-                  <Td>{product.sku}</Td>
                   <Td>{product.salePrice ?? product.price}</Td>
                   <Td>
                     <Badge tone={catalogStatusTone(product.status)}>{product.status}</Badge>
@@ -158,6 +167,7 @@ export function ProductsListPage() {
                         <Button
                           type="button"
                           variant="danger"
+                          size="sm"
                           onClick={() => void handleArchive(product)}
                         >
                           Archive
@@ -167,6 +177,7 @@ export function ProductsListPage() {
                         <Button
                           type="button"
                           variant="danger"
+                          size="sm"
                           onClick={() => void handleDelete(product)}
                         >
                           Delete

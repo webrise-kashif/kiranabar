@@ -7,6 +7,7 @@ import {
 import type {
   PaginatedResult,
   Product,
+  ProductDetail,
   ProductImage,
   ProductStatus,
   ProductVariant,
@@ -126,7 +127,7 @@ export class ProductsService {
     return { items: items.map(toProduct), total, page, pageSize };
   }
 
-  async findOne(idOrSlug: string, includeAllStatuses: boolean): Promise<Product> {
+  async findOne(idOrSlug: string, includeAllStatuses: boolean): Promise<ProductDetail> {
     const product = await this.prisma.product.findFirst({
       where: { OR: [{ id: idOrSlug }, { slug: idOrSlug }] },
       include: includeAllStatuses ? PRODUCT_INCLUDE : PUBLIC_PRODUCT_INCLUDE,
@@ -136,7 +137,20 @@ export class ProductsService {
       throw new NotFoundException("Product not found");
     }
 
-    return toProduct(product);
+    return { ...toProduct(product), soldLast24Hours: await this.soldLast24Hours(product.id) };
+  }
+
+  /** Units of this product (any variant) in orders from the last 24 hours, cancelled ones aside. */
+  private async soldLast24Hours(productId: string): Promise<number> {
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const result = await this.prisma.orderItem.aggregate({
+      _sum: { quantity: true },
+      where: {
+        productId,
+        order: { status: { not: "CANCELLED" }, createdAt: { gte: since } },
+      },
+    });
+    return result._sum.quantity ?? 0;
   }
 
   async update(id: string, input: UpdateProductInput): Promise<Product> {

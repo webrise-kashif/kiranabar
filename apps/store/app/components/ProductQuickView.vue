@@ -93,7 +93,7 @@ onBeforeUnmount(() => document.removeEventListener("keydown", closeOnEscape));
           data-stock
           class="mt-2 text-sm font-medium"
           :class="
-            needsVariant ? 'text-gray-500' : available > 0 ? 'text-green-700' : 'text-red-600'
+            needsVariant ? 'text-gray-500' : available > 0 ? 'text-[#699C7C]' : 'text-red-600'
           "
         >
           {{ needsVariant ? "Choose an option" : available > 0 ? "In stock" : "Out of stock" }}
@@ -108,7 +108,7 @@ onBeforeUnmount(() => document.removeEventListener("keydown", closeOnEscape));
               class="cursor-pointer rounded-md border px-3 py-2 text-sm"
               :class="
                 variant.id === selectedVariantId
-                  ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
+                  ? 'border-primary bg-primary/10 text-primary-dark'
                   : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
               "
             >
@@ -132,7 +132,7 @@ onBeforeUnmount(() => document.removeEventListener("keydown", closeOnEscape));
           <button
             type="submit"
             :disabled="!canAdd || adding"
-            class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+            class="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50"
           >
             Add to cart
           </button>
@@ -147,7 +147,7 @@ onBeforeUnmount(() => document.removeEventListener("keydown", closeOnEscape));
         </p>
         <NuxtLink
           :to="`/products/${product.slug}`"
-          class="mt-6 inline-block text-sm font-medium text-indigo-600 hover:underline"
+          class="mt-6 inline-block text-sm font-medium text-primary hover:underline"
           >View full details</NuxtLink
         >
       </div>

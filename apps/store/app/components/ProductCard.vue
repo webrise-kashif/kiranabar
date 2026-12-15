@@ -80,7 +80,7 @@ function onAddClick() {
           :aria-label="hasOptions ? 'Choose options' : 'Add to cart'"
           :title="hasOptions ? 'Choose options' : 'Add to cart'"
           :disabled="soldOut || adding"
-          class="flex size-10 cursor-pointer items-center justify-center rounded-md text-gray-900 hover:text-indigo-600 disabled:cursor-not-allowed disabled:text-gray-300"
+          class="flex size-10 cursor-pointer items-center justify-center rounded-md text-gray-900 hover:text-primary disabled:cursor-not-allowed disabled:text-gray-300"
           @click="onAddClick"
         >
           <svg
@@ -103,7 +103,7 @@ function onAddClick() {
           data-quick-view
           aria-label="Quick view"
           title="Quick view"
-          class="flex size-10 cursor-pointer items-center justify-center rounded-md text-gray-900 hover:text-indigo-600"
+          class="flex size-10 cursor-pointer items-center justify-center rounded-md text-gray-900 hover:text-primary"
           @click="quickViewOpen = true"
         >
           <svg

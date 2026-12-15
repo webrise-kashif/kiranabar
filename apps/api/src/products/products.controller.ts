@@ -14,6 +14,7 @@ import {
 import type {
   PaginatedResult,
   Product,
+  ProductDetail,
   ProductImage,
   ProductVariant,
   PublicUser,
@@ -54,7 +55,7 @@ export class ProductsController {
   findOne(
     @Param("idOrSlug") idOrSlug: string,
     @OptionalUser() user: PublicUser | undefined,
-  ): Promise<Product> {
+  ): Promise<ProductDetail> {
     return this.productsService.findOne(idOrSlug, isStaff(user));
   }
 

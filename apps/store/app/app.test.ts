@@ -130,6 +130,19 @@ describe("App", () => {
     expect(wrapper.find("header a[href='/cart']").text()).toBe("Cart");
   });
 
+  it("links to the wishlist from the header", async () => {
+    mockFetchRoutes({
+      ...CATALOG_ROUTES,
+      "/auth/me": () =>
+        jsonResponse({ error: { code: "UNAUTHORIZED", message: "No session" } }, 401),
+    });
+
+    const wrapper = await mountSuspended(App, { route: "/" });
+    await flushPromises();
+
+    expect(wrapper.find("header a[href='/wishlist']").text()).toBe("Wishlist");
+  });
+
   it("links to the shopper's orders from the header only when signed in", async () => {
     mockFetchRoutes({
       ...CATALOG_ROUTES,

@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from "react-router";
 import { useAuth } from "./auth/auth-context";
 import { LoginForm } from "./auth/LoginForm";
 import { Button } from "./components/Button";
+import { Logo } from "./components/Logo";
 import { CollectionsListPage } from "./collections/CollectionsListPage";
 import { CollectionFormPage } from "./collections/CollectionFormPage";
 import { DashboardPage } from "./dashboard/DashboardPage";
@@ -37,7 +38,9 @@ export function App() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
         <div className="w-full max-w-sm rounded-lg border border-gray-200 bg-white p-8 shadow-sm">
-          <h1 className="mb-6 text-center text-xl font-semibold text-gray-900">Kiranabar Admin</h1>
+          <h1 className="mb-6 flex flex-col items-center gap-2 text-sm font-medium text-gray-500">
+            <Logo /> Admin
+          </h1>
           <LoginForm />
         </div>
       </div>
@@ -48,7 +51,9 @@ export function App() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
         <div className="w-full max-w-sm rounded-lg border border-gray-200 bg-white p-8 text-center shadow-sm">
-          <h1 className="mb-4 text-xl font-semibold text-gray-900">Kiranabar Admin</h1>
+          <h1 className="mb-4 flex flex-col items-center gap-2 text-sm font-medium text-gray-500">
+            <Logo /> Admin
+          </h1>
           <p role="alert" className="mb-4 text-sm text-red-600">
             Signed in as {user.email}, but this account does not have staff access.
           </p>

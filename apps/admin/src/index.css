@@ -1,1 +1,7 @@
 @import "tailwindcss";
+
+/* Brand colour for primary buttons and links: bg-primary, text-primary, hover:bg-primary-dark. */
+@theme {
+  --color-primary: #5a75bd;
+  --color-primary-dark: #4a62a3;
+}

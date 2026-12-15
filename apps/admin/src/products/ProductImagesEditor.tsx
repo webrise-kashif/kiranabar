@@ -134,7 +134,7 @@ export function ProductImagesEditor({
             type="checkbox"
             checked={isPrimary}
             onChange={(event) => setIsPrimary(event.target.checked)}
-            className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+            className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-indigo-500"
           />
           Primary
         </label>

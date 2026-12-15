@@ -68,6 +68,26 @@ describe("CollectionsListPage", () => {
     expect(within(shirtsRow!).getByText("No image")).toBeInTheDocument();
   });
 
+  it("uses small buttons for each row's Archive and Delete", async () => {
+    mockFetchRoutes({
+      "GET /collections": () =>
+        jsonResponse({
+          data: {
+            items: [COLLECTION, { ...ARCHIVED_COLLECTION, id: "c2", name: "Old", slug: "old" }],
+            total: 2,
+            page: 1,
+            pageSize: 20,
+          },
+        }),
+    });
+
+    renderPage();
+
+    await screen.findByText("Shirts");
+    expect(screen.getByRole("button", { name: "Archive" })).toHaveClass("text-xs");
+    expect(screen.getByRole("button", { name: "Delete" })).toHaveClass("text-xs");
+  });
+
   it("shows a flash message passed via router state after a redirect", async () => {
     mockFetchRoutes({
       "GET /collections": () =>

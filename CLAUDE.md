@@ -117,8 +117,10 @@ Already wired in `apps/api/src/main.ts` and `apps/api/src/common`:
 - **Styling**: Tailwind CSS v4 in both frontends, via `@tailwindcss/vite` (same
   version in `apps/store` and `apps/admin`). Style with utility classes in
   templates/JSX — no `<style>` blocks, inline `style` attributes, or separate
-  component CSS files. Each app's only stylesheet is its one-line
-  `@import "tailwindcss";` entry.
+  component CSS files. Each app's only stylesheet is its
+  `@import "tailwindcss";` entry, plus an `@theme` block for brand colour
+  tokens (`primary` / `primary-dark`, used as `bg-primary`, `text-primary`,
+  etc. for primary buttons and links). Keep the tokens identical in both apps.
 - **Formatting**: Prettier via `packages/config/prettier.mjs` (root `.prettierrc.mjs`
   re-exports it). Run `pnpm format` before committing.
 - **Linting**: ESLint flat config per app, composed from `packages/config/eslint/*`.
