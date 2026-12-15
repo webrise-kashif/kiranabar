@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -14,7 +14,12 @@ const PRODUCT = {
   salePrice: null,
   status: "ACTIVE",
   inventory: { quantityAvailable: 10, quantityReserved: 0, version: 0 },
+  images: [] as unknown[],
 };
+
+function image(overrides: Record<string, unknown>) {
+  return { id: "i1", altText: null, position: 0, isPrimary: false, variantId: null, ...overrides };
+}
 
 const ARCHIVED_PRODUCT = { ...PRODUCT, status: "ARCHIVED" };
 
@@ -31,6 +36,46 @@ describe("ProductsListPage", () => {
     vi.unstubAllGlobals();
   });
 
+  it("shows each product's primary photo in an Image column", async () => {
+    const primaryUrl = "http://localhost:7070/kiranabar-images/images/tee-front.jpg";
+    mockFetchRoutes({
+      "GET /products": () =>
+        jsonResponse({
+          data: {
+            items: [
+              {
+                ...PRODUCT,
+                id: "p2",
+                name: "Hoodie",
+                images: [
+                  image({
+                    id: "i1",
+                    url: "http://localhost:7070/kiranabar-images/images/back.jpg",
+                  }),
+                  image({ id: "i2", url: primaryUrl, isPrimary: true, position: 1 }),
+                ],
+              },
+              PRODUCT,
+            ],
+            total: 2,
+            page: 1,
+            pageSize: 20,
+          },
+        }),
+    });
+
+    renderPage();
+
+    expect(await screen.findByRole("columnheader", { name: "Image" })).toBeInTheDocument();
+    const [, hoodieRow, teeRow] = screen.getAllByRole("row");
+    expect(within(hoodieRow!).getByRole("img", { name: "Hoodie" })).toHaveAttribute(
+      "src",
+      primaryUrl,
+    );
+    expect(within(teeRow!).queryByRole("img")).not.toBeInTheDocument();
+    expect(within(teeRow!).getByText("No image")).toBeInTheDocument();
+  });
+
   it("renders the fetched products", async () => {
     mockFetchRoutes({
       "GET /products": () =>
@@ -40,7 +85,9 @@ describe("ProductsListPage", () => {
     renderPage();
 
     expect(await screen.findByText("Classic Tee")).toBeInTheDocument();
-    expect(screen.getByText("TSHIRT-001")).toBeInTheDocument();
+    // The SKU lives on the product's own page; the list leaves it out.
+    expect(screen.queryByRole("columnheader", { name: "SKU" })).not.toBeInTheDocument();
+    expect(screen.queryByText("TSHIRT-001")).not.toBeInTheDocument();
   });
 
   it("shows an empty state when there are no products", async () => {
@@ -107,6 +154,26 @@ describe("ProductsListPage", () => {
     await screen.findByText("Classic Tee");
     expect(screen.getByRole("button", { name: "Archive" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+  });
+
+  it("uses small buttons for each row's Archive and Delete", async () => {
+    mockFetchRoutes({
+      "GET /products": () =>
+        jsonResponse({
+          data: {
+            items: [PRODUCT, { ...ARCHIVED_PRODUCT, id: "p2", name: "Old Tee" }],
+            total: 2,
+            page: 1,
+            pageSize: 20,
+          },
+        }),
+    });
+
+    renderPage();
+
+    await screen.findByText("Classic Tee");
+    expect(screen.getByRole("button", { name: "Archive" })).toHaveClass("text-xs");
+    expect(screen.getByRole("button", { name: "Delete" })).toHaveClass("text-xs");
   });
 
   it("asks for confirmation and permanently deletes an archived product", async () => {

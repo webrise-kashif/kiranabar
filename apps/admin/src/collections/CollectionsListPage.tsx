@@ -8,6 +8,7 @@ import { LinkButton } from "../components/LinkButton";
 import { PageHeader } from "../components/PageHeader";
 import { Pagination } from "../components/Pagination";
 import { Table, TableBody, TableHead, Td, Th, Tr } from "../components/Table";
+import { Thumbnail } from "../components/Thumbnail";
 import { Toast } from "../components/Toast";
 import { catalogStatusTone } from "../lib/status-tones";
 import { usePaginatedList } from "../lib/use-paginated-list";
@@ -115,17 +116,7 @@ export function CollectionsListPage() {
               {data.items.map((collection) => (
                 <Tr key={collection.id}>
                   <Td>
-                    {collection.imageUrl ? (
-                      <img
-                        src={collection.imageUrl}
-                        alt={collection.name}
-                        className="h-12 w-12 rounded-md border border-gray-200 object-cover"
-                      />
-                    ) : (
-                      <span className="flex h-12 w-12 items-center justify-center rounded-md border border-dashed border-gray-300 text-center text-[10px] leading-tight text-gray-400">
-                        No image
-                      </span>
-                    )}
+                    <Thumbnail src={collection.imageUrl} alt={collection.name} />
                   </Td>
                   <Td className="font-medium text-gray-900">
                     <Link
@@ -146,6 +137,7 @@ export function CollectionsListPage() {
                         <Button
                           type="button"
                           variant="danger"
+                          size="sm"
                           onClick={() => void handleArchive(collection)}
                         >
                           Archive
@@ -155,6 +147,7 @@ export function CollectionsListPage() {
                         <Button
                           type="button"
                           variant="danger"
+                          size="sm"
                           onClick={() => void handleDelete(collection)}
                         >
                           Delete
