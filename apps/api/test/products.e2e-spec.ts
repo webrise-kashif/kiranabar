@@ -85,7 +85,7 @@ describe("Products (e2e)", () => {
         .expect(400);
 
       expect(res.body.error.details).toEqual([
-        expect.objectContaining({ path: ["currency"], message: "Only USD is supported" }),
+        expect.objectContaining({ path: ["currency"], message: "Only PKR is supported" }),
       ]);
     });
 
@@ -112,6 +112,8 @@ describe("Products (e2e)", () => {
 
       expect(res.body.data.price).toBe("29.99");
       expect(res.body.data.salePrice).toBe("24.99");
+      // No currency in the request: the store's (single) currency.
+      expect(res.body.data.currency).toBe("PKR");
       expect(res.body.data.images).toHaveLength(2);
       expect(res.body.data.images[0].isPrimary).toBe(true);
       expect(res.body.data.inventory).toEqual({

@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router";
 import { Button } from "../components/Button";
 import { Field } from "../components/Field";
+import { MoneyInput } from "../components/MoneyInput";
 import { ImageUploadField } from "../components/ImageUploadField";
 import { PageHeader } from "../components/PageHeader";
 import { Toast } from "../components/Toast";
@@ -225,26 +226,20 @@ export function ProductFormPage() {
             </Field>
           </div>
           <Field label="Price" htmlFor="product-price" required>
-            <input
+            <MoneyInput
               id="product-price"
-              type="text"
-              inputMode="decimal"
               value={form.price}
-              onChange={(event) => updateField("price", event.target.value)}
-              placeholder="24.99"
+              onChange={(value) => updateField("price", value)}
+              placeholder="1500"
               required
-              className={inputClass}
             />
           </Field>
           <Field label="Sale price" htmlFor="product-sale-price">
-            <input
+            <MoneyInput
               id="product-sale-price"
-              type="text"
-              inputMode="decimal"
               value={form.salePrice}
-              onChange={(event) => updateField("salePrice", event.target.value)}
-              placeholder="19.99"
-              className={inputClass}
+              onChange={(value) => updateField("salePrice", value)}
+              placeholder="1200"
             />
           </Field>
           {/* The store sells in one currency (see STORE_CURRENCY) -- a note under

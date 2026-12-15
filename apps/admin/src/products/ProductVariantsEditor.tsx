@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { Field } from "../components/Field";
+import { MoneyInput } from "../components/MoneyInput";
 import { Toast } from "../components/Toast";
 import { catalogStatusTone } from "../lib/status-tones";
 import { inputClass } from "../lib/ui";
@@ -186,28 +187,22 @@ export function ProductVariantsEditor({
           </div>
           <div className="w-32">
             <Field label="Price" htmlFor="variant-price" required>
-              <input
+              <MoneyInput
                 id="variant-price"
-                type="text"
-                inputMode="decimal"
                 value={price}
-                onChange={(event) => setPrice(event.target.value)}
-                placeholder="24.99"
+                onChange={setPrice}
+                placeholder="1500"
                 required
-                className={inputClass}
               />
             </Field>
           </div>
           <div className="w-32">
             <Field label="Sale price" htmlFor="variant-sale-price">
-              <input
+              <MoneyInput
                 id="variant-sale-price"
-                type="text"
-                inputMode="decimal"
                 value={salePrice}
-                onChange={(event) => setSalePrice(event.target.value)}
-                placeholder="19.99"
-                className={inputClass}
+                onChange={setSalePrice}
+                placeholder="1200"
               />
             </Field>
           </div>

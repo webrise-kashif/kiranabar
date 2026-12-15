@@ -15,14 +15,14 @@ const decimalStringSchema = z
  * column, but only this value is accepted, so a cart can never mix
  * currencies.
  */
-export const STORE_CURRENCY = "USD";
+export const STORE_CURRENCY = "PKR";
 
 const currencySchema = z
   .string()
   .trim()
   .toUpperCase()
   // Explicit `: boolean` keeps the output type `string` (TS would otherwise
-  // infer a type predicate and narrow it to the literal "USD").
+  // infer a type predicate and narrow it to the literal "PKR").
   .refine((currency): boolean => currency === STORE_CURRENCY, {
     message: `Only ${STORE_CURRENCY} is supported`,
   });

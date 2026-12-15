@@ -10,7 +10,7 @@ const VARIANT = {
   sku: "TSHIRT-001-RED-M",
   price: "26.99",
   salePrice: null,
-  currency: "USD",
+  currency: "PKR",
   attributes: { color: "Red", size: "M" },
   status: "ACTIVE" as const,
   images: [],
@@ -61,7 +61,9 @@ describe("ProductVariantsEditor", () => {
     const user = userEvent.setup();
 
     expect(screen.queryByLabelText(/^Currency/)).not.toBeInTheDocument();
-    expect(screen.getByText("Prices are in USD.")).toBeInTheDocument();
+    expect(screen.getByText("Prices are in PKR.")).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Price/)).toHaveAccessibleDescription("PKR");
+    expect(screen.getByLabelText(/^Sale price/)).toHaveAccessibleDescription("PKR");
 
     await user.type(screen.getByLabelText(/^SKU/), "TSHIRT-001-RED-M");
     await user.type(screen.getByLabelText(/^Price/), "26.99");
@@ -70,7 +72,7 @@ describe("ProductVariantsEditor", () => {
     await user.click(screen.getByRole("button", { name: "Add variant" }));
 
     await vi.waitFor(() => {
-      expect(postBody).toMatchObject({ currency: "USD" });
+      expect(postBody).toMatchObject({ currency: "PKR" });
     });
   });
 

@@ -24,7 +24,7 @@ describe("createProductSchema", () => {
     const result = createProductSchema.parse(VALID_PRODUCT);
 
     expect(result.status).toBe("DRAFT");
-    expect(result.currency).toBe("USD");
+    expect(result.currency).toBe("PKR");
     expect(result.initialQuantity).toBe(0);
   });
 
@@ -132,7 +132,7 @@ describe("createProductVariantSchema", () => {
     const result = createProductVariantSchema.parse(VALID_VARIANT);
 
     expect(result.status).toBe("ACTIVE");
-    expect(result.currency).toBe("USD");
+    expect(result.currency).toBe("PKR");
     expect(result.initialQuantity).toBe(0);
   });
 
@@ -174,8 +174,8 @@ describe("adjustInventorySchema", () => {
 });
 
 describe("store currency (single currency for the MVP)", () => {
-  it("exports USD as the store currency", () => {
-    expect(STORE_CURRENCY).toBe("USD");
+  it("exports PKR as the store currency", () => {
+    expect(STORE_CURRENCY).toBe("PKR");
   });
 
   it.each([
@@ -184,13 +184,15 @@ describe("store currency (single currency for the MVP)", () => {
     ["createProductVariantSchema", createProductVariantSchema, VALID_VARIANT],
     ["updateProductVariantSchema", updateProductVariantSchema, {}],
   ] as const)("%s rejects any other currency", (_name, schema, base) => {
-    const result = schema.safeParse({ ...base, currency: "EUR" });
+    for (const currency of ["EUR", "USD"]) {
+      const result = schema.safeParse({ ...base, currency });
 
-    expect(result.success).toBe(false);
-    expect(result.error?.issues[0]).toMatchObject({
-      path: ["currency"],
-      message: "Only USD is supported",
-    });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]).toMatchObject({
+        path: ["currency"],
+        message: "Only PKR is supported",
+      });
+    }
   });
 
   it.each([
@@ -199,7 +201,7 @@ describe("store currency (single currency for the MVP)", () => {
     ["createProductVariantSchema", createProductVariantSchema, VALID_VARIANT],
     ["updateProductVariantSchema", updateProductVariantSchema, {}],
   ] as const)("%s accepts the store currency case-insensitively", (_name, schema, base) => {
-    expect(schema.parse({ ...base, currency: " usd " }).currency).toBe("USD");
+    expect(schema.parse({ ...base, currency: " pkr " }).currency).toBe("PKR");
   });
 });
 
