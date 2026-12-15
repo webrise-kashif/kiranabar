@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from "react-router";
 import { useAuth } from "../auth/auth-context";
+import { Logo } from "../components/Logo";
 
 const NAV_LINKS = [
   { to: "/products", label: "Products" },
@@ -16,7 +17,7 @@ export function AdminLayout() {
     <div className="flex min-h-screen bg-gray-50">
       <aside className="flex w-60 shrink-0 flex-col bg-gray-900">
         <div className="flex h-16 items-center px-6">
-          <span className="text-lg font-semibold text-white">Kiranabar</span>
+          <Logo light />
         </div>
         <nav aria-label="Main" className="flex-1 px-3 py-4">
           <ul className="space-y-1">

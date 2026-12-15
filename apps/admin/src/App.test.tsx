@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
@@ -54,6 +54,32 @@ describe("App", () => {
     renderApp();
 
     expect(await screen.findByRole("button", { name: "Log in" })).toBeInTheDocument();
+  });
+
+  it("shows the Kiranabar logo on the sign-in screen", async () => {
+    mockFetchRoutes({
+      "/auth/me": () =>
+        jsonResponse({ error: { code: "UNAUTHORIZED", message: "No session" } }, 401),
+    });
+
+    renderApp();
+
+    const heading = await screen.findByRole("heading", { name: "Kiranabar Admin" });
+    expect(within(heading).getByRole("img", { name: "Kiranabar" })).toHaveAttribute(
+      "src",
+      "/kiranabar.svg",
+    );
+  });
+
+  it("shows the Kiranabar logo in the signed-in sidebar", async () => {
+    mockFetchRoutes({
+      "/auth/me": () => jsonResponse({ data: { user: ADMIN_USER } }),
+    });
+
+    renderApp();
+
+    await screen.findByText(/Signed in as admin@example.com/);
+    expect(screen.getByRole("img", { name: "Kiranabar" })).toHaveAttribute("src", "/kiranabar.svg");
   });
 
   it("logs in as staff and shows the admin dashboard", async () => {
