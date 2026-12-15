@@ -130,11 +130,11 @@ function onAddClick() {
     </div>
     <div class="mt-3">
       <NuxtLink
-        v-if="product.category"
-        data-category
-        :to="`/products?category=${product.category.id}`"
+        v-if="product.collection"
+        data-collection
+        :to="`/products?collection=${product.collection.id}`"
         class="text-sm text-gray-500 hover:text-gray-900"
-        >{{ product.category.name }}</NuxtLink
+        >{{ product.collection.name }}</NuxtLink
       >
       <component :is="titleTag" class="mt-1 text-base font-normal text-gray-900">
         <NuxtLink :to="`/products/${product.slug}`">{{ product.name }}</NuxtLink>

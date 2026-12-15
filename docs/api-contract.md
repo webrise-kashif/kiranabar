@@ -27,9 +27,9 @@ https://<host>/api/v1/...
   product's sale price). Validation runs against the values the update will
   actually produce, so `{ "price": "15.00", "salePrice": null }` is valid even
   if the stored sale price was higher than 15.00. Supported today on products
-  (`description`, `salePrice`, `categoryId`), variants (`salePrice`),
+  (`description`, `salePrice`, `collectionId`), variants (`salePrice`),
   images (`altText`; `variantId: null` moves a photo to the general gallery),
-  and categories (`description`; `parentId: null` moves a category to the top
+  and collections (`description`; `parentId: null` moves a collection to the top
   level). A `PATCH` never applies a create-time default: omitting `status`
   leaves it as it is.
 
@@ -156,12 +156,12 @@ message.
 | `POST`   | `/api/v1/auth/refresh`                               | Public (refresh token required)    | Rotate to a new access/refresh token pair                                                                        |
 | `GET`    | `/api/v1/users`                                      | `ADMIN`, `SUPER_ADMIN`             | Paginated user list                                                                                              |
 | `PATCH`  | `/api/v1/users/:id/role`                             | `SUPER_ADMIN`                      | Change a user's role                                                                                             |
-| `GET`    | `/api/v1/categories`                                 | Public, role-aware                 | Paginated category list                                                                                          |
-| `GET`    | `/api/v1/categories/:idOrSlug`                       | Public, role-aware                 | One category with its direct children                                                                            |
-| `POST`   | `/api/v1/categories`                                 | `ADMIN`, `SUPER_ADMIN`             | Create a category                                                                                                |
-| `PATCH`  | `/api/v1/categories/:id`                             | `ADMIN`, `SUPER_ADMIN`             | Update a category                                                                                                |
-| `DELETE` | `/api/v1/categories/:id`                             | `ADMIN`, `SUPER_ADMIN`             | Archive a category (soft delete)                                                                                 |
-| `DELETE` | `/api/v1/categories/:id/permanent`                   | `ADMIN`, `SUPER_ADMIN`             | Permanently delete an already-archived category (hard delete)                                                    |
+| `GET`    | `/api/v1/collections`                                | Public, role-aware                 | Paginated collection list                                                                                        |
+| `GET`    | `/api/v1/collections/:idOrSlug`                      | Public, role-aware                 | One collection with its direct children                                                                          |
+| `POST`   | `/api/v1/collections`                                | `ADMIN`, `SUPER_ADMIN`             | Create a collection                                                                                              |
+| `PATCH`  | `/api/v1/collections/:id`                            | `ADMIN`, `SUPER_ADMIN`             | Update a collection                                                                                              |
+| `DELETE` | `/api/v1/collections/:id`                            | `ADMIN`, `SUPER_ADMIN`             | Archive a collection (soft delete)                                                                               |
+| `DELETE` | `/api/v1/collections/:id/permanent`                  | `ADMIN`, `SUPER_ADMIN`             | Permanently delete an already-archived collection (hard delete)                                                  |
 | `GET`    | `/api/v1/products`                                   | Public, role-aware                 | Paginated, filterable product list                                                                               |
 | `GET`    | `/api/v1/products/:idOrSlug`                         | Public, role-aware                 | One product                                                                                                      |
 | `POST`   | `/api/v1/products`                                   | `ADMIN`, `SUPER_ADMIN`             | Create a product (with optional initial images/stock)                                                            |
@@ -201,23 +201,23 @@ while `ADMIN`/`SUPER_ADMIN` see every status by default and can filter to a
 specific one. See `docs/architecture.md`'s "Product catalog: visibility and
 concurrency" for how this is enforced.
 
-### Category
+### Collection
 
 ```json
-// POST /api/v1/categories  (ADMIN/SUPER_ADMIN)
+// POST /api/v1/collections  (ADMIN/SUPER_ADMIN)
 { "name": "Shirts", "slug": "shirts", "parentId": "01a0...", "status": "ACTIVE" }
 
 // 201
 { "data": { "id": "...", "name": "Shirts", "slug": "shirts", "description": null,
             "status": "ACTIVE", "parentId": "01a0...", "createdAt": "...", "updatedAt": "..." } }
 
-// GET /api/v1/categories/shirts
+// GET /api/v1/collections/shirts
 { "data": { "id": "...", "name": "Shirts", "slug": "shirts", "status": "ACTIVE",
             "parentId": "01a0...", "children": [], "createdAt": "...", "updatedAt": "..." } }
 ```
 
-`409` for a duplicate slug or a category set as its own parent; `404` for a
-missing category, or a non-`ACTIVE` one when the caller isn't staff.
+`409` for a duplicate slug or a collection set as its own parent; `404` for a
+missing collection, or a non-`ACTIVE` one when the caller isn't staff.
 
 ### Product
 
@@ -226,7 +226,7 @@ missing category, or a non-`ACTIVE` one when the caller isn't staff.
 {
   "name": "Classic Tee", "slug": "classic-tee", "sku": "TSHIRT-001",
   "price": "24.99", "salePrice": "19.99", "currency": "USD", "status": "ACTIVE",
-  "categoryId": "01a0...", "initialQuantity": 100,
+  "collectionId": "01a0...", "initialQuantity": 100,
   "images": [{ "url": "https://cdn.example.com/tee.jpg", "isPrimary": true }]
 }
 
@@ -235,7 +235,7 @@ missing category, or a non-`ACTIVE` one when the caller isn't staff.
   "data": {
     "id": "...", "name": "Classic Tee", "slug": "classic-tee", "sku": "TSHIRT-001",
     "price": "24.99", "salePrice": "19.99", "currency": "USD", "status": "ACTIVE",
-    "categoryId": "01a0...", "category": { "id": "01a0...", "name": "Shirts", "slug": "shirts" },
+    "collectionId": "01a0...", "collection": { "id": "01a0...", "name": "Shirts", "slug": "shirts" },
     "images": [{ "id": "...", "url": "https://cdn.example.com/tee.jpg", "altText": null,
                  "position": 0, "isPrimary": true, "variantId": null }],
     "inventory": { "quantityAvailable": 100, "quantityReserved": 0, "version": 0 },
@@ -257,7 +257,7 @@ accepted value — the store sells in a single currency for the MVP, so a
 cart never mixes currencies. Anything else is `400` (`"Only USD is
 supported"`, case-insensitive).
 
-`GET /api/v1/products` accepts `page`, `pageSize`, `categoryId`, `status`
+`GET /api/v1/products` accepts `page`, `pageSize`, `collectionId`, `status`
 (role-aware, see above), and `search` (case-insensitive, matches product
 name) query params. `409` for a duplicate `slug` or `sku`.
 

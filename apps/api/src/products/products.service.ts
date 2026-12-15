@@ -21,7 +21,7 @@ import type {
   UpdateProductVariantInput,
 } from "@kiranabar/validation";
 import { Prisma } from "@prisma/client";
-import { CategoriesService } from "../categories/categories.service";
+import { CollectionsService } from "../collections/collections.service";
 import { PrismaService } from "../prisma/prisma.service";
 import {
   PRODUCT_INCLUDE,
@@ -65,12 +65,12 @@ function normalizeInitialImages(images: CreateProductImageInput[]): NormalizedIm
 export class ProductsService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly categoriesService: CategoriesService,
+    private readonly collectionsService: CollectionsService,
   ) {}
 
   async create(input: CreateProductInput): Promise<Product> {
-    if (input.categoryId) {
-      await this.assertCategoryExists(input.categoryId);
+    if (input.collectionId) {
+      await this.assertCollectionExists(input.collectionId);
     }
 
     try {
@@ -84,7 +84,7 @@ export class ProductsService {
           salePrice: input.salePrice,
           currency: input.currency,
           status: input.status,
-          categoryId: input.categoryId,
+          collectionId: input.collectionId,
           images: input.images?.length
             ? { create: normalizeInitialImages(input.images) }
             : undefined,
@@ -103,11 +103,11 @@ export class ProductsService {
     query: ProductQuery,
     includeAllStatuses: boolean,
   ): Promise<PaginatedResult<Product>> {
-    const { page, pageSize, categoryId, search } = query;
+    const { page, pageSize, collectionId, search } = query;
     const statusFilter: ProductStatus | undefined = includeAllStatuses ? query.status : "ACTIVE";
 
     const where: Prisma.ProductWhereInput = {
-      ...(categoryId ? { categoryId } : {}),
+      ...(collectionId ? { collectionId } : {}),
       ...(statusFilter ? { status: statusFilter } : {}),
       ...(search ? { name: { contains: search, mode: "insensitive" } } : {}),
     };
@@ -146,8 +146,8 @@ export class ProductsService {
       throw new NotFoundException("Product not found");
     }
 
-    if (input.categoryId) {
-      await this.assertCategoryExists(input.categoryId);
+    if (input.collectionId) {
+      await this.assertCollectionExists(input.collectionId);
     }
 
     const resolvedPrice = input.price ?? existing.price.toString();
@@ -376,9 +376,9 @@ export class ProductsService {
     return (last?.position ?? -1) + 1;
   }
 
-  private async assertCategoryExists(categoryId: string): Promise<void> {
-    if (!(await this.categoriesService.exists(categoryId))) {
-      throw new NotFoundException("Category not found");
+  private async assertCollectionExists(collectionId: string): Promise<void> {
+    if (!(await this.collectionsService.exists(collectionId))) {
+      throw new NotFoundException("Collection not found");
     }
   }
 

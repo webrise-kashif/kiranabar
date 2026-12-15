@@ -18,7 +18,7 @@ at endpoints ahead of time.
 ### Customer-facing (Web Store, and later the React Native app)
 
 - **Product catalog**: browse products, view a single product's detail page,
-  browse by category, keyword search.
+  browse by collection, keyword search.
 - **Cart**: add/remove/update line items, persisted for a logged-in customer,
   usable without an account until checkout.
 - **Customer accounts**: register, log in, log out, view order history, manage a
@@ -31,7 +31,7 @@ at endpoints ahead of time.
 ### Admin-facing (Admin Portal)
 
 - **Product management**: create/edit/delete products (with optional
-  variants like size/color), categories, and stock levels.
+  variants like size/color), collections, and stock levels.
 - **Order management**: view orders, update order status.
 - **Customer visibility**: view customer accounts and their order history
   (read-only for the MVP — no impersonation, no editing customer data).

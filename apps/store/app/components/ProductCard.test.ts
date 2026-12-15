@@ -16,8 +16,8 @@ function product(overrides: Partial<Product> = {}): Product {
     salePrice: null,
     currency: "USD",
     status: "ACTIVE",
-    categoryId: null,
-    category: null,
+    collectionId: null,
+    collection: null,
     images: [],
     inventory: { quantityAvailable: 10, quantityReserved: 0, version: 0 },
     variants: [],
@@ -79,10 +79,10 @@ describe("ProductCard", () => {
     expect(wrapper.find("[role=status]").text()).toBe("Added to cart.");
   });
 
-  it("links the image and the title to the product's page, and the category to its catalog", async () => {
+  it("links the image and the title to the product's page, and the collection to its catalog", async () => {
     const wrapper = await mountCard({
-      categoryId: "c1",
-      category: { id: "c1", name: "Shirts", slug: "shirts" },
+      collectionId: "c1",
+      collection: { id: "c1", name: "Shirts", slug: "shirts" },
       images: [
         {
           id: "i1",
@@ -100,9 +100,9 @@ describe("ProductCard", () => {
     expect(wrapper.find("h2 a").text()).toBe("Classic Tee");
     expect(wrapper.find("h2 a").attributes("href")).toBe("/products/classic-tee");
 
-    const category = wrapper.find("a[data-category]");
-    expect(category.text()).toBe("Shirts");
-    expect(category.attributes("href")).toBe("/products?category=c1");
+    const collection = wrapper.find("a[data-collection]");
+    expect(collection.text()).toBe("Shirts");
+    expect(collection.attributes("href")).toBe("/products?collection=c1");
 
     expect(wrapper.find("a [data-price]").exists()).toBe(false);
     expect(wrapper.find("[data-price]").text()).toBe("$24.99");
@@ -124,10 +124,10 @@ describe("ProductCard", () => {
     expect(wrapper.find("[data-price] s").exists()).toBe(false);
   });
 
-  it("leaves the category out for an uncategorized product", async () => {
-    const wrapper = await mountCard({ categoryId: null, category: null });
+  it("leaves the collection out for a product in no collection", async () => {
+    const wrapper = await mountCard({ collectionId: null, collection: null });
 
-    expect(wrapper.find("[data-category]").exists()).toBe(false);
+    expect(wrapper.find("[data-collection]").exists()).toBe(false);
   });
 
   it("shows icon-only actions, named for screen readers and with a tooltip", async () => {

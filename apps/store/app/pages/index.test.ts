@@ -1,4 +1,4 @@
-import type { Category, Product } from "@kiranabar/types";
+import type { Collection, Product } from "@kiranabar/types";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -6,7 +6,7 @@ import { clearNuxtData } from "#imports";
 import { jsonResponse, mockFetchRoutes, requestedUrls } from "../test/mock-fetch";
 import LandingPage from "./index.vue";
 
-function category(overrides: Partial<Category> = {}): Category {
+function collection(overrides: Partial<Collection> = {}): Collection {
   return {
     id: "c1",
     name: "Shirts",
@@ -31,8 +31,8 @@ function product(overrides: Partial<Product> = {}): Product {
     salePrice: null,
     currency: "USD",
     status: "ACTIVE",
-    categoryId: null,
-    category: null,
+    collectionId: null,
+    collection: null,
     images: [],
     inventory: { quantityAvailable: 10, quantityReserved: 0, version: 0 },
     variants: [],
@@ -60,7 +60,7 @@ describe("Landing page", () => {
 
   it("opens with a hero that leads to the full catalog", async () => {
     mockFetchRoutes({
-      "/categories": () => jsonResponse(page([])),
+      "/collections": () => jsonResponse(page([])),
       "/products": () => jsonResponse(page([])),
     });
 
@@ -73,14 +73,14 @@ describe("Landing page", () => {
     expect(hero.text()).not.toMatch(/kiranabar/i);
   });
 
-  it("shows a tile per top-level category, each opening the filtered catalog", async () => {
+  it("shows a tile per top-level collection, each opening the filtered catalog", async () => {
     mockFetchRoutes({
-      "/categories": () =>
+      "/collections": () =>
         jsonResponse(
           page([
-            category(),
-            category({ id: "c2", name: "Snacks", slug: "snacks" }),
-            category({ id: "c3", name: "T-Shirts", slug: "t-shirts", parentId: "c1" }),
+            collection(),
+            collection({ id: "c2", name: "Snacks", slug: "snacks" }),
+            collection({ id: "c3", name: "T-Shirts", slug: "t-shirts", parentId: "c1" }),
           ]),
         ),
       "/products": () => jsonResponse(page([])),
@@ -88,28 +88,28 @@ describe("Landing page", () => {
 
     const wrapper = await mountLanding();
 
-    const tiles = wrapper.findAll("[data-category-tile]");
+    const tiles = wrapper.findAll("[data-collection-tile]");
     expect(tiles.map((tile) => tile.text())).toEqual(["Shirts", "Snacks"]);
     expect(tiles.map((tile) => tile.attributes("href"))).toEqual([
-      "/products?category=c1",
-      "/products?category=c2",
+      "/products?collection=c1",
+      "/products?collection=c2",
     ]);
   });
 
-  it("hides the category section when there are no categories", async () => {
+  it("hides the collection section when there are no collections", async () => {
     mockFetchRoutes({
-      "/categories": () => jsonResponse(page([])),
+      "/collections": () => jsonResponse(page([])),
       "/products": () => jsonResponse(page([])),
     });
 
     const wrapper = await mountLanding();
 
-    expect(wrapper.find("[data-categories]").exists()).toBe(false);
+    expect(wrapper.find("[data-collections]").exists()).toBe(false);
   });
 
   it("shows the newest products with sale and sold-out badges, linking to each product", async () => {
     const fetchMock = mockFetchRoutes({
-      "/categories": () => jsonResponse(page([])),
+      "/collections": () => jsonResponse(page([])),
       "/products": () =>
         jsonResponse(
           page([
@@ -141,7 +141,7 @@ describe("Landing page", () => {
 
   it("explains, in three points, what the store actually offers", async () => {
     mockFetchRoutes({
-      "/categories": () => jsonResponse(page([])),
+      "/collections": () => jsonResponse(page([])),
       "/products": () => jsonResponse(page([])),
     });
 
@@ -156,7 +156,7 @@ describe("Landing page", () => {
 
   it("still shows the rest of the page when products can't be loaded", async () => {
     mockFetchRoutes({
-      "/categories": () => jsonResponse(page([category()])),
+      "/collections": () => jsonResponse(page([collection()])),
       "/products": () =>
         jsonResponse(
           { error: { code: "INTERNAL_SERVER_ERROR", message: "Internal server error" } },
@@ -170,6 +170,6 @@ describe("Landing page", () => {
       "couldn't load new arrivals",
     );
     expect(wrapper.find("[data-hero] h1").exists()).toBe(true);
-    expect(wrapper.findAll("[data-category-tile]")).toHaveLength(1);
+    expect(wrapper.findAll("[data-collection-tile]")).toHaveLength(1);
   });
 });

@@ -16,8 +16,8 @@ function product(overrides: Record<string, unknown> = {}) {
     salePrice: null,
     currency: "USD",
     status: "ACTIVE",
-    categoryId: null,
-    category: null,
+    collectionId: null,
+    collection: null,
     images: [],
     inventory: { quantityAvailable: 10, quantityReserved: 0, version: 0 },
     variants: [],
@@ -31,7 +31,7 @@ function page(items: unknown[], overrides: Record<string, unknown> = {}) {
   return { data: { items, total: items.length, page: 1, pageSize: 12, ...overrides } };
 }
 
-const NO_CATEGORIES = () => jsonResponse(page([]));
+const NO_COLLECTIONS = () => jsonResponse(page([]));
 
 describe("Catalog page", () => {
   afterEach(() => {
@@ -42,7 +42,7 @@ describe("Catalog page", () => {
 
   it("lists products with their price, showing a sale price next to the struck-through original", async () => {
     mockFetchRoutes({
-      "/categories": NO_CATEGORIES,
+      "/collections": NO_COLLECTIONS,
       "/products": () =>
         jsonResponse(
           page([
@@ -87,7 +87,7 @@ describe("Catalog page", () => {
   });
 
   it("shows a message when there are no products", async () => {
-    mockFetchRoutes({ "/categories": NO_CATEGORIES, "/products": () => jsonResponse(page([])) });
+    mockFetchRoutes({ "/collections": NO_COLLECTIONS, "/products": () => jsonResponse(page([])) });
 
     const wrapper = await mountSuspended(CatalogPage);
     await flushPromises();
@@ -98,7 +98,7 @@ describe("Catalog page", () => {
 
   it("shows an alert instead of a blank page when the catalog can't be loaded", async () => {
     mockFetchRoutes({
-      "/categories": NO_CATEGORIES,
+      "/collections": NO_COLLECTIONS,
       "/products": () =>
         jsonResponse(
           { error: { code: "INTERNAL_SERVER_ERROR", message: "Internal server error" } },
@@ -115,7 +115,7 @@ describe("Catalog page", () => {
 
   it("searches products by name", async () => {
     const fetchMock = mockFetchRoutes({
-      "/categories": NO_CATEGORIES,
+      "/collections": NO_COLLECTIONS,
       "/products": (url) =>
         jsonResponse(
           page(
@@ -137,7 +137,7 @@ describe("Catalog page", () => {
     expect(wrapper.findAll("article h2").map((heading) => heading.text())).toEqual(["Hoodie"]);
   });
 
-  it("filters products by category", async () => {
+  it("filters products by collection", async () => {
     const shirts = {
       id: "c1",
       name: "Shirts",
@@ -147,11 +147,11 @@ describe("Catalog page", () => {
       parentId: null,
     };
     const fetchMock = mockFetchRoutes({
-      "/categories": () => jsonResponse(page([shirts])),
+      "/collections": () => jsonResponse(page([shirts])),
       "/products": (url) =>
         jsonResponse(
           page(
-            url.searchParams.get("categoryId") === "c1"
+            url.searchParams.get("collectionId") === "c1"
               ? [product()]
               : [product(), product({ id: "p2", name: "Hoodie", slug: "hoodie" })],
           ),
@@ -163,20 +163,22 @@ describe("Catalog page", () => {
 
     const select = wrapper.find("select");
     expect(select.findAll("option").map((option) => option.text())).toEqual([
-      "All categories",
+      "All collections",
       "Shirts",
     ]);
 
     await select.setValue("c1");
     await flushPromises();
 
-    expect(requestedUrls(fetchMock, "/products").at(-1)?.searchParams.get("categoryId")).toBe("c1");
+    expect(requestedUrls(fetchMock, "/products").at(-1)?.searchParams.get("collectionId")).toBe(
+      "c1",
+    );
     expect(wrapper.findAll("article h2").map((heading) => heading.text())).toEqual(["Classic Tee"]);
   });
 
   it("pages through results", async () => {
     const fetchMock = mockFetchRoutes({
-      "/categories": NO_CATEGORIES,
+      "/collections": NO_COLLECTIONS,
       "/products": (url) => {
         const current = Number(url.searchParams.get("page"));
         return jsonResponse(
@@ -205,7 +207,7 @@ describe("Catalog page", () => {
 
   it("hides pagination when everything fits on one page", async () => {
     mockFetchRoutes({
-      "/categories": NO_CATEGORIES,
+      "/collections": NO_COLLECTIONS,
       "/products": () => jsonResponse(page([product()])),
     });
 
@@ -217,7 +219,7 @@ describe("Catalog page", () => {
 
   it("links each product card to its detail page", async () => {
     mockFetchRoutes({
-      "/categories": NO_CATEGORIES,
+      "/collections": NO_COLLECTIONS,
       "/products": () =>
         jsonResponse(page([product(), product({ id: "p2", name: "Hoodie", slug: "hoodie" })])),
     });
@@ -231,10 +233,10 @@ describe("Catalog page", () => {
     ]);
   });
 
-  // What a product card's category link does while the catalog is open: the
-  // same page, a new ?category=. (Clicking a link doesn't navigate in this
+  // What a product card's collection link does while the catalog is open: the
+  // same page, a new ?collection=. (Clicking a link doesn't navigate in this
   // test environment, so the test navigates; the card tests check the href.)
-  it("follows a change of ?category= while the catalog is open", async () => {
+  it("follows a change of ?collection= while the catalog is open", async () => {
     const shirts = {
       id: "c1",
       name: "Shirts",
@@ -244,13 +246,13 @@ describe("Catalog page", () => {
       parentId: null,
     };
     const fetchMock = mockFetchRoutes({
-      "/categories": () => jsonResponse(page([shirts])),
+      "/collections": () => jsonResponse(page([shirts])),
       "/products": () =>
         jsonResponse(
           page([
             product({
-              categoryId: "c1",
-              category: { id: "c1", name: "Shirts", slug: "shirts" },
+              collectionId: "c1",
+              collection: { id: "c1", name: "Shirts", slug: "shirts" },
             }),
           ]),
         ),
@@ -259,14 +261,16 @@ describe("Catalog page", () => {
     const wrapper = await mountSuspended(CatalogPage, { route: "/products" });
     await flushPromises();
 
-    await useRouter().push("/products?category=c1");
+    await useRouter().push("/products?collection=c1");
     await flushPromises();
 
-    expect(requestedUrls(fetchMock, "/products").at(-1)?.searchParams.get("categoryId")).toBe("c1");
+    expect(requestedUrls(fetchMock, "/products").at(-1)?.searchParams.get("collectionId")).toBe(
+      "c1",
+    );
     expect((wrapper.find("select").element as HTMLSelectElement).value).toBe("c1");
   });
 
-  it("starts filtered to the category in the URL (?category=), as the landing page links", async () => {
+  it("starts filtered to the collection in the URL (?collection=), as the landing page links", async () => {
     const shirts = {
       id: "c1",
       name: "Shirts",
@@ -276,14 +280,14 @@ describe("Catalog page", () => {
       parentId: null,
     };
     const fetchMock = mockFetchRoutes({
-      "/categories": () => jsonResponse(page([shirts])),
+      "/collections": () => jsonResponse(page([shirts])),
       "/products": () => jsonResponse(page([product()])),
     });
 
-    const wrapper = await mountSuspended(CatalogPage, { route: "/products?category=c1" });
+    const wrapper = await mountSuspended(CatalogPage, { route: "/products?collection=c1" });
     await flushPromises();
 
-    expect(requestedUrls(fetchMock, "/products")[0]?.searchParams.get("categoryId")).toBe("c1");
+    expect(requestedUrls(fetchMock, "/products")[0]?.searchParams.get("collectionId")).toBe("c1");
     expect((wrapper.find("select").element as HTMLSelectElement).value).toBe("c1");
   });
 });

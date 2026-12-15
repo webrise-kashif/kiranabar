@@ -1,16 +1,16 @@
 import { ApiClientError } from "@kiranabar/api-client";
-import type { Category, PaginatedResult, Product } from "@kiranabar/types";
+import type { Collection, PaginatedResult, Product } from "@kiranabar/types";
 
 export type CatalogQuery = {
   page?: number;
   pageSize?: number;
   search?: string;
-  categoryId?: string;
+  collectionId?: string;
 };
 
 /**
  * Read-only catalog calls for the storefront. The API already limits an
- * anonymous or CUSTOMER caller to ACTIVE products and categories, so
+ * anonymous or CUSTOMER caller to ACTIVE products and collections, so
  * nothing here filters by status.
  */
 export function useCatalog() {
@@ -31,7 +31,7 @@ export function useCatalog() {
       }
     },
     // 100 is the API's pageSize maximum -- enough for a filter dropdown.
-    fetchCategories: () =>
-      apiClient.get<PaginatedResult<Category>>("/categories", { query: { pageSize: 100 } }),
+    fetchCollections: () =>
+      apiClient.get<PaginatedResult<Collection>>("/collections", { query: { pageSize: 100 } }),
   };
 }

@@ -80,8 +80,8 @@ describe("updateProductSchema", () => {
     expect(updateProductSchema.parse({ salePrice: "5.00" })).toEqual({ salePrice: "5.00" });
   });
 
-  it("allows explicitly clearing categoryId", () => {
-    expect(updateProductSchema.parse({ categoryId: null })).toEqual({ categoryId: null });
+  it("allows explicitly clearing collectionId", () => {
+    expect(updateProductSchema.parse({ collectionId: null })).toEqual({ collectionId: null });
   });
 });
 

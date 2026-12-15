@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { fetchProducts, fetchCategories } = useCatalog();
+const { fetchProducts, fetchCollections } = useCatalog();
 
 const PAGE_SIZE = 12;
 
@@ -7,24 +7,24 @@ const page = ref(1);
 const search = ref("");
 const searchDraft = ref("");
 const route = useRoute();
-// Starts from ?category= so other pages (e.g. the landing page's category
+// Starts from ?collection= so other pages (e.g. the landing page's collection
 // tiles) can link straight into a filtered catalog.
-const categoryId = ref(typeof route.query.category === "string" ? route.query.category : "");
+const collectionId = ref(typeof route.query.collection === "string" ? route.query.collection : "");
 
-const { data: categories } = await useAsyncData("catalog-categories", fetchCategories);
+const { data: collections } = await useAsyncData("catalog-collections", fetchCollections);
 
 // A reactive key (not a fixed key + `watch`): each filter combination is
 // its own cache entry, and a change refetches with this instance's current
 // filters. With a fixed key, Nuxt shares the first instance's handler for
 // later refreshes, so another instance's filters could be used instead.
 const { data, error } = await useAsyncData(
-  () => `catalog-products:${page.value}:${search.value}:${categoryId.value}`,
+  () => `catalog-products:${page.value}:${search.value}:${collectionId.value}`,
   () =>
     fetchProducts({
       page: page.value,
       pageSize: PAGE_SIZE,
       search: search.value || undefined,
-      categoryId: categoryId.value || undefined,
+      collectionId: collectionId.value || undefined,
     }),
 );
 
@@ -32,16 +32,16 @@ const totalPages = computed(() =>
   data.value ? Math.max(1, Math.ceil(data.value.total / data.value.pageSize)) : 1,
 );
 
-function selectCategory(id: string) {
-  categoryId.value = id;
+function selectCollection(id: string) {
+  collectionId.value = id;
   page.value = 1;
 }
 
-// A product card's category link lands back on this page with a new
-// ?category=, which reuses this instance rather than remounting it.
+// A product card's collection link lands back on this page with a new
+// ?collection=, which reuses this instance rather than remounting it.
 watch(
-  () => route.query.category,
-  (category) => selectCategory(typeof category === "string" ? category : ""),
+  () => route.query.collection,
+  (collection) => selectCollection(typeof collection === "string" ? collection : ""),
 );
 
 function applySearch() {
@@ -74,19 +74,19 @@ function applySearch() {
       </form>
 
       <label class="block text-sm font-medium text-gray-700">
-        Category
+        Collection
         <select
-          :value="categoryId"
+          :value="collectionId"
           class="mt-1 block w-48 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
-          @change="selectCategory(($event.target as HTMLSelectElement).value)"
+          @change="selectCollection(($event.target as HTMLSelectElement).value)"
         >
-          <option value="">All categories</option>
+          <option value="">All collections</option>
           <option
-            v-for="category in categories?.items ?? []"
-            :key="category.id"
-            :value="category.id"
+            v-for="collection in collections?.items ?? []"
+            :key="collection.id"
+            :value="collection.id"
           >
-            {{ category.name }}
+            {{ collection.name }}
           </option>
         </select>
       </label>

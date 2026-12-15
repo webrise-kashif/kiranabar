@@ -6,7 +6,7 @@ import { Button } from "../components/Button";
 import { Field } from "../components/Field";
 import { PageHeader } from "../components/PageHeader";
 import { Toast } from "../components/Toast";
-import { useCategoryOptions } from "../lib/use-category-options";
+import { useCollectionOptions } from "../lib/use-collection-options";
 import { useFlashMessage } from "../lib/use-flash-message";
 import { inputClass } from "../lib/ui";
 import { createProduct, fetchProduct, updateProduct } from "./api";
@@ -24,7 +24,7 @@ interface FormState {
   price: string;
   salePrice: string;
   status: ProductStatus;
-  categoryId: string;
+  collectionId: string;
   initialQuantity: string;
 }
 
@@ -36,7 +36,7 @@ const EMPTY_FORM: FormState = {
   price: "",
   salePrice: "",
   status: "DRAFT",
-  categoryId: "",
+  collectionId: "",
   initialQuantity: "0",
 };
 
@@ -49,7 +49,7 @@ function toFormState(product: Product): FormState {
     price: product.price,
     salePrice: product.salePrice ?? "",
     status: product.status,
-    categoryId: product.categoryId ?? "",
+    collectionId: product.collectionId ?? "",
     initialQuantity: "0",
   };
 }
@@ -64,7 +64,7 @@ export function ProductFormPage() {
   const flashMessage = useFlashMessage();
   const [dismissedFlash, setDismissedFlash] = useState<string | null>(null);
   const navigate = useNavigate();
-  const { options: categories } = useCategoryOptions();
+  const { options: collections } = useCollectionOptions();
 
   const [product, setProduct] = useState<Product | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
@@ -115,7 +115,7 @@ export function ProductFormPage() {
           salePrice: orUndefined(form.salePrice),
           currency: STORE_CURRENCY,
           status: form.status,
-          categoryId: orUndefined(form.categoryId),
+          collectionId: orUndefined(form.collectionId),
           initialQuantity: form.initialQuantity,
         });
         const created = await createProduct(input);
@@ -138,7 +138,7 @@ export function ProductFormPage() {
           salePrice: orUndefined(form.salePrice) ?? null,
           currency: STORE_CURRENCY,
           status: form.status,
-          categoryId: orUndefined(form.categoryId) ?? null,
+          collectionId: orUndefined(form.collectionId) ?? null,
         });
         const updated = await updateProduct(id, input);
         setProduct(updated);
@@ -261,17 +261,17 @@ export function ProductFormPage() {
               ))}
             </select>
           </Field>
-          <Field label="Category" htmlFor="product-category">
+          <Field label="Collection" htmlFor="product-collection">
             <select
-              id="product-category"
-              value={form.categoryId}
-              onChange={(event) => updateField("categoryId", event.target.value)}
+              id="product-collection"
+              value={form.collectionId}
+              onChange={(event) => updateField("collectionId", event.target.value)}
               className={inputClass}
             >
               <option value="">None</option>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
+              {collections.map((collection) => (
+                <option key={collection.id} value={collection.id}>
+                  {collection.name}
                 </option>
               ))}
             </select>

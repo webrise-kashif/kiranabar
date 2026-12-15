@@ -101,7 +101,7 @@ const mainImage = computed(
       </div>
 
       <div>
-        <p v-if="product.category" class="text-sm text-gray-500">{{ product.category.name }}</p>
+        <p v-if="product.collection" class="text-sm text-gray-500">{{ product.collection.name }}</p>
         <h1 class="mt-1 text-3xl font-bold tracking-tight text-gray-900">{{ product.name }}</h1>
 
         <p data-price class="mt-4">

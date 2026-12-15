@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { paginationQuerySchema } from "./pagination";
-import { slugSchema } from "./category";
+import { slugSchema } from "./collection";
 
 export const productStatusSchema = z.enum(["DRAFT", "ACTIVE", "ARCHIVED"]);
 
@@ -54,7 +54,7 @@ export const createProductSchema = z
     salePrice: decimalStringSchema.optional(),
     currency: currencySchema.default(STORE_CURRENCY),
     status: productStatusSchema.default("DRAFT"),
-    categoryId: z.string().uuid().optional(),
+    collectionId: z.string().uuid().optional(),
     images: z.array(createProductImageSchema).max(20).optional(),
     /** Starting `quantityAvailable`; reserved always starts at 0 -- nothing can be reserved before the product exists. */
     initialQuantity: z.coerce.number().int().min(0).default(0),
@@ -75,7 +75,7 @@ export const updateProductSchema = z
     salePrice: decimalStringSchema.nullable().optional(),
     currency: currencySchema.optional(),
     status: productStatusSchema.optional(),
-    categoryId: z.string().uuid().nullable().optional(),
+    collectionId: z.string().uuid().nullable().optional(),
   })
   .refine((data) => !data.salePrice || !data.price || Number(data.salePrice) < Number(data.price), {
     message: "salePrice must be less than price",
@@ -126,7 +126,7 @@ export const updateProductVariantSchema = z
 export type UpdateProductVariantInput = z.infer<typeof updateProductVariantSchema>;
 
 export const productQuerySchema = paginationQuerySchema.extend({
-  categoryId: z.string().uuid().optional(),
+  collectionId: z.string().uuid().optional(),
   status: productStatusSchema.optional(),
   search: z.string().trim().min(1).max(200).optional(),
 });

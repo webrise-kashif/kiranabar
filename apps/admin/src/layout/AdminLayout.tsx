@@ -3,7 +3,7 @@ import { useAuth } from "../auth/auth-context";
 
 const NAV_LINKS = [
   { to: "/products", label: "Products" },
-  { to: "/categories", label: "Categories" },
+  { to: "/collections", label: "Collections" },
   { to: "/orders", label: "Orders" },
   { to: "/users", label: "Users" },
 ];

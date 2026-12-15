@@ -6,7 +6,7 @@ const SECTIONS = [
     label: "Products",
     description: "Manage catalog products, images, and stock.",
   },
-  { to: "/categories", label: "Categories", description: "Organize the catalog hierarchy." },
+  { to: "/collections", label: "Collections", description: "Organize the catalog hierarchy." },
   { to: "/orders", label: "Orders", description: "View orders and update fulfillment status." },
   { to: "/users", label: "Users", description: "View customers and manage staff roles." },
 ];

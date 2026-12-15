@@ -1,10 +1,10 @@
 import { Module } from "@nestjs/common";
-import { CategoriesModule } from "../categories/categories.module";
+import { CollectionsModule } from "../collections/collections.module";
 import { ProductsController } from "./products.controller";
 import { ProductsService } from "./products.service";
 
 @Module({
-  imports: [CategoriesModule],
+  imports: [CollectionsModule],
   controllers: [ProductsController],
   providers: [ProductsService],
   exports: [ProductsService],

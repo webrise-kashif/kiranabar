@@ -4,7 +4,7 @@ import type { PublicUser } from "@kiranabar/types";
 
 /**
  * Like JwtAuthGuard, but never rejects the request -- used on public,
- * role-aware catalog endpoints (e.g. product/category browsing) where an
+ * role-aware catalog endpoints (e.g. product/collection browsing) where an
  * anonymous caller is allowed through with `request.user` left undefined,
  * while a valid token still populates it so the handler can offer more to
  * a logged-in admin. Must be paired with `@Public()` (it bypasses the

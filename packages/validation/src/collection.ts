@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { paginationQuerySchema } from "./pagination";
 
-export const categoryStatusSchema = z.enum(["DRAFT", "ACTIVE", "ARCHIVED"]);
+export const collectionStatusSchema = z.enum(["DRAFT", "ACTIVE", "ARCHIVED"]);
 
 export const slugSchema = z
   .string()
@@ -11,33 +11,33 @@ export const slugSchema = z
   .max(200)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Slug must be lowercase letters, numbers, and hyphens only");
 
-export const createCategorySchema = z.object({
+export const createCollectionSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(200),
   slug: slugSchema,
   description: z.string().trim().max(2000).optional(),
-  status: categoryStatusSchema.default("DRAFT"),
+  status: collectionStatusSchema.default("DRAFT"),
   parentId: z.string().uuid().optional(),
 });
-export type CreateCategoryInput = z.infer<typeof createCategorySchema>;
+export type CreateCollectionInput = z.infer<typeof createCollectionSchema>;
 
 /**
- * Written out field by field rather than `createCategorySchema.partial()`:
+ * Written out field by field rather than `createCollectionSchema.partial()`:
  * in Zod 4 a partial keeps create's `.default("DRAFT")` on `status`, so an
  * update that didn't mention status (e.g. a rename) silently reset an
- * ACTIVE category to DRAFT. `null` clears an optional field;
- * `parentId: null` moves the category to the top level.
+ * ACTIVE collection to DRAFT. `null` clears an optional field;
+ * `parentId: null` moves the collection to the top level.
  */
-export const updateCategorySchema = z.object({
+export const updateCollectionSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(200).optional(),
   slug: slugSchema.optional(),
   description: z.string().trim().max(2000).nullable().optional(),
-  status: categoryStatusSchema.optional(),
+  status: collectionStatusSchema.optional(),
   parentId: z.string().uuid().nullable().optional(),
 });
-export type UpdateCategoryInput = z.infer<typeof updateCategorySchema>;
+export type UpdateCollectionInput = z.infer<typeof updateCollectionSchema>;
 
-export const categoryQuerySchema = paginationQuerySchema.extend({
+export const collectionQuerySchema = paginationQuerySchema.extend({
   parentId: z.string().uuid().optional(),
-  status: categoryStatusSchema.optional(),
+  status: collectionStatusSchema.optional(),
 });
-export type CategoryQuery = z.infer<typeof categoryQuerySchema>;
+export type CollectionQuery = z.infer<typeof collectionQuerySchema>;

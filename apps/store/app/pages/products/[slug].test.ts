@@ -28,8 +28,8 @@ function product(overrides: Record<string, unknown> = {}) {
     salePrice: null,
     currency: "USD",
     status: "ACTIVE",
-    categoryId: "c1",
-    category: { id: "c1", name: "Shirts", slug: "shirts" },
+    collectionId: "c1",
+    collection: { id: "c1", name: "Shirts", slug: "shirts" },
     images: [image()],
     inventory: { quantityAvailable: 10, quantityReserved: 0, version: 0 },
     variants: [],
@@ -52,7 +52,7 @@ describe("Product detail page", () => {
     clearNuxtData();
   });
 
-  it("shows the product's name, category, description, and sale price", async () => {
+  it("shows the product's name, collection, description, and sale price", async () => {
     mockFetchRoutes({
       "/products/classic-tee": () =>
         jsonResponse({ data: product({ price: "24.99", salePrice: "19.99" }) }),

@@ -4,7 +4,7 @@ import { API_URL } from "../playwright.config";
 // The tests make their own product through the admin API (as the seeded
 // admin) and delete it afterwards, so they don't depend on catalog data.
 const RUN_ID = Date.now();
-const CATEGORY = {
+const COLLECTION = {
   name: `Smoke Test Shirts ${RUN_ID}`,
   slug: `smoke-test-shirts-${RUN_ID}`,
   status: "ACTIVE",
@@ -20,7 +20,7 @@ const PRODUCT = {
 
 let admin: APIRequestContext;
 let productId: string;
-let categoryId: string;
+let collectionId: string;
 
 test.beforeAll(async () => {
   admin = await request.newContext({ baseURL: `${API_URL}/` });
@@ -29,11 +29,11 @@ test.beforeAll(async () => {
   });
   expect(login.ok(), "sign in as the seeded admin").toBe(true);
 
-  const category = await admin.post("categories", { data: CATEGORY });
-  expect(category.ok(), "create the smoke-test category").toBe(true);
-  categoryId = ((await category.json()) as { data: { id: string } }).data.id;
+  const collection = await admin.post("collections", { data: COLLECTION });
+  expect(collection.ok(), "create the smoke-test collection").toBe(true);
+  collectionId = ((await collection.json()) as { data: { id: string } }).data.id;
 
-  const created = await admin.post("products", { data: { ...PRODUCT, categoryId } });
+  const created = await admin.post("products", { data: { ...PRODUCT, collectionId } });
   expect(created.ok(), "create the smoke-test product").toBe(true);
   productId = ((await created.json()) as { data: { id: string } }).data.id;
 });
@@ -42,8 +42,8 @@ test.afterAll(async () => {
   // Archive, then permanently delete (cart lines referencing it cascade).
   await admin.delete(`products/${productId}`);
   await admin.delete(`products/${productId}/permanent`);
-  await admin.delete(`categories/${categoryId}`);
-  await admin.delete(`categories/${categoryId}/permanent`);
+  await admin.delete(`collections/${collectionId}`);
+  await admin.delete(`collections/${collectionId}/permanent`);
   await admin.dispose();
 });
 
@@ -174,20 +174,20 @@ test("a product listing adds to the cart from its quick view and from the card i
   expect(errors).toEqual([]);
 });
 
-test("a product card links its title to the product and its category to the filtered catalog", async ({
+test("a product card links its title to the product and its collection to the filtered catalog", async ({
   page,
 }) => {
   const errors = trackBrowserErrors(page);
   const card = () => page.locator("article").filter({ hasText: PRODUCT.name });
 
-  // From the catalog itself: the same page, a new ?category=.
+  // From the catalog itself: the same page, a new ?collection=.
   await page.goto("/products");
   await expectHydrated(page, errors);
-  await card().getByRole("link", { name: CATEGORY.name }).click();
+  await card().getByRole("link", { name: COLLECTION.name }).click();
   await expect(page).toHaveURL(
-    (url) => url.pathname === "/products" && url.searchParams.get("category") === categoryId,
+    (url) => url.pathname === "/products" && url.searchParams.get("collection") === collectionId,
   );
-  await expect(page.getByLabel("Category")).toHaveValue(categoryId);
+  await expect(page.getByLabel("Collection")).toHaveValue(collectionId);
   await expect(page.locator("article")).toHaveCount(1);
 
   const title = card().getByRole("link", { name: PRODUCT.name });

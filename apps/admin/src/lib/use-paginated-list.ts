@@ -6,7 +6,7 @@ type Query = Record<string, string | number | boolean | undefined>;
 
 /**
  * Shared list-fetching shape for every admin list page (products,
- * categories, orders, users) -- identical loading/error/refetch pattern,
+ * collections, orders, users) -- identical loading/error/refetch pattern,
  * only the path and query differ. `query` should be a stable/memoized
  * object (or built inline from primitives) since it's compared by its
  * JSON representation to decide when to refetch.

@@ -1,11 +1,11 @@
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { CategoryStatus, PrismaClient, ProductStatus, Role } from "@prisma/client";
+import { CollectionStatus, PrismaClient, ProductStatus, Role } from "@prisma/client";
 import * as argon2 from "argon2";
 
 /**
  * Small development dataset that exercises every relationship introduced
- * by the initial schema: one user per role, a parent/child category pair,
+ * by the initial schema: one user per role, a parent/child collection pair,
  * and a product with images + inventory. Not production/demo data -- keep
  * it minimal, and re-runnable (upserts, not inserts).
  */
@@ -38,19 +38,19 @@ async function main(): Promise<void> {
     }),
   ]);
 
-  const apparel = await prisma.category.upsert({
+  const apparel = await prisma.collection.upsert({
     where: { slug: "apparel" },
     update: {},
-    create: { name: "Apparel", slug: "apparel", status: CategoryStatus.ACTIVE },
+    create: { name: "Apparel", slug: "apparel", status: CollectionStatus.ACTIVE },
   });
 
-  const shirts = await prisma.category.upsert({
+  const shirts = await prisma.collection.upsert({
     where: { slug: "shirts" },
     update: {},
     create: {
       name: "Shirts",
       slug: "shirts",
-      status: CategoryStatus.ACTIVE,
+      status: CollectionStatus.ACTIVE,
       parentId: apparel.id,
     },
   });
@@ -67,7 +67,7 @@ async function main(): Promise<void> {
       salePrice: 19.99,
       currency: "USD",
       status: ProductStatus.ACTIVE,
-      categoryId: shirts.id,
+      collectionId: shirts.id,
       images: {
         create: [
           {
@@ -89,14 +89,14 @@ async function main(): Promise<void> {
     },
   });
 
-  const [userCount, categoryCount, productCount] = await Promise.all([
+  const [userCount, collectionCount, productCount] = await Promise.all([
     prisma.user.count(),
-    prisma.category.count(),
+    prisma.collection.count(),
     prisma.product.count(),
   ]);
 
   console.log(
-    `Seeded ${userCount} user(s), ${categoryCount} categor${categoryCount === 1 ? "y" : "ies"}, ${productCount} product(s). ` +
+    `Seeded ${userCount} user(s), ${collectionCount} collection(s), ${productCount} product(s). ` +
       `Sample product: ${product.slug}. Every seeded user's password is "${DEV_PASSWORD}".`,
   );
 }

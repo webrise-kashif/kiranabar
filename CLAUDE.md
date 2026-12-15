@@ -260,7 +260,7 @@ Scope any command to one package with `pnpm --filter <name> <script>`, e.g.
 ## What's deliberately not built yet
 
 Authentication (registration, login, logout, refresh, roles — see
-`docs/authentication.md`), the product catalog (categories, products,
+`docs/authentication.md`), the product catalog (collections, products,
 images, inventory — full CRUD for `ADMIN`/`SUPER_ADMIN`, public role-aware
 browsing for everyone else), cart (works with or without an account,
 merges into the account on login — see `docs/architecture.md`'s "Cart:

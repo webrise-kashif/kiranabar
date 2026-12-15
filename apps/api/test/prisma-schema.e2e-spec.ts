@@ -1,5 +1,5 @@
 import { Test } from "@nestjs/testing";
-import { CategoryStatus, Prisma, ProductStatus, Role } from "@prisma/client";
+import { CollectionStatus, Prisma, ProductStatus, Role } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppConfigModule } from "../src/config/app-config.module";
 import { PrismaModule } from "../src/prisma/prisma.module";
@@ -27,11 +27,11 @@ describe("Initial schema (e2e)", () => {
   });
 
   afterAll(async () => {
-    // Products cascade-delete their images/inventory; the child category
+    // Products cascade-delete their images/inventory; the child collection
     // is deleted before its parent to satisfy the RESTRICT constraint.
     await prisma.product.deleteMany({ where: { slug: productSlug } });
-    await prisma.category.deleteMany({ where: { slug: childSlug } });
-    await prisma.category.deleteMany({ where: { slug: parentSlug } });
+    await prisma.collection.deleteMany({ where: { slug: childSlug } });
+    await prisma.collection.deleteMany({ where: { slug: parentSlug } });
     await prisma.user.deleteMany({ where: { email } });
     await prisma.$disconnect();
   });
@@ -44,20 +44,20 @@ describe("Initial schema (e2e)", () => {
     expect(user.role).toBe(Role.SUPER_ADMIN);
   });
 
-  it("supports a parent/child category hierarchy", async () => {
-    const parent = await prisma.category.create({
-      data: { name: "Schema Spec Parent", slug: parentSlug, status: CategoryStatus.ACTIVE },
+  it("supports a parent/child collection hierarchy", async () => {
+    const parent = await prisma.collection.create({
+      data: { name: "Schema Spec Parent", slug: parentSlug, status: CollectionStatus.ACTIVE },
     });
-    const child = await prisma.category.create({
+    const child = await prisma.collection.create({
       data: {
         name: "Schema Spec Child",
         slug: childSlug,
-        status: CategoryStatus.ACTIVE,
+        status: CollectionStatus.ACTIVE,
         parentId: parent.id,
       },
     });
 
-    const parentWithChildren = await prisma.category.findUniqueOrThrow({
+    const parentWithChildren = await prisma.collection.findUniqueOrThrow({
       where: { id: parent.id },
       include: { children: true },
     });
@@ -66,7 +66,7 @@ describe("Initial schema (e2e)", () => {
   });
 
   it("creates a product with images and inventory, and resolves every relation", async () => {
-    const category = await prisma.category.findUniqueOrThrow({ where: { slug: childSlug } });
+    const collection = await prisma.collection.findUniqueOrThrow({ where: { slug: childSlug } });
 
     await prisma.product.create({
       data: {
@@ -76,7 +76,7 @@ describe("Initial schema (e2e)", () => {
         price: 29.99,
         salePrice: 24.99,
         status: ProductStatus.ACTIVE,
-        categoryId: category.id,
+        collectionId: collection.id,
         images: {
           create: [
             { url: "https://cdn.example.com/schema-spec-1.jpg", position: 0, isPrimary: true },
@@ -89,10 +89,10 @@ describe("Initial schema (e2e)", () => {
 
     const product = await prisma.product.findUniqueOrThrow({
       where: { slug: productSlug },
-      include: { category: true, images: { orderBy: { position: "asc" } }, inventory: true },
+      include: { collection: true, images: { orderBy: { position: "asc" } }, inventory: true },
     });
 
-    expect(product.category?.slug).toBe(childSlug);
+    expect(product.collection?.slug).toBe(childSlug);
     expect(product.images).toHaveLength(2);
     expect(product.images[0]?.isPrimary).toBe(true);
     expect(product.inventory?.quantityAvailable).toBe(10);
@@ -138,10 +138,10 @@ describe("Initial schema (e2e)", () => {
     ).rejects.toThrow();
   });
 
-  it("restricts deleting a category that still has a child", async () => {
-    const parent = await prisma.category.findUniqueOrThrow({ where: { slug: parentSlug } });
+  it("restricts deleting a collection that still has a child", async () => {
+    const parent = await prisma.collection.findUniqueOrThrow({ where: { slug: parentSlug } });
 
-    await expect(prisma.category.delete({ where: { id: parent.id } })).rejects.toThrow();
+    await expect(prisma.collection.delete({ where: { id: parent.id } })).rejects.toThrow();
   });
 
   it("restricts hard-deleting a product whose variant has order history", async () => {

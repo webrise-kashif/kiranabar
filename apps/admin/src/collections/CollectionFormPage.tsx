@@ -1,21 +1,21 @@
-import type { Category, CategoryStatus } from "@kiranabar/types";
-import { createCategorySchema, updateCategorySchema } from "@kiranabar/validation";
+import type { Collection, CollectionStatus } from "@kiranabar/types";
+import { createCollectionSchema, updateCollectionSchema } from "@kiranabar/validation";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router";
 import { Button } from "../components/Button";
 import { Field } from "../components/Field";
 import { PageHeader } from "../components/PageHeader";
-import { useCategoryOptions } from "../lib/use-category-options";
+import { useCollectionOptions } from "../lib/use-collection-options";
 import { inputClass } from "../lib/ui";
-import { createCategory, fetchCategory, updateCategory } from "./api";
+import { createCollection, fetchCollection, updateCollection } from "./api";
 
-const STATUS_OPTIONS: CategoryStatus[] = ["DRAFT", "ACTIVE", "ARCHIVED"];
+const STATUS_OPTIONS: CollectionStatus[] = ["DRAFT", "ACTIVE", "ARCHIVED"];
 
 interface FormState {
   name: string;
   slug: string;
   description: string;
-  status: CategoryStatus;
+  status: CollectionStatus;
   parentId: string;
 }
 
@@ -27,13 +27,13 @@ const EMPTY_FORM: FormState = {
   parentId: "",
 };
 
-function toFormState(category: Category): FormState {
+function toFormState(collection: Collection): FormState {
   return {
-    name: category.name,
-    slug: category.slug,
-    description: category.description ?? "",
-    status: category.status,
-    parentId: category.parentId ?? "",
+    name: collection.name,
+    slug: collection.slug,
+    description: collection.description ?? "",
+    status: collection.status,
+    parentId: collection.parentId ?? "",
   };
 }
 
@@ -41,14 +41,14 @@ function orUndefined(value: string): string | undefined {
   return value.trim() === "" ? undefined : value;
 }
 
-export function CategoryFormPage() {
+export function CollectionFormPage() {
   const { id } = useParams<{ id: string }>();
   const isCreate = !id;
   const navigate = useNavigate();
-  const { options: allCategories } = useCategoryOptions();
-  const parentOptions = allCategories.filter((category) => category.id !== id);
+  const { options: allCollections } = useCollectionOptions();
+  const parentOptions = allCollections.filter((collection) => collection.id !== id);
 
-  const [category, setCategory] = useState<Category | null>(null);
+  const [collection, setCollection] = useState<Collection | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -59,16 +59,16 @@ export function CategoryFormPage() {
     if (isCreate) return;
     let cancelled = false;
 
-    fetchCategory(id).then(
+    fetchCollection(id).then(
       (result) => {
         if (!cancelled) {
-          setCategory(result);
+          setCollection(result);
           setForm(toFormState(result));
         }
       },
       (err: unknown) => {
         if (!cancelled) {
-          setLoadError(err instanceof Error ? err.message : "Failed to load category");
+          setLoadError(err instanceof Error ? err.message : "Failed to load collection");
         }
       },
     );
@@ -90,19 +90,19 @@ export function CategoryFormPage() {
 
     try {
       if (isCreate) {
-        const input = createCategorySchema.parse({
+        const input = createCollectionSchema.parse({
           name: form.name,
           slug: form.slug,
           description: orUndefined(form.description),
           status: form.status,
           parentId: orUndefined(form.parentId),
         });
-        const created = await createCategory(input);
-        await navigate("/categories", {
-          state: { message: `Category "${created.name}" created.` },
+        const created = await createCollection(input);
+        await navigate("/collections", {
+          state: { message: `Collection "${created.name}" created.` },
         });
       } else {
-        const input = updateCategorySchema.parse({
+        const input = updateCollectionSchema.parse({
           name: form.name,
           slug: form.slug,
           // An emptied optional field is sent as null (clear it); omitting it
@@ -111,13 +111,13 @@ export function CategoryFormPage() {
           status: form.status,
           parentId: orUndefined(form.parentId) ?? null,
         });
-        const updated = await updateCategory(id, input);
-        setCategory(updated);
+        const updated = await updateCollection(id, input);
+        setCollection(updated);
         setForm(toFormState(updated));
         setSaved(true);
       }
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Failed to save category");
+      setSubmitError(err instanceof Error ? err.message : "Failed to save collection");
     } finally {
       setSubmitting(false);
     }
@@ -131,22 +131,22 @@ export function CategoryFormPage() {
     );
   }
 
-  if (!isCreate && !category) {
+  if (!isCreate && !collection) {
     return <p className="text-sm text-gray-500">Loading…</p>;
   }
 
   return (
     <>
-      <PageHeader title={isCreate ? "New category" : `Edit ${category?.name}`} />
+      <PageHeader title={isCreate ? "New collection" : `Edit ${collection?.name}`} />
 
       <form
         onSubmit={(event) => void handleSubmit(event)}
         className="max-w-2xl rounded-lg border border-gray-200 bg-white p-6 shadow-sm"
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Name" htmlFor="category-name" required>
+          <Field label="Name" htmlFor="collection-name" required>
             <input
-              id="category-name"
+              id="collection-name"
               type="text"
               value={form.name}
               onChange={(event) => updateField("name", event.target.value)}
@@ -154,9 +154,9 @@ export function CategoryFormPage() {
               className={inputClass}
             />
           </Field>
-          <Field label="Slug" htmlFor="category-slug" required>
+          <Field label="Slug" htmlFor="collection-slug" required>
             <input
-              id="category-slug"
+              id="collection-slug"
               type="text"
               value={form.slug}
               onChange={(event) => updateField("slug", event.target.value)}
@@ -165,9 +165,9 @@ export function CategoryFormPage() {
             />
           </Field>
           <div className="sm:col-span-2">
-            <Field label="Description" htmlFor="category-description">
+            <Field label="Description" htmlFor="collection-description">
               <textarea
-                id="category-description"
+                id="collection-description"
                 value={form.description}
                 onChange={(event) => updateField("description", event.target.value)}
                 rows={3}
@@ -175,11 +175,11 @@ export function CategoryFormPage() {
               />
             </Field>
           </div>
-          <Field label="Status" htmlFor="category-status-field">
+          <Field label="Status" htmlFor="collection-status-field">
             <select
-              id="category-status-field"
+              id="collection-status-field"
               value={form.status}
-              onChange={(event) => updateField("status", event.target.value as CategoryStatus)}
+              onChange={(event) => updateField("status", event.target.value as CollectionStatus)}
               className={inputClass}
             >
               {STATUS_OPTIONS.map((option) => (
@@ -189,9 +189,9 @@ export function CategoryFormPage() {
               ))}
             </select>
           </Field>
-          <Field label="Parent category" htmlFor="category-parent">
+          <Field label="Parent collection" htmlFor="collection-parent">
             <select
-              id="category-parent"
+              id="collection-parent"
               value={form.parentId}
               onChange={(event) => updateField("parentId", event.target.value)}
               className={inputClass}
@@ -208,7 +208,7 @@ export function CategoryFormPage() {
 
         <div className="mt-6 flex items-center gap-3">
           <Button type="submit" disabled={submitting}>
-            {isCreate ? "Create category" : "Save changes"}
+            {isCreate ? "Create collection" : "Save changes"}
           </Button>
           {saved && <p className="text-sm text-green-600">Saved.</p>}
         </div>

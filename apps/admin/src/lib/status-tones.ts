@@ -1,7 +1,7 @@
-import type { CategoryStatus, OrderStatus, ProductStatus } from "@kiranabar/types";
+import type { CollectionStatus, OrderStatus, ProductStatus } from "@kiranabar/types";
 import type { BadgeTone } from "../components/Badge";
 
-export function catalogStatusTone(status: ProductStatus | CategoryStatus): BadgeTone {
+export function catalogStatusTone(status: ProductStatus | CollectionStatus): BadgeTone {
   if (status === "ACTIVE") return "green";
   if (status === "ARCHIVED") return "red";
   return "gray"; // DRAFT
