@@ -37,6 +37,13 @@ function selectCategory(id: string) {
   page.value = 1;
 }
 
+// A product card's category link lands back on this page with a new
+// ?category=, which reuses this instance rather than remounting it.
+watch(
+  () => route.query.category,
+  (category) => selectCategory(typeof category === "string" ? category : ""),
+);
+
 function applySearch() {
   search.value = searchDraft.value.trim();
   page.value = 1;

@@ -1,0 +1,293 @@
+import type { Product, ProductVariant } from "@kiranabar/types";
+import { mountSuspended } from "@nuxt/test-utils/runtime";
+import { flushPromises } from "@vue/test-utils";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { jsonResponse, mockFetchRoutes } from "../test/mock-fetch";
+import ProductCard from "./ProductCard.vue";
+
+function product(overrides: Partial<Product> = {}): Product {
+  return {
+    id: "p1",
+    name: "Classic Tee",
+    slug: "classic-tee",
+    description: "Soft cotton, relaxed fit.",
+    sku: "TSHIRT-001",
+    price: "24.99",
+    salePrice: null,
+    currency: "USD",
+    status: "ACTIVE",
+    categoryId: null,
+    category: null,
+    images: [],
+    inventory: { quantityAvailable: 10, quantityReserved: 0, version: 0 },
+    variants: [],
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+function variant(overrides: Partial<ProductVariant> = {}): ProductVariant {
+  return {
+    id: "v1",
+    productId: "p1",
+    sku: "TSHIRT-001-RED",
+    price: "26.00",
+    salePrice: null,
+    currency: "USD",
+    attributes: { color: "Red" },
+    status: "ACTIVE",
+    images: [],
+    inventory: { quantityAvailable: 5, quantityReserved: 0, version: 0 },
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+const CART = { data: { id: "cart1", items: [], subtotal: "24.99", currency: "USD" } };
+
+function mockCart() {
+  const bodies: unknown[] = [];
+  mockFetchRoutes({
+    "/cart/items": (_url, init) => {
+      bodies.push(JSON.parse(init?.body as string));
+      return jsonResponse(CART, 201);
+    },
+  });
+  return bodies;
+}
+
+function mountCard(props: Partial<Product> = {}) {
+  return mountSuspended(ProductCard, { props: { product: product(props) } });
+}
+
+describe("ProductCard", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("adds one unit to the cart from the card and confirms it", async () => {
+    const bodies = mockCart();
+    const wrapper = await mountCard();
+
+    await wrapper.find("button[data-add-to-cart]").trigger("click");
+    await flushPromises();
+
+    expect(wrapper.find("button[data-add-to-cart]").attributes("aria-label")).toBe("Add to cart");
+    expect(bodies).toEqual([{ productId: "p1", quantity: 1 }]);
+    expect(wrapper.find("[role=status]").text()).toBe("Added to cart.");
+  });
+
+  it("links the image and the title to the product's page, and the category to its catalog", async () => {
+    const wrapper = await mountCard({
+      categoryId: "c1",
+      category: { id: "c1", name: "Shirts", slug: "shirts" },
+      images: [
+        {
+          id: "i1",
+          url: "https://cdn.example.com/tee.jpg",
+          altText: "Tee, front",
+          position: 0,
+          isPrimary: true,
+          variantId: null,
+        },
+      ],
+    });
+
+    expect(wrapper.find("a img").attributes("alt")).toBe("Tee, front");
+    expect(wrapper.find("a:has(img)").attributes("href")).toBe("/products/classic-tee");
+    expect(wrapper.find("h2 a").text()).toBe("Classic Tee");
+    expect(wrapper.find("h2 a").attributes("href")).toBe("/products/classic-tee");
+
+    const category = wrapper.find("a[data-category]");
+    expect(category.text()).toBe("Shirts");
+    expect(category.attributes("href")).toBe("/products?category=c1");
+
+    expect(wrapper.find("a [data-price]").exists()).toBe(false);
+    expect(wrapper.find("[data-price]").text()).toBe("$24.99");
+  });
+
+  it("marks a product on sale and shows the struck-through original before the sale price", async () => {
+    const wrapper = await mountCard({ price: "185.00", salePrice: "165.00" });
+
+    expect(wrapper.find("[data-sale]").text()).toBe("Sale");
+    const price = wrapper.find("[data-price]");
+    expect(price.text()).toMatch(/^\$185\.00\s*\$165\.00$/);
+    expect(price.find("s").text()).toBe("$185.00");
+  });
+
+  it("shows neither a sale badge nor a struck-through price at full price", async () => {
+    const wrapper = await mountCard({ price: "24.99", salePrice: null });
+
+    expect(wrapper.find("[data-sale]").exists()).toBe(false);
+    expect(wrapper.find("[data-price] s").exists()).toBe(false);
+  });
+
+  it("leaves the category out for an uncategorized product", async () => {
+    const wrapper = await mountCard({ categoryId: null, category: null });
+
+    expect(wrapper.find("[data-category]").exists()).toBe(false);
+  });
+
+  it("shows icon-only actions, named for screen readers and with a tooltip", async () => {
+    const wrapper = await mountCard();
+
+    // Cart first, then quick view -- stacked in that order in the panel.
+    expect(wrapper.findAll("button").map((button) => button.attributes("aria-label"))).toEqual([
+      "Add to cart",
+      "Quick view",
+    ]);
+    for (const [selector, name] of [
+      ["button[data-quick-view]", "Quick view"],
+      ["button[data-add-to-cart]", "Add to cart"],
+    ] as const) {
+      const button = wrapper.find(selector);
+      expect(button.text()).toBe("");
+      expect(button.find("svg").attributes("aria-hidden")).toBe("true");
+      expect(button.attributes()).toMatchObject({ "aria-label": name, title: name });
+    }
+  });
+
+  it("disables Add to cart for a sold-out product", async () => {
+    const wrapper = await mountCard({
+      inventory: { quantityAvailable: 0, quantityReserved: 0, version: 1 },
+    });
+
+    expect(wrapper.find("button[data-add-to-cart]").attributes("disabled")).toBeDefined();
+  });
+
+  it("shows the API's reason when the cart rejects the item", async () => {
+    mockFetchRoutes({
+      "/cart/items": () =>
+        jsonResponse(
+          { error: { code: "BAD_REQUEST", message: 'Only 10 unit(s) of "Classic Tee" available' } },
+          400,
+        ),
+    });
+    const wrapper = await mountCard();
+
+    await wrapper.find("button[data-add-to-cart]").trigger("click");
+    await flushPromises();
+
+    expect(wrapper.find("[role=alert]").text()).toBe('Only 10 unit(s) of "Classic Tee" available');
+    expect(wrapper.find("[role=status]").exists()).toBe(false);
+  });
+
+  it("offers to choose options instead of adding a product with variants, opening the quick view", async () => {
+    const fetchMock = mockFetchRoutes({});
+    const wrapper = await mountCard({ variants: [variant()] });
+
+    const button = wrapper.find("button[data-add-to-cart]");
+    expect(button.attributes("aria-label")).toBe("Choose options");
+
+    await button.trigger("click");
+    await flushPromises();
+
+    expect(wrapper.find("[role=dialog]").exists()).toBe(true);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  describe("quick view", () => {
+    it("opens a dialog with the product's details and a link to its full page, without leaving the listing", async () => {
+      const wrapper = await mountCard({
+        price: "24.99",
+        salePrice: "19.99",
+        images: [
+          {
+            id: "i1",
+            url: "https://cdn.example.com/tee.jpg",
+            altText: "Tee, front",
+            position: 0,
+            isPrimary: true,
+            variantId: null,
+          },
+        ],
+      });
+      expect(wrapper.find("[role=dialog]").exists()).toBe(false);
+
+      await wrapper.find("button[data-quick-view]").trigger("click");
+
+      const dialog = wrapper.find("[role=dialog]");
+      expect(dialog.attributes("aria-modal")).toBe("true");
+      expect(dialog.find("h2").text()).toBe("Classic Tee");
+      expect(dialog.text()).toContain("Soft cotton, relaxed fit.");
+      expect(dialog.text()).toContain("$19.99");
+      expect(dialog.find("s").text()).toBe("$24.99");
+      expect(dialog.find("[data-stock]").text()).toBe("In stock");
+      expect(dialog.find("img").attributes("src")).toBe("https://cdn.example.com/tee.jpg");
+      expect(dialog.find("a[href='/products/classic-tee']").text()).toBe("View full details");
+    });
+
+    it("closes from its close button", async () => {
+      const wrapper = await mountCard();
+
+      await wrapper.find("button[data-quick-view]").trigger("click");
+      await wrapper.find("[role=dialog] button[aria-label='Close']").trigger("click");
+
+      expect(wrapper.find("[role=dialog]").exists()).toBe(false);
+    });
+
+    // Dispatched on <body>, not the dialog: adding disables the submit
+    // button for the request, which drops focus out of the dialog, and
+    // Escape must still close it from there.
+    it("closes with Escape, even when focus has left the dialog", async () => {
+      const wrapper = await mountCard();
+
+      await wrapper.find("button[data-quick-view]").trigger("click");
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await nextTick();
+
+      expect(wrapper.find("[role=dialog]").exists()).toBe(false);
+    });
+
+    it("adds the chosen quantity to the cart and confirms it", async () => {
+      const bodies = mockCart();
+      const wrapper = await mountCard();
+
+      await wrapper.find("button[data-quick-view]").trigger("click");
+      const dialog = wrapper.find("[role=dialog]");
+      await dialog.find("input[type=number]").setValue(3);
+      await dialog.find("form").trigger("submit");
+      await flushPromises();
+
+      expect(bodies).toEqual([{ productId: "p1", quantity: 3 }]);
+      expect(wrapper.find("[role=dialog] [role=status]").text()).toBe("Added to cart.");
+    });
+
+    it("makes the shopper choose an option, then prices and adds that variant", async () => {
+      const bodies = mockCart();
+      const wrapper = await mountCard({
+        variants: [
+          variant(),
+          variant({
+            id: "v2",
+            attributes: { color: "Blue" },
+            price: "28.00",
+            inventory: { quantityAvailable: 0, quantityReserved: 0, version: 0 },
+          }),
+        ],
+      });
+
+      await wrapper.find("button[data-quick-view]").trigger("click");
+      const dialog = () => wrapper.find("[role=dialog]");
+      const submit = () => dialog().find("button[type=submit]");
+      expect(dialog().find("[data-stock]").text()).toBe("Choose an option");
+      expect(submit().attributes("disabled")).toBeDefined();
+
+      const options = dialog().findAll("input[type=radio]");
+      await options[1]!.setValue();
+      expect(dialog().text()).toContain("$28.00");
+      expect(dialog().find("[data-stock]").text()).toBe("Out of stock");
+      expect(submit().attributes("disabled")).toBeDefined();
+
+      await options[0]!.setValue();
+      expect(dialog().text()).toContain("$26.00");
+      expect(dialog().find("[data-stock]").text()).toBe("In stock");
+      await dialog().find("form").trigger("submit");
+      await flushPromises();
+
+      expect(bodies).toEqual([{ productId: "p1", variantId: "v1", quantity: 1 }]);
+    });
+  });
+});

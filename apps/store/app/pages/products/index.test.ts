@@ -1,7 +1,7 @@
 import { mountSuspended } from "@nuxt/test-utils/runtime";
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { clearNuxtData } from "#imports";
+import { clearNuxtData, useRouter } from "#imports";
 import { jsonResponse, mockFetchRoutes, requestedUrls } from "../../test/mock-fetch";
 import CatalogPage from "./index.vue";
 
@@ -229,6 +229,41 @@ describe("Catalog page", () => {
       "/products/classic-tee",
       "/products/hoodie",
     ]);
+  });
+
+  // What a product card's category link does while the catalog is open: the
+  // same page, a new ?category=. (Clicking a link doesn't navigate in this
+  // test environment, so the test navigates; the card tests check the href.)
+  it("follows a change of ?category= while the catalog is open", async () => {
+    const shirts = {
+      id: "c1",
+      name: "Shirts",
+      slug: "shirts",
+      description: null,
+      status: "ACTIVE",
+      parentId: null,
+    };
+    const fetchMock = mockFetchRoutes({
+      "/categories": () => jsonResponse(page([shirts])),
+      "/products": () =>
+        jsonResponse(
+          page([
+            product({
+              categoryId: "c1",
+              category: { id: "c1", name: "Shirts", slug: "shirts" },
+            }),
+          ]),
+        ),
+    });
+
+    const wrapper = await mountSuspended(CatalogPage, { route: "/products" });
+    await flushPromises();
+
+    await useRouter().push("/products?category=c1");
+    await flushPromises();
+
+    expect(requestedUrls(fetchMock, "/products").at(-1)?.searchParams.get("categoryId")).toBe("c1");
+    expect((wrapper.find("select").element as HTMLSelectElement).value).toBe("c1");
   });
 
   it("starts filtered to the category in the URL (?category=), as the landing page links", async () => {

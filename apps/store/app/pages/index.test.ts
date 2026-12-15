@@ -133,10 +133,10 @@ describe("Landing page", () => {
 
     const cards = section.findAll("article");
     expect(cards[0]!.find("a").attributes("href")).toBe("/products/classic-tee");
-    expect(cards[0]!.find("[data-discount]").text()).toBe("-20%");
+    expect(cards[0]!.find("[data-sale]").text()).toBe("Sale");
     expect(cards[0]!.find("[data-sold-out]").exists()).toBe(false);
     expect(cards[1]!.find("[data-sold-out]").text()).toBe("Sold out");
-    expect(cards[1]!.find("[data-discount]").exists()).toBe(false);
+    expect(cards[1]!.find("[data-sale]").exists()).toBe(false);
   });
 
   it("explains, in three points, what the store actually offers", async () => {
