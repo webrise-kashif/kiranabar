@@ -11,8 +11,8 @@ export const slugSchema = z
   .max(200)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Slug must be lowercase letters, numbers, and hyphens only");
 
-/** An image shown for the collection -- typically a URL from POST /uploads/images. */
-const imageUrlSchema = z
+/** An image URL (a collection's or a slide's) -- typically one from POST /uploads/images. */
+export const imageUrlSchema = z
   .string()
   .trim()
   .max(2000)

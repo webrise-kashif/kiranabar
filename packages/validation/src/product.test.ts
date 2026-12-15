@@ -95,6 +95,23 @@ describe("productQuerySchema", () => {
   it("applies pagination defaults", () => {
     expect(productQuerySchema.parse({})).toMatchObject({ page: 1, pageSize: 20 });
   });
+
+  it("reads the onSale and newArrivals filters from query-string true/false", () => {
+    expect(productQuerySchema.parse({ onSale: "true", newArrivals: "true" })).toMatchObject({
+      onSale: true,
+      newArrivals: true,
+    });
+    // "false" means false -- not a truthy non-empty string.
+    expect(productQuerySchema.parse({ onSale: "false", newArrivals: "false" })).toMatchObject({
+      onSale: false,
+      newArrivals: false,
+    });
+    expect(productQuerySchema.parse({})).not.toHaveProperty("onSale");
+  });
+
+  it("rejects a filter value that isn't a yes/no", () => {
+    expect(() => productQuerySchema.parse({ onSale: "maybe" })).toThrow();
+  });
 });
 
 describe("productVariantAttributesSchema", () => {

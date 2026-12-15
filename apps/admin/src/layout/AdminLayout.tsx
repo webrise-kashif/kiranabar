@@ -5,6 +5,7 @@ import { Logo } from "../components/Logo";
 const NAV_LINKS = [
   { to: "/products", label: "Products" },
   { to: "/collections", label: "Collections" },
+  { to: "/slides", label: "Slideshow" },
   { to: "/orders", label: "Orders" },
   { to: "/users", label: "Users" },
 ];

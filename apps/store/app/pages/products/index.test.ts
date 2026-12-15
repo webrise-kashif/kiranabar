@@ -290,4 +290,66 @@ describe("Catalog page", () => {
     expect(requestedUrls(fetchMock, "/products")[0]?.searchParams.get("collectionId")).toBe("c1");
     expect((wrapper.find("select").element as HTMLSelectElement).value).toBe("c1");
   });
+
+  describe("the header's New arrivals and Clearance sale views", () => {
+    it.each([
+      ["/products?filter=new", "New arrivals", "newArrivals"],
+      ["/products?filter=sale", "Clearance sale", "onSale"],
+    ])("%s asks the API for its products and is titled %s", async (route, title, param) => {
+      const fetchMock = mockFetchRoutes({
+        "/collections": NO_COLLECTIONS,
+        "/products": () => jsonResponse(page([product()])),
+      });
+
+      const wrapper = await mountSuspended(CatalogPage, { route });
+      await flushPromises();
+
+      expect(wrapper.find("h1").text()).toBe(title);
+      expect(requestedUrls(fetchMock, "/products")[0]?.searchParams.get(param)).toBe("true");
+    });
+
+    it("is titled Products, unfiltered, without a view", async () => {
+      const fetchMock = mockFetchRoutes({
+        "/collections": NO_COLLECTIONS,
+        "/products": () => jsonResponse(page([product()])),
+      });
+
+      const wrapper = await mountSuspended(CatalogPage, { route: "/products" });
+      await flushPromises();
+
+      expect(wrapper.find("h1").text()).toBe("Products");
+      const params = requestedUrls(fetchMock, "/products")[0]?.searchParams;
+      expect(params?.has("onSale")).toBe(false);
+      expect(params?.has("newArrivals")).toBe(false);
+    });
+
+    it("says so when nothing is on sale", async () => {
+      mockFetchRoutes({
+        "/collections": NO_COLLECTIONS,
+        "/products": () => jsonResponse(page([])),
+      });
+
+      const wrapper = await mountSuspended(CatalogPage, { route: "/products?filter=sale" });
+      await flushPromises();
+
+      expect(wrapper.text()).toContain("Nothing is on sale right now.");
+    });
+
+    it("switches view when the header link changes ?filter= on the open page", async () => {
+      const fetchMock = mockFetchRoutes({
+        "/collections": NO_COLLECTIONS,
+        "/products": () => jsonResponse(page([product()])),
+      });
+      const wrapper = await mountSuspended(CatalogPage, { route: "/products?filter=new" });
+      await flushPromises();
+
+      await useRouter().push("/products?filter=sale");
+      await flushPromises();
+
+      expect(wrapper.find("h1").text()).toBe("Clearance sale");
+      const last = requestedUrls(fetchMock, "/products").at(-1)?.searchParams;
+      expect(last?.get("onSale")).toBe("true");
+      expect(last?.has("newArrivals")).toBe(false);
+    });
+  });
 });

@@ -12,6 +12,8 @@ import { OrderDetailPage } from "./orders/OrderDetailPage";
 import { OrdersListPage } from "./orders/OrdersListPage";
 import { ProductFormPage } from "./products/ProductFormPage";
 import { ProductsListPage } from "./products/ProductsListPage";
+import { SlideFormPage } from "./slides/SlideFormPage";
+import { SlidesListPage } from "./slides/SlidesListPage";
 import { UsersListPage } from "./users/UsersListPage";
 
 const STAFF_ROLES: ReadonlySet<UserRole> = new Set(["ADMIN", "SUPER_ADMIN"]);
@@ -76,6 +78,9 @@ export function App() {
           <Route path="/collections" element={<CollectionsListPage />} />
           <Route path="/collections/new" element={<CollectionFormPage />} />
           <Route path="/collections/:id" element={<CollectionFormPage />} />
+          <Route path="/slides" element={<SlidesListPage />} />
+          <Route path="/slides/new" element={<SlideFormPage />} />
+          <Route path="/slides/:id" element={<SlideFormPage />} />
           <Route path="/orders" element={<OrdersListPage />} />
           <Route path="/orders/:id" element={<OrderDetailPage />} />
           <Route path="/users" element={<UsersListPage />} />

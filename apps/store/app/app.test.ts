@@ -1,7 +1,7 @@
 import { mountSuspended } from "@nuxt/test-utils/runtime";
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { clearNuxtData, useState } from "#imports";
+import { clearNuxtData, useRouter } from "#imports";
 import { jsonResponse, mockFetchRoutes } from "./test/mock-fetch";
 import App from "./app.vue";
 
@@ -12,6 +12,19 @@ const CATALOG_ROUTES = {
   "/collections": () => jsonResponse({ data: { items: [], total: 0, page: 1, pageSize: 100 } }),
   "/products": () => jsonResponse({ data: { items: [], total: 0, page: 1, pageSize: 12 } }),
 };
+
+type Wrapper = Awaited<ReturnType<typeof mountSuspended>>;
+
+/**
+ * The account, wishlist and cart header links are icons: each shows an SVG
+ * and no words, and is named for screen readers instead. Returns that name.
+ */
+function iconLink(wrapper: Wrapper, href: string): string | undefined {
+  const link = wrapper.find(`header a[href='${href}']`);
+  expect(link.find("svg[aria-hidden='true']").exists()).toBe(true);
+  expect(link.text()).toBe("");
+  return link.attributes("aria-label");
+}
 
 describe("App", () => {
   afterEach(() => {
@@ -38,7 +51,7 @@ describe("App", () => {
     // The old placeholder title and API status line are gone.
     expect(wrapper.find("header").text()).not.toContain("Web Store");
     expect(wrapper.find("header").text()).not.toContain("API status");
-    expect(wrapper.find("header a[href='/account']").text()).toBe("Sign in");
+    expect(iconLink(wrapper, "/account")).toBe("Sign in");
     expect(wrapper.find("header input").exists()).toBe(false);
   });
 
@@ -73,7 +86,8 @@ describe("App", () => {
     const wrapper = await mountSuspended(App, { route: "/" });
     await flushPromises();
 
-    expect(wrapper.find("header a[href='/account']").text()).toBe("Account");
+    // Signed in, the person icon opens the account menu (see AccountMenu.test.ts).
+    expect(wrapper.find("header button[aria-label='Account']").exists()).toBe(true);
     expect(wrapper.text()).not.toContain("Sign in");
   });
 
@@ -92,7 +106,7 @@ describe("App", () => {
     expect(wrapper.findAll("h1").map((heading) => heading.text())).toContain(
       "Everything you need, all in one place",
     );
-    expect(wrapper.find("header a[href='/products']").text()).toBe("Shop");
+    expect(wrapper.find("header a[href='/products']").text()).toBe("Products");
   });
 
   it("ends every page with a footer linking to the shop and the account", async () => {
@@ -127,7 +141,7 @@ describe("App", () => {
     const wrapper = await mountSuspended(App, { route: "/" });
     await flushPromises();
 
-    expect(wrapper.find("header a[href='/cart']").text()).toBe("Cart");
+    expect(iconLink(wrapper, "/cart")).toBe("Cart");
   });
 
   it("links to the wishlist from the header", async () => {
@@ -140,10 +154,98 @@ describe("App", () => {
     const wrapper = await mountSuspended(App, { route: "/" });
     await flushPromises();
 
-    expect(wrapper.find("header a[href='/wishlist']").text()).toBe("Wishlist");
+    expect(iconLink(wrapper, "/wishlist")).toBe("Wishlist");
   });
 
-  it("links to the shopper's orders from the header only when signed in", async () => {
+  it("has a main menu of Home, Collections, New arrivals, Products and Clearance sale", async () => {
+    mockFetchRoutes({
+      ...CATALOG_ROUTES,
+      "/auth/me": () =>
+        jsonResponse({ error: { code: "UNAUTHORIZED", message: "No session" } }, 401),
+    });
+
+    const wrapper = await mountSuspended(App, { route: "/" });
+    await flushPromises();
+
+    const menu = wrapper.get("header nav[aria-label='Main']");
+    expect(menu.findAll("a").map((link) => [link.text(), link.attributes("href")])).toEqual([
+      ["Home", "/"],
+      ["Collections", "/collections"],
+      ["New arrivals", "/products?filter=new"],
+      ["Products", "/products"],
+      ["Clearance sale", "/products?filter=sale"],
+    ]);
+  });
+
+  it("marks only the current menu item, telling the views of /products apart", async () => {
+    mockFetchRoutes({
+      ...CATALOG_ROUTES,
+      "/auth/me": () =>
+        jsonResponse({ error: { code: "UNAUTHORIZED", message: "No session" } }, 401),
+    });
+
+    const wrapper = await mountSuspended(App, { route: "/products?filter=sale" });
+    await flushPromises();
+
+    const menu = wrapper.get("header nav[aria-label='Main']");
+    const current = menu.findAll("a").filter((link) => link.attributes("aria-current"));
+    expect(current.map((link) => [link.text(), link.attributes("aria-current")])).toEqual([
+      ["Clearance sale", "page"],
+    ]);
+    expect(current[0]!.classes()).toContain("text-primary");
+    expect(menu.get("a[href='/products']").classes()).not.toContain("text-primary");
+  });
+
+  it("keeps the account, wishlist and cart icons after the menu, in that order", async () => {
+    mockFetchRoutes({
+      ...CATALOG_ROUTES,
+      "/auth/me": () =>
+        jsonResponse({ error: { code: "UNAUTHORIZED", message: "No session" } }, 401),
+    });
+
+    const wrapper = await mountSuspended(App, { route: "/" });
+    await flushPromises();
+
+    const icons = wrapper.get("header [data-header-icons]");
+    expect(icons.findAll("a").map((link) => link.attributes("href"))).toEqual([
+      "/account",
+      "/wishlist",
+      "/cart",
+    ]);
+  });
+
+  it("opens the menu from a Menu button on small screens, and closes it on navigating", async () => {
+    mockFetchRoutes({
+      ...CATALOG_ROUTES,
+      "/auth/me": () =>
+        jsonResponse({ error: { code: "UNAUTHORIZED", message: "No session" } }, 401),
+    });
+
+    const wrapper = await mountSuspended(App, { route: "/" });
+    await flushPromises();
+    const toggle = wrapper.get("header button[aria-label='Menu']");
+    expect(toggle.attributes("aria-expanded")).toBe("false");
+    expect(wrapper.find("#mobile-menu").exists()).toBe(false);
+
+    await toggle.trigger("click");
+
+    expect(toggle.attributes("aria-expanded")).toBe("true");
+    const menu = wrapper.get("#mobile-menu");
+    expect(menu.findAll("a").map((link) => link.text())).toEqual([
+      "Home",
+      "Collections",
+      "New arrivals",
+      "Products",
+      "Clearance sale",
+    ]);
+
+    await useRouter().push("/collections");
+    await flushPromises();
+    expect(wrapper.find("#mobile-menu").exists()).toBe(false);
+  });
+
+  // My orders lives in the account menu now (see AccountMenu.test.ts).
+  it("has no My orders link in the header bar, signed in or not", async () => {
     mockFetchRoutes({
       ...CATALOG_ROUTES,
       "/auth/me": () =>
@@ -153,20 +255,9 @@ describe("App", () => {
           },
         }),
     });
-    const signedIn = await mountSuspended(App, { route: "/" });
+    const wrapper = await mountSuspended(App, { route: "/" });
     await flushPromises();
-    expect(signedIn.find("header a[href='/orders']").text()).toBe("My orders");
 
-    vi.unstubAllGlobals();
-    clearNuxtData();
-    useState("auth-user").value = null;
-    mockFetchRoutes({
-      ...CATALOG_ROUTES,
-      "/auth/me": () =>
-        jsonResponse({ error: { code: "UNAUTHORIZED", message: "No session" } }, 401),
-    });
-    const signedOut = await mountSuspended(App, { route: "/" });
-    await flushPromises();
-    expect(signedOut.find("header a[href='/orders']").exists()).toBe(false);
+    expect(wrapper.find("header a[href='/orders']").exists()).toBe(false);
   });
 });

@@ -129,6 +129,10 @@ export const productQuerySchema = paginationQuerySchema.extend({
   collectionId: z.string().uuid().optional(),
   status: productStatusSchema.optional(),
   search: z.string().trim().min(1).max(200).optional(),
+  /** Only products with a sale price, on the product or one of its variants. */
+  onSale: z.stringbool().optional(),
+  /** Only products added recently (the API decides how recent). */
+  newArrivals: z.stringbool().optional(),
 });
 export type ProductQuery = z.infer<typeof productQuerySchema>;
 

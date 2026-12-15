@@ -94,6 +94,28 @@ model RefreshToken {
 /// Self-referential for an optional one-level-or-deeper hierarchy
 /// (parent/children). See docs/database.md for why this was chosen over a
 /// flat structure or a separate closure table.
+/// A slide in the store's home page slideshow. Shown when isActive and
+/// within its optional startsAt/endsAt window, in position order.
+model Slide {
+  id             String    @id @default(uuid(7))
+  imageUrl       String    @map("image_url")
+  mobileImageUrl String?   @map("mobile_image_url")
+  heading        String?
+  text           String?
+  buttonLabel    String?   @map("button_label")
+  buttonUrl      String?   @map("button_url")
+  position       Int
+  isActive       Boolean   @default(true) @map("is_active")
+  startsAt       DateTime? @map("starts_at")
+  endsAt         DateTime? @map("ends_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([position])
+  @@map("slides")
+}
+
 model Collection {
   id          String           @id @default(uuid(7))
   name        String

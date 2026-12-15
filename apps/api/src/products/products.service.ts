@@ -32,6 +32,9 @@ import {
   toProductVariant,
 } from "./product.mapper";
 
+/** How recently a product must have been added to count as a new arrival. */
+const NEW_ARRIVAL_DAYS = 30;
+
 const VARIANT_INCLUDE = { inventory: true, images: true } as const;
 
 interface NormalizedImageInput {
@@ -104,13 +107,33 @@ export class ProductsService {
     query: ProductQuery,
     includeAllStatuses: boolean,
   ): Promise<PaginatedResult<Product>> {
-    const { page, pageSize, collectionId, search } = query;
+    const { page, pageSize, collectionId, search, onSale, newArrivals } = query;
     const statusFilter: ProductStatus | undefined = includeAllStatuses ? query.status : "ACTIVE";
 
     const where: Prisma.ProductWhereInput = {
       ...(collectionId ? { collectionId } : {}),
       ...(statusFilter ? { status: statusFilter } : {}),
       ...(search ? { name: { contains: search, mode: "insensitive" } } : {}),
+      // On sale: the product's own sale price, or one on a variant the
+      // caller can see (a shopper only sees ACTIVE variants).
+      ...(onSale
+        ? {
+            OR: [
+              { salePrice: { not: null } },
+              {
+                variants: {
+                  some: {
+                    salePrice: { not: null },
+                    ...(includeAllStatuses ? {} : { status: "ACTIVE" as const }),
+                  },
+                },
+              },
+            ],
+          }
+        : {}),
+      ...(newArrivals
+        ? { createdAt: { gte: new Date(Date.now() - NEW_ARRIVAL_DAYS * 24 * 60 * 60 * 1000) } }
+        : {}),
     };
 
     const [items, total] = await Promise.all([

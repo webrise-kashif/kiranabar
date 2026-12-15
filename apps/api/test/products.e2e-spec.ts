@@ -508,4 +508,102 @@ describe("Products (e2e)", () => {
         .expect(404);
     });
   });
+
+  // Back the store's "Clearance sale" and "New arrivals" menus.
+  describe("list filters", () => {
+    const prefix = `filter-spec-${RUN_ID}`;
+    const ids: Record<string, string> = {};
+
+    async function createProduct(key: string, extra: Record<string, unknown> = {}) {
+      const res = await request(app.getHttpServer())
+        .post("/api/v1/products")
+        .set("Cookie", adminCookies)
+        .send({
+          name: `Filter spec ${RUN_ID} ${key}`,
+          slug: `${prefix}-${key}`,
+          sku: `${prefix}-${key}`.toUpperCase(),
+          price: "100.00",
+          status: "ACTIVE",
+          ...extra,
+        })
+        .expect(201);
+      ids[key] = res.body.data.id as string;
+    }
+
+    async function addVariant(key: string, status: "ACTIVE" | "DRAFT") {
+      await request(app.getHttpServer())
+        .post(`/api/v1/products/${ids[key]}/variants`)
+        .set("Cookie", adminCookies)
+        .send({
+          sku: `${prefix}-${key}-V`.toUpperCase(),
+          price: "100.00",
+          salePrice: "80.00",
+          status,
+          attributes: { size: "M" },
+        })
+        .expect(201);
+    }
+
+    /** Which of this run's products the (public) list returns, by key. */
+    async function listed(query: Record<string, string>): Promise<string[]> {
+      const res = await request(app.getHttpServer())
+        .get("/api/v1/products")
+        .query({ search: `Filter spec ${RUN_ID}`, pageSize: 100, ...query })
+        .expect(200);
+      const keyFor = Object.fromEntries(Object.entries(ids).map(([key, id]) => [id, key]));
+      return (res.body.data.items as { id: string }[]).map((item) => keyFor[item.id]!).sort();
+    }
+
+    beforeAll(async () => {
+      await createProduct("plain");
+      await createProduct("sale", { salePrice: "60.00" });
+      await createProduct("variantsale");
+      await addVariant("variantsale", "ACTIVE");
+      // A shopper can't see or buy a DRAFT variant, so its sale doesn't count.
+      await createProduct("hiddensale");
+      await addVariant("hiddensale", "DRAFT");
+      await createProduct("oldsale", { salePrice: "60.00" });
+      const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      await prisma.product.update({ where: { id: ids.oldsale }, data: { createdAt: daysAgo(31) } });
+      await createProduct("monthold");
+      await prisma.product.update({
+        where: { id: ids.monthold },
+        data: { createdAt: daysAgo(29) },
+      });
+    });
+
+    afterAll(async () => {
+      await prisma.product.deleteMany({ where: { slug: { startsWith: prefix } } });
+    });
+
+    it("onSale lists products with a sale price on the product or a visible variant", async () => {
+      expect(await listed({ onSale: "true" })).toEqual(["oldsale", "sale", "variantsale"]);
+    });
+
+    it("newArrivals lists products added in the last 30 days", async () => {
+      expect(await listed({ newArrivals: "true" })).toEqual([
+        "hiddensale",
+        "monthold",
+        "plain",
+        "sale",
+        "variantsale",
+      ]);
+    });
+
+    it("combines both filters, and false means no filter", async () => {
+      expect(await listed({ onSale: "true", newArrivals: "true" })).toEqual([
+        "sale",
+        "variantsale",
+      ]);
+      expect(await listed({ onSale: "false", newArrivals: "false" })).toHaveLength(6);
+    });
+
+    it("rejects a filter value that isn't true or false", async () => {
+      const res = await request(app.getHttpServer())
+        .get("/api/v1/products")
+        .query({ onSale: "maybe" })
+        .expect(400);
+      expect(res.body.error).toBeDefined();
+    });
+  });
 });

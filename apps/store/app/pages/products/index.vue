@@ -13,14 +13,34 @@ const collectionId = ref(typeof route.query.collection === "string" ? route.quer
 
 const { data: collections } = await useAsyncData("catalog-collections", fetchCollections);
 
+// The header's "New arrivals" and "Clearance sale" are this page with
+// ?filter=; which products qualify is the API's call (onSale/newArrivals).
+const VIEWS = {
+  new: { title: "New arrivals", empty: "No new arrivals right now.", query: { newArrivals: true } },
+  sale: {
+    title: "Clearance sale",
+    empty: "Nothing is on sale right now.",
+    query: { onSale: true },
+  },
+} as const;
+const ALL_PRODUCTS = { title: "Products", empty: "No products found.", query: {} };
+
+const view = computed(() => {
+  const filter = route.query.filter;
+  return typeof filter === "string" && filter in VIEWS
+    ? VIEWS[filter as keyof typeof VIEWS]
+    : ALL_PRODUCTS;
+});
+
 // A reactive key (not a fixed key + `watch`): each filter combination is
 // its own cache entry, and a change refetches with this instance's current
 // filters. With a fixed key, Nuxt shares the first instance's handler for
 // later refreshes, so another instance's filters could be used instead.
 const { data, error } = await useAsyncData(
-  () => `catalog-products:${page.value}:${search.value}:${collectionId.value}`,
+  () => `catalog-products:${view.value.title}:${page.value}:${search.value}:${collectionId.value}`,
   () =>
     fetchProducts({
+      ...view.value.query,
       page: page.value,
       pageSize: PAGE_SIZE,
       search: search.value || undefined,
@@ -44,6 +64,11 @@ watch(
   (collection) => selectCollection(typeof collection === "string" ? collection : ""),
 );
 
+// Switching view from the header starts the new list from its first page.
+watch(view, () => {
+  page.value = 1;
+});
+
 function applySearch() {
   search.value = searchDraft.value.trim();
   page.value = 1;
@@ -52,7 +77,7 @@ function applySearch() {
 
 <template>
   <main class="mx-auto max-w-6xl px-4 py-8">
-    <h1 class="mb-6 text-2xl font-bold tracking-tight text-gray-900">Shop</h1>
+    <h1 class="mb-6 text-2xl font-bold tracking-tight text-gray-900">{{ view.title }}</h1>
 
     <div class="mb-8 flex flex-wrap items-end gap-4">
       <form role="search" class="flex items-end gap-2" @submit.prevent="applySearch">
@@ -96,7 +121,7 @@ function applySearch() {
       Sorry, we couldn't load the catalog. Please try again.
     </p>
     <p v-else-if="data && data.items.length === 0" class="py-12 text-center text-gray-500">
-      No products found.
+      {{ view.empty }}
     </p>
 
     <div v-else class="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4">
