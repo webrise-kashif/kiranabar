@@ -21,8 +21,8 @@ const PRODUCT = {
   salePrice: null,
   currency: "USD",
   status: "ACTIVE",
-  categoryId: null,
-  category: null,
+  collectionId: null,
+  collection: null,
   images: [],
   inventory: { quantityAvailable: 10, quantityReserved: 0, version: 0 },
   variants: [],
@@ -51,7 +51,7 @@ describe("ProductFormPage", () => {
   it("creates a product and opens its page to add images, stock, and variants", async () => {
     let postBody: unknown;
     mockFetchRoutes({
-      "GET /categories": () =>
+      "GET /collections": () =>
         jsonResponse({ data: { items: [], total: 0, page: 1, pageSize: 100 } }),
       "POST /products": (init) => {
         postBody = JSON.parse(init?.body as string);
@@ -81,7 +81,7 @@ describe("ProductFormPage", () => {
 
   it("states the store currency as a note instead of showing a currency field", async () => {
     mockFetchRoutes({
-      "GET /categories": () =>
+      "GET /collections": () =>
         jsonResponse({ data: { items: [], total: 0, page: 1, pageSize: 100 } }),
     });
 
@@ -93,7 +93,7 @@ describe("ProductFormPage", () => {
 
   it("loads an existing product's fields for editing", async () => {
     mockFetchRoutes({
-      "GET /categories": () =>
+      "GET /collections": () =>
         jsonResponse({ data: { items: [], total: 0, page: 1, pageSize: 100 } }),
       "GET /products/p1/inventory": () =>
         jsonResponse({ data: { quantityAvailable: 10, quantityReserved: 0, version: 0 } }),
@@ -111,7 +111,7 @@ describe("ProductFormPage", () => {
     const onSale = { ...PRODUCT, description: "Soft cotton", salePrice: "19.99" };
     let patchBody: unknown;
     mockFetchRoutes({
-      "GET /categories": () =>
+      "GET /collections": () =>
         jsonResponse({ data: { items: [], total: 0, page: 1, pageSize: 100 } }),
       "GET /products/p1/inventory": () =>
         jsonResponse({ data: { quantityAvailable: 10, quantityReserved: 0, version: 0 } }),

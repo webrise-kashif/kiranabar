@@ -9,7 +9,7 @@ product catalog (including optional product variants), cart, and orders**
 — payment/shipment tables don't exist yet. See `docs/requirements.md` for
 what's still to come,
 `docs/architecture.md` for how this fits the backend's overall shape
-(including how `ProductStatus`/`CategoryStatus` `ARCHIVED` and
+(including how `ProductStatus`/`CollectionStatus` `ARCHIVED` and
 `Inventory.version` are now actually used by real endpoints, in "Product
 catalog: visibility and concurrency", how `Cart` resolves identity and
 merges on login, in "Cart: identity, pricing, and merge on login", and how
@@ -23,7 +23,7 @@ and `docs/authentication.md` for the auth design this schema supports.
 | ---------------- | ------------------ | ----------------------------------------------------------------------------- |
 | `User`           | `users`            | An account with a single role and a hashed password.                          |
 | `RefreshToken`   | `refresh_tokens`   | One row per issued refresh token (hash only, never the raw value).            |
-| `Category`       | `categories`       | A catalog category, optionally nested under a parent.                         |
+| `Collection`     | `collections`      | A catalog collection, optionally nested under a parent.                       |
 | `Product`        | `products`         | A sellable item's structural/catalog data, and its own price/sku/stock.       |
 | `ProductVariant` | `product_variants` | Optional, additive: one specific variant (color/size/...) of a product.       |
 | `ProductImage`   | `product_images`   | An ordered image reference (URL only) for a product or one of its variants.   |
@@ -34,7 +34,7 @@ and `docs/authentication.md` for the auth design this schema supports.
 | `OrderItem`      | `order_items`      | A line item with its price/name/SKU (+ optional variant) frozen at checkout.  |
 
 Four enums back these: `Role` (`CUSTOMER` / `ADMIN` / `SUPER_ADMIN`),
-`ProductStatus`, `CategoryStatus` (both `DRAFT` / `ACTIVE` / `ARCHIVED`),
+`ProductStatus`, `CollectionStatus` (both `DRAFT` / `ACTIVE` / `ARCHIVED`),
 and `OrderStatus` (`PLACED` / `PAID` / `SHIPPED` / `DELIVERED` /
 `CANCELLED`). `ProductVariant` reuses `ProductStatus` rather than
 introducing a fifth enum — see "Product variants" below.
@@ -46,8 +46,8 @@ User ──┬── 1:N ── RefreshToken (owned child -- deleted with the us
        ├── 1:1 ── Cart (optional -- only once the user has added something)
        └── 1:N ── Order (RESTRICT -- a financial record outlives account deletion attempts)
 
-Category ──┬── parent/children (self, optional, one level or deeper)
-           └── 1:N ── Product (optional -- a product may have no category)
+Collection ──┬── parent/children (self, optional, one level or deeper)
+           └── 1:N ── Product (optional -- a product may have no collection)
 
 Product ──┬── 1:N ── ProductImage  (general gallery -- required child, deleted with the product)
           ├── 1:1 ── Inventory     (the product's own stock -- required child)
@@ -114,10 +114,10 @@ clean these up, not orphan them).
 - Indexed on `userId` (revoke-all-for-user queries) and `expiresAt`
   (a future cleanup job for expired rows).
 
-### Categories
+### Collections
 
 Self-referential one level or deeper via a nullable `parentId` pointing at
-`Category.id`, plus a `children` back-relation. This supports arbitrary
+`Collection.id`, plus a `children` back-relation. This supports arbitrary
 depth (not just two levels) with a single extra column — no separate
 closure table or materialized path, which would be over-engineering for a
 catalog that doesn't have a confirmed depth requirement.
@@ -126,7 +126,7 @@ catalog that doesn't have a confirmed depth requirement.
   `include`s (fine for a known, shallow depth) or a raw recursive CTE for
   arbitrary depth — Prisma doesn't traverse recursive relations natively.
   Not needed today; noted here so it isn't rediscovered from scratch later.
-- **Deleting a category with children is `RESTRICT`, not cascade or
+- **Deleting a collection with children is `RESTRICT`, not cascade or
   set-null.** Cascading would silently delete an entire subtree along with
   every product in it — too destructive for an admin action. Silently
   promoting children to root (`SET NULL`) hides a structural change that an
@@ -155,15 +155,15 @@ catalog that doesn't have a confirmed depth requirement.
   level (verified live: a duplicate SKU insert is rejected). `slug` is the
   public URL identifier; `sku` is the operational/inventory identifier —
   they're allowed to diverge.
-- **`categoryId` is optional, `SET NULL` on category deletion.** A product
-  should never be silently deleted because its category was removed
+- **`collectionId` is optional, `SET NULL` on collection deletion.** A product
+  should never be silently deleted because its collection was removed
   (ruling out cascade), and an admin shouldn't be blocked from deleting a
-  category just because products still reference it (ruling out restrict,
-  which is used for the category _hierarchy_ but would be too strict here).
-  A product left with `categoryId: null` is a recoverable, visible state —
+  collection just because products still reference it (ruling out restrict,
+  which is used for the collection _hierarchy_ but would be too strict here).
+  A product left with `collectionId: null` is a recoverable, visible state —
   verified live.
-- **One category per product (many-to-one), not many-to-many.** Nothing in
-  the current requirements calls for a product in multiple categories; this
+- **One collection per product (many-to-one), not many-to-many.** Nothing in
+  the current requirements calls for a product in multiple collections; this
   can become a join table later without touching any other model.
 - **Variants (size/color) are implemented, additively** — see "Product
   variants" below.
@@ -198,7 +198,7 @@ and would have required backfilling a "default variant" for every existing
 product. Instead:
 
 ```
-Product (id, name, slug, description, categoryId, status, sku, price,
+Product (id, name, slug, description, collectionId, status, sku, price,
           salePrice, currency, ... — completely unchanged)
   ├── Inventory (its own row, unchanged)
   └── ProductVariant[] (optional, 0..N)
@@ -331,7 +331,7 @@ WHERE product_id = ? AND version = ?` (`apps/api/src/inventory/inventory.service
   at the application layer instead, folding a lost `P2002` race (which,
   for a variant-specific line, _does_ still fire) into the winning row —
   see `CartService.upsertItemQuantity`. An accepted trade-off, same
-  category as `Cart.userId`/`guestToken`'s app-layer-only exclusivity
+  collection as `Cart.userId`/`guestToken`'s app-layer-only exclusivity
   above, not one that warrants a hand-written partial-index migration.
 
 ### Order & OrderItem
@@ -354,7 +354,7 @@ above was written in anticipation of — it's now real.
   this constraint is mostly a safety net, verified live in
   `apps/api/test/orders.e2e-spec.ts` (`prisma.product.delete` on a product
   referenced by an order fails with a foreign key violation, exactly like
-  the category-hierarchy `RESTRICT` case above).
+  the collection-hierarchy `RESTRICT` case above).
 - **Optional `variantId → ProductVariant`, also `RESTRICT`, same
   reasoning** — a receipt for a variant purchase must keep resolving even
   after that variant is archived/hard-deleted. `productId` stays set
@@ -441,11 +441,11 @@ which is exactly the case optimistic concurrency exists to protect.
   time-ordered (unlike v4), so inserts stay index-friendly while still
   avoiding sequential/guessable IDs in a public-facing API.
 - **Table/column naming**: `@@map`/`@map` to `snake_case` (e.g. `users`,
-  `category_id`, `is_primary`) — the Postgres-conventional naming, so raw
+  `collection_id`, `is_primary`) — the Postgres-conventional naming, so raw
   SQL and any non-Prisma tooling reads naturally.
 - **Timestamps**: every model has `createdAt`/`updatedAt`
   (`@default(now())` / `@updatedAt`), mapped to `created_at`/`updated_at`.
-- **Indexes**: added on every foreign key (`categoryId`, `parentId`,
+- **Indexes**: added on every foreign key (`collectionId`, `parentId`,
   `productId`) and every filterable enum column (`role`, `status`) —
   exactly the columns a list/filter endpoint will query on, nothing
   speculative beyond that.
@@ -453,8 +453,8 @@ which is exactly the case optimistic concurrency exists to protect.
 
   | Relation                                | Behavior   | Why                                                                       |
   | --------------------------------------- | ---------- | ------------------------------------------------------------------------- |
-  | `Category.parent → Category`            | `RESTRICT` | Never silently orphan or cascade-delete a subtree                         |
-  | `Product.category → Category`           | `SET NULL` | Deleting a category shouldn't delete or block-delete its products         |
+  | `Collection.parent → Collection`        | `RESTRICT` | Never silently orphan or cascade-delete a subtree                         |
+  | `Product.collection → Collection`       | `SET NULL` | Deleting a collection shouldn't delete or block-delete its products       |
   | `ProductImage.product → Product`        | `CASCADE`  | An image has no meaning without its product                               |
   | `ProductImage.variant → ProductVariant` | `CASCADE`  | A variant-specific image has no meaning without that variant              |
   | `Inventory.product → Product`           | `CASCADE`  | Inventory has no meaning without its product                              |
@@ -488,7 +488,7 @@ which is exactly the case optimistic concurrency exists to protect.
   not just validated statically.
 - `prisma/seed.ts` creates one `User` per role (now with a hashed dev-only
   placeholder password — see the script for the value, never a real
-  credential), a parent/child `Category` pair, and one `Product` with two
+  credential), a parent/child `Collection` pair, and one `Product` with two
   `ProductImage`s and an `Inventory` row. It's idempotent (`upsert`, not
   `insert`) so it's safe to re-run. In Prisma 7, seeding is
   **explicit-only** (`prisma db seed`, wired here as
@@ -505,7 +505,7 @@ which is exactly the case optimistic concurrency exists to protect.
   cancellation stays customer-only and `PLACED`-only; see
   `docs/architecture.md`'s "Admin order management."
 - A `CHECK` constraint on `Inventory`'s quantity columns.
-- Many-to-many `Product`↔`Category`.
+- Many-to-many `Product`↔`Collection`.
 - Any further auth surface beyond `passwordHash`/`RefreshToken` — no
   password-reset tokens, email-verification tokens, or 2FA secrets; see
   `docs/authentication.md`'s "Deliberately out of scope."

@@ -26,7 +26,7 @@ enum ProductStatus {
   ARCHIVED
 }
 
-enum CategoryStatus {
+enum CollectionStatus {
   DRAFT
   ACTIVE
   ARCHIVED
@@ -93,16 +93,16 @@ model RefreshToken {
 /// Self-referential for an optional one-level-or-deeper hierarchy
 /// (parent/children). See docs/database.md for why this was chosen over a
 /// flat structure or a separate closure table.
-model Category {
+model Collection {
   id          String         @id @default(uuid(7))
   name        String
   slug        String         @unique
   description String?
-  status      CategoryStatus @default(DRAFT)
+  status      CollectionStatus @default(DRAFT)
 
   parentId String?    @map("parent_id")
-  parent   Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
-  children Category[] @relation("CategoryHierarchy")
+  parent   Collection?  @relation("CollectionHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children Collection[] @relation("CollectionHierarchy")
 
   products Product[]
 
@@ -111,7 +111,7 @@ model Category {
 
   @@index([parentId])
   @@index([status])
-  @@map("categories")
+  @@map("collections")
 }
 
 model Product {
@@ -137,8 +137,8 @@ model Product {
 
   status ProductStatus @default(DRAFT)
 
-  categoryId String?   @map("category_id")
-  category   Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  collectionId String?   @map("collection_id")
+  collection   Collection? @relation(fields: [collectionId], references: [id], onDelete: SetNull)
 
   images     ProductImage[]
   inventory  Inventory?
@@ -149,7 +149,7 @@ model Product {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  @@index([categoryId])
+  @@index([collectionId])
   @@index([status])
   @@map("products")
 }
@@ -308,7 +308,7 @@ model CartItem {
   /// this constraint at all -- NULL is never equal to NULL, even within a
   /// multi-column unique index -- so two concurrent no-variant addItem
   /// calls could in principle produce two separate no-variant lines for
-  /// the same product. An accepted trade-off (same category as
+  /// the same product. An accepted trade-off (same collection as
   /// Cart.userId/guestToken's app-layer-only exclusivity) rather than a
   /// partial-index migration -- see CartService.upsertItemQuantity.
   @@unique([cartId, productId, variantId])
@@ -316,7 +316,7 @@ model CartItem {
 }
 
 /// Requires an account -- there is no guest checkout (see docs/orders.md).
-/// Every money/identity field that must survive a later Product/Category
+/// Every money/identity field that must survive a later Product/Collection
 /// change is snapshotted here at placement time, never referenced live.
 model Order {
   id     String @id @default(uuid(7))

@@ -3,8 +3,8 @@ import { BrowserRouter, Route, Routes } from "react-router";
 import { useAuth } from "./auth/auth-context";
 import { LoginForm } from "./auth/LoginForm";
 import { Button } from "./components/Button";
-import { CategoriesListPage } from "./categories/CategoriesListPage";
-import { CategoryFormPage } from "./categories/CategoryFormPage";
+import { CollectionsListPage } from "./collections/CollectionsListPage";
+import { CollectionFormPage } from "./collections/CollectionFormPage";
 import { DashboardPage } from "./dashboard/DashboardPage";
 import { AdminLayout } from "./layout/AdminLayout";
 import { OrderDetailPage } from "./orders/OrderDetailPage";
@@ -68,9 +68,9 @@ export function App() {
           <Route path="/products" element={<ProductsListPage />} />
           <Route path="/products/new" element={<ProductFormPage />} />
           <Route path="/products/:id" element={<ProductFormPage />} />
-          <Route path="/categories" element={<CategoriesListPage />} />
-          <Route path="/categories/new" element={<CategoryFormPage />} />
-          <Route path="/categories/:id" element={<CategoryFormPage />} />
+          <Route path="/collections" element={<CollectionsListPage />} />
+          <Route path="/collections/new" element={<CollectionFormPage />} />
+          <Route path="/collections/:id" element={<CollectionFormPage />} />
           <Route path="/orders" element={<OrdersListPage />} />
           <Route path="/orders/:id" element={<OrderDetailPage />} />
           <Route path="/users" element={<UsersListPage />} />

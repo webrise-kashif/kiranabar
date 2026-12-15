@@ -1,7 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuthModule } from "./auth/auth.module";
 import { CartModule } from "./cart/cart.module";
-import { CategoriesModule } from "./categories/categories.module";
+import { CollectionsModule } from "./collections/collections.module";
 import { AppConfigModule } from "./config/app-config.module";
 import { HealthModule } from "./health/health.module";
 import { InventoryModule } from "./inventory/inventory.module";
@@ -23,7 +23,7 @@ import { UsersModule } from "./users/users.module";
     AuthModule,
     UsersModule,
     ProductsModule,
-    CategoriesModule,
+    CollectionsModule,
     InventoryModule,
     CartModule,
     OrdersModule,

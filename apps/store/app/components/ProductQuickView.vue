@@ -1,0 +1,156 @@
+<script setup lang="ts">
+import type { Product } from "@kiranabar/types";
+
+/**
+ * A product's essentials in a modal over the listing. Built from the
+ * listing's own data (the catalog already returns images, variants, and
+ * stock), so opening it costs no request.
+ */
+const props = defineProps<{ product: Product }>();
+const emit = defineEmits<{ close: [] }>();
+
+const {
+  variants,
+  selectedVariantId,
+  selectedVariant,
+  needsVariant,
+  priced,
+  available,
+  canAdd,
+  quantity,
+  adding,
+  added,
+  addError,
+  addToCart,
+} = useProductPurchase(() => props.product);
+
+// The chosen variant's own photo when it has one; otherwise the product's
+// general (non-variant) primary photo.
+const image = computed(() => {
+  const variantImages = selectedVariant.value?.images ?? [];
+  const general = props.product.images.filter((candidate) => candidate.variantId === null);
+  for (const images of [variantImages, general]) {
+    const found = images.find((candidate) => candidate.isPrimary) ?? images[0];
+    if (found) return found;
+  }
+  return undefined;
+});
+
+const closeButton = ref<HTMLButtonElement | null>(null);
+
+// On the document, not the dialog: adding to the cart disables the submit
+// button mid-request, which drops focus to <body>, outside the dialog.
+function closeOnEscape(event: KeyboardEvent) {
+  if (event.key === "Escape") emit("close");
+}
+onMounted(() => {
+  closeButton.value?.focus();
+  document.addEventListener("keydown", closeOnEscape);
+});
+onBeforeUnmount(() => document.removeEventListener("keydown", closeOnEscape));
+</script>
+
+<template>
+  <div
+    class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 p-4"
+    @click.self="emit('close')"
+  >
+    <div
+      role="dialog"
+      aria-modal="true"
+      :aria-label="product.name"
+      class="relative grid max-h-full w-full max-w-3xl gap-6 overflow-y-auto rounded-lg bg-white p-6 shadow-xl md:grid-cols-2"
+    >
+      <button
+        ref="closeButton"
+        type="button"
+        aria-label="Close"
+        class="absolute top-3 right-3 rounded-md px-2 py-1 text-xl leading-none text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+        @click="emit('close')"
+      >
+        ×
+      </button>
+
+      <img
+        v-if="image"
+        :src="image.url"
+        :alt="image.altText ?? product.name"
+        class="aspect-square w-full rounded-md object-cover"
+      />
+      <div v-else class="aspect-square w-full rounded-md bg-gray-100" aria-hidden="true" />
+
+      <div>
+        <h2 class="pr-8 text-xl font-bold tracking-tight text-gray-900">{{ product.name }}</h2>
+        <p class="mt-2">
+          <PriceTag
+            :price="priced!.price"
+            :sale-price="priced!.salePrice"
+            :currency="priced!.currency"
+            size="lg"
+          />
+        </p>
+        <p
+          data-stock
+          class="mt-2 text-sm font-medium"
+          :class="
+            needsVariant ? 'text-gray-500' : available > 0 ? 'text-green-700' : 'text-red-600'
+          "
+        >
+          {{ needsVariant ? "Choose an option" : available > 0 ? "In stock" : "Out of stock" }}
+        </p>
+
+        <fieldset v-if="variants.length > 0" class="mt-4">
+          <legend class="text-sm font-medium text-gray-700">Options</legend>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <label
+              v-for="variant in variants"
+              :key="variant.id"
+              class="cursor-pointer rounded-md border px-3 py-2 text-sm"
+              :class="
+                variant.id === selectedVariantId
+                  ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
+                  : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+              "
+            >
+              <input v-model="selectedVariantId" type="radio" :value="variant.id" class="sr-only" />
+              {{ describeVariant(variant.attributes) }}
+            </label>
+          </div>
+        </fieldset>
+
+        <form class="mt-4 flex items-end gap-3" @submit.prevent="addToCart">
+          <label class="block text-sm font-medium text-gray-700">
+            Quantity
+            <input
+              v-model.number="quantity"
+              type="number"
+              min="1"
+              :max="Math.max(available, 1)"
+              class="mt-1 block w-20 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+            />
+          </label>
+          <button
+            type="submit"
+            :disabled="!canAdd || adding"
+            class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Add to cart
+          </button>
+        </form>
+        <p v-if="added" role="status" class="mt-3 text-sm font-medium text-green-700">
+          Added to cart.
+        </p>
+        <p v-if="addError" role="alert" class="mt-3 text-sm text-red-600">{{ addError }}</p>
+
+        <p v-if="product.description" class="mt-4 text-sm text-gray-700">
+          {{ product.description }}
+        </p>
+        <NuxtLink
+          :to="`/products/${product.slug}`"
+          class="mt-6 inline-block text-sm font-medium text-indigo-600 hover:underline"
+          >View full details</NuxtLink
+        >
+      </div>
+    </div>
+  </div>
+</template>

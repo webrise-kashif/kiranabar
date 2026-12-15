@@ -1,24 +1,24 @@
-/** Mirrors Prisma's `ProductStatus` and `CategoryStatus` enums (identical values, kept separate -- see docs/database.md). */
+/** Mirrors Prisma's `ProductStatus` and `CollectionStatus` enums (identical values, kept separate -- see docs/database.md). */
 export type ProductStatus = "DRAFT" | "ACTIVE" | "ARCHIVED";
-export type CategoryStatus = "DRAFT" | "ACTIVE" | "ARCHIVED";
+export type CollectionStatus = "DRAFT" | "ACTIVE" | "ARCHIVED";
 
-export interface CategorySummary {
+export interface CollectionSummary {
   id: string;
   name: string;
   slug: string;
 }
 
-export interface Category extends CategorySummary {
+export interface Collection extends CollectionSummary {
   description: string | null;
-  status: CategoryStatus;
+  status: CollectionStatus;
   parentId: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
-/** A category with its direct children loaded -- one level, not a full recursive tree (see docs/database.md). */
-export interface CategoryWithChildren extends Category {
-  children: Category[];
+/** A collection with its direct children loaded -- one level, not a full recursive tree (see docs/database.md). */
+export interface CollectionWithChildren extends Collection {
+  children: Collection[];
 }
 
 export interface ProductImage {
@@ -75,8 +75,8 @@ export interface Product {
   salePrice: string | null;
   currency: string;
   status: ProductStatus;
-  categoryId: string | null;
-  category: CategorySummary | null;
+  collectionId: string | null;
+  collection: CollectionSummary | null;
   images: ProductImage[];
   inventory: ProductInventory | null;
   /** Always an array, even for a product with no variants. */

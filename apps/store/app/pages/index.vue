@@ -1,16 +1,16 @@
 <script setup lang="ts">
-const { fetchProducts, fetchCategories } = useCatalog();
+const { fetchProducts, fetchCollections } = useCatalog();
 
 // Public catalog data: server-rendered (no session involved), and each
 // section fails on its own so one bad request doesn't blank the page.
-const { data: categories } = await useAsyncData("landing-categories", fetchCategories);
+const { data: collections } = await useAsyncData("landing-collections", fetchCollections);
 const { data: newArrivals, error: newArrivalsError } = await useAsyncData(
   "landing-new-arrivals",
   () => fetchProducts({ pageSize: 8 }),
 );
 
-const topCategories = computed(() =>
-  (categories.value?.items ?? []).filter((category) => category.parentId === null).slice(0, 6),
+const topCollections = computed(() =>
+  (collections.value?.items ?? []).filter((collection) => collection.parentId === null).slice(0, 6),
 );
 
 // Only what the store really does -- no delivery times or guarantees it
@@ -53,16 +53,16 @@ const BENEFITS = [
     </section>
 
     <div class="mx-auto max-w-6xl space-y-16 px-4 py-16">
-      <section v-if="topCategories.length > 0" data-categories>
-        <h2 class="text-2xl font-bold tracking-tight text-gray-900">Shop by category</h2>
+      <section v-if="topCollections.length > 0" data-collections>
+        <h2 class="text-2xl font-bold tracking-tight text-gray-900">Shop by collection</h2>
         <div class="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
           <NuxtLink
-            v-for="category in topCategories"
-            :key="category.id"
-            :to="`/products?category=${category.id}`"
-            data-category-tile
+            v-for="collection in topCollections"
+            :key="collection.id"
+            :to="`/products?collection=${collection.id}`"
+            data-collection-tile
             class="flex aspect-square items-center justify-center rounded-lg bg-gradient-to-br from-indigo-50 to-purple-100 p-4 text-center font-semibold text-indigo-900 shadow-sm transition-shadow hover:shadow-md"
-            >{{ category.name }}</NuxtLink
+            >{{ collection.name }}</NuxtLink
           >
         </div>
       </section>

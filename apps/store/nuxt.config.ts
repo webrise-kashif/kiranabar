@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineNuxtConfig({
@@ -8,13 +9,22 @@ export default defineNuxtConfig({
   css: ["~/assets/css/main.css"],
   vite: {
     plugins: [tailwindcss()],
-    // The shared workspace packages compile to CommonJS. Vite serves linked
-    // (non-node_modules) packages to the browser as-is, and a browser can't
-    // import CommonJS -- client-side code crashed on load with "does not
-    // provide an export named 'createApiClient'". Pre-bundling converts
-    // them to ESM, as it already does for node_modules dependencies.
-    optimizeDeps: {
-      include: ["@kiranabar/api-client", "@kiranabar/types", "@kiranabar/validation"],
+    resolve: {
+      // The shared workspace packages are imported from their TypeScript
+      // source, which Vite compiles like the app's own code. Their dist/ is
+      // CommonJS (for the NestJS API): served as-is, the client bundle
+      // crashed on load ("does not provide an export named
+      // 'createApiClient'"), and pre-bundling it instead (optimizeDeps) left
+      // a cached copy Vite never rebuilt when a package changed -- renamed
+      // exports came through as undefined until the cache was deleted.
+      // An object, not an array: Nuxt merges it into its own aliases (#app,
+      // ...), which an array would replace -- breaking @nuxt/test-utils.
+      alias: Object.fromEntries(
+        ["api-client", "types", "validation"].map((name) => [
+          `@kiranabar/${name}`,
+          fileURLToPath(new URL(`../../packages/${name}/src/index.ts`, import.meta.url)),
+        ]),
+      ),
     },
   },
   runtimeConfig: {

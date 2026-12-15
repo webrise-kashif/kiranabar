@@ -5,7 +5,6 @@ const route = useRoute();
 const slug = computed(() => String(route.params.slug));
 
 const { fetchProduct } = useCatalog();
-const { addItem } = useCart();
 
 const { data: product, error } = await useAsyncData(
   () => `product:${slug.value}`,
@@ -19,16 +18,20 @@ function ordered(images: ProductImage[]): ProductImage[] {
   );
 }
 
-// The API only returns ACTIVE variants to shoppers, so every one is choosable.
-const variants = computed(() => product.value?.variants ?? []);
-const selectedVariantId = ref<string | null>(null);
-const selectedVariant = computed(
-  () => variants.value.find((variant) => variant.id === selectedVariantId.value) ?? null,
-);
-const needsVariant = computed(() => variants.value.length > 0 && !selectedVariant.value);
-
-/** What the shopper is about to buy: the chosen variant, else the product itself. */
-const priced = computed(() => selectedVariant.value ?? product.value);
+const {
+  variants,
+  selectedVariantId,
+  selectedVariant,
+  needsVariant,
+  priced,
+  available,
+  canAdd,
+  quantity,
+  adding,
+  added,
+  addError,
+  addToCart,
+} = useProductPurchase(product);
 
 // The chosen variant's own photos when it has any; otherwise the product's
 // general gallery (photos tagged to some variant are left out of it).
@@ -40,44 +43,10 @@ const gallery = computed(() => {
   return ordered((product.value?.images ?? []).filter((image) => image.variantId === null));
 });
 
-const available = computed(() => priced.value?.inventory?.quantityAvailable ?? 0);
-const canAdd = computed(() => !needsVariant.value && available.value > 0);
-const quantity = ref(1);
-
 const selectedImageId = ref<string | null>(null);
-
-const adding = ref(false);
-const added = ref(false);
-const addError = ref<string | null>(null);
-
-async function addToCart() {
-  if (!product.value || !canAdd.value) {
-    return;
-  }
-
-  adding.value = true;
-  added.value = false;
-  addError.value = null;
-  try {
-    await addItem({
-      productId: product.value.id,
-      ...(selectedVariant.value ? { variantId: selectedVariant.value.id } : {}),
-      quantity: quantity.value,
-    });
-    added.value = true;
-  } catch (error) {
-    // The API's message is written for shoppers (e.g. the stock limit).
-    addError.value = error instanceof Error ? error.message : "Couldn't add to cart";
-  } finally {
-    adding.value = false;
-  }
-}
 
 watch(selectedVariantId, () => {
   selectedImageId.value = null;
-  quantity.value = 1;
-  added.value = false;
-  addError.value = null;
 });
 const mainImage = computed(
   () => gallery.value.find((image) => image.id === selectedImageId.value) ?? gallery.value[0],
@@ -132,7 +101,7 @@ const mainImage = computed(
       </div>
 
       <div>
-        <p v-if="product.category" class="text-sm text-gray-500">{{ product.category.name }}</p>
+        <p v-if="product.collection" class="text-sm text-gray-500">{{ product.collection.name }}</p>
         <h1 class="mt-1 text-3xl font-bold tracking-tight text-gray-900">{{ product.name }}</h1>
 
         <p data-price class="mt-4">

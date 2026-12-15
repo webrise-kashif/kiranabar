@@ -6,7 +6,7 @@ import { createApiClient } from "@kiranabar/api-client";
  * user so the app falls back to the login screen instead of silently
  * failing every subsequent request. Plain listener set, not a dependency,
  * since this module is imported by every domain module (products,
- * categories, ...) that must never import React state directly.
+ * collections, ...) that must never import React state directly.
  */
 const sessionExpiredListeners = new Set<() => void>();
 
@@ -17,7 +17,7 @@ export function onSessionExpired(listener: () => void): () => void {
 
 /**
  * The one shared client instance for the whole Admin Portal -- AuthContext
- * and every domain module (products/categories/orders/users) import this
+ * and every domain module (products/collections/orders/users) import this
  * instead of constructing their own, so base URL and auth transport
  * configuration live in exactly one place.
  */

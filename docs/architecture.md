@@ -97,7 +97,7 @@ src/
   health/     implemented    -- GET /api/v1/health
   auth/       implemented    -- registration, login, logout, refresh, guards
   users/      implemented    -- user listing + role management
-  categories/ implemented    -- catalog category CRUD + hierarchy
+  collections/ implemented    -- catalog collection CRUD + hierarchy
   products/   implemented    -- product CRUD + images
   inventory/  implemented    -- stock read/adjust (nested under products)
   cart/       implemented    -- guest + logged-in cart, merge on login
@@ -107,7 +107,7 @@ src/
   shipping/   foundation only
 ```
 
-`auth`/`users` (caller identity), `categories`/`products`/`inventory` (the
+`auth`/`users` (caller identity), `collections`/`products`/`inventory` (the
 read-only catalog, then admin write access), `cart`, then `orders` were
 built in that order, per `docs/requirements.md`'s "suggested build order" —
 see `docs/authentication.md`, "Product catalog: visibility and
@@ -124,9 +124,9 @@ When a domain module is implemented, it should only ever depend on
 `PrismaService` for data access (injected via `PrismaModule`, which is
 `@Global()`), `AppConfigService` for configuration, and another domain's
 **exported service** for cross-module needs — never that domain's Prisma
-tables directly. `ProductsModule` follows this: it imports `CategoriesModule`
-and calls `categoriesService.exists(id)` to validate a `categoryId`
-reference, rather than querying the `categories` table itself.
+tables directly. `ProductsModule` follows this: it imports `CollectionsModule`
+and calls `collectionsService.exists(id)` to validate a `collectionId`
+reference, rather than querying the `collections` table itself.
 `CartModule` follows it too (imports `ProductsModule`, calls
 `productsService.findOne(...)` to validate a product before adding it) —
 and `AuthModule` imports `CartModule` for the same reason, to call
@@ -220,7 +220,7 @@ same API as the Web Store, distinguished by the caller's role, is what rule
 Two mechanisms here are worth understanding, not just using:
 
 - **Public, role-aware read endpoints.** `GET /products` and
-  `GET /categories` (and their `:id`/`:slug` variants) never require
+  `GET /collections` (and their `:id`/`:slug` variants) never require
   authentication — a store must be browsable anonymously — but an
   authenticated `ADMIN`/`SUPER_ADMIN` sees `DRAFT`/`ARCHIVED` items too,
   while an anonymous or `CUSTOMER` caller is always forced to `ACTIVE`
@@ -236,28 +236,28 @@ Two mechanisms here are worth understanding, not just using:
   the identical endpoint, and get different results because of who they
   are, not because they're calling different URLs.
 - **Soft delete via status, not row removal.** `DELETE /products/:id` and
-  `DELETE /categories/:id` set `status: "ARCHIVED"` rather than deleting the
+  `DELETE /collections/:id` set `status: "ARCHIVED"` rather than deleting the
   row — see `docs/database.md`'s "Future order history and price
   snapshots" for why this was already the documented plan before it was
   implemented: a future `Order` referencing a product by id must keep
   resolving even after that product is "deleted" from an admin's
-  perspective. One consequence worth knowing: archiving a category with
+  perspective. One consequence worth knowing: archiving a collection with
   active children no longer hits the schema's `RESTRICT` constraint — that
   constraint only fires on an actual `DELETE`, and archiving is an
-  `UPDATE`. Nothing is unsafe about this (a child category doesn't need its
+  `UPDATE`. Nothing is unsafe about this (a child collection doesn't need its
   parent to still be active), it's just a different code path than the one
   documented in `docs/database.md`.
 - **Hard delete, gated behind archiving.** `DELETE /products/:id/permanent`
-  and `DELETE /categories/:id/permanent` do remove the row, but only once
+  and `DELETE /collections/:id/permanent` do remove the row, but only once
   the item is already `ARCHIVED` (a `409` otherwise) — soft delete stays
   the only one-step action; hard delete is a deliberate second step from
   the Admin Portal. Both still rely on the schema constraints documented in
   `docs/database.md`: `OrderItem.product` is `onDelete: Restrict`, so a
   product with order history can never be hard-deleted (a `409`, not a
   crash — the service catches Prisma's `P2003` and rethrows a clean
-  error); `Category.parent` is likewise `Restrict`, so a category still
-  referenced by child categories can't be hard-deleted either. Products
-  reference a hard-deleted category via `onDelete: SetNull`, and a product's
+  error); `Collection.parent` is likewise `Restrict`, so a collection still
+  referenced by child collections can't be hard-deleted either. Products
+  reference a hard-deleted collection via `onDelete: SetNull`, and a product's
   own images/inventory `Cascade`.
 - **Optimistic concurrency on inventory adjustments.** `PATCH
 /products/:id/inventory` requires the caller to send back the `version`
@@ -482,7 +482,7 @@ around the generic client as real endpoints are built.
   commands (`generate`, `migrate`, `validate`) get their schema path and
   datasource URL from. This is separate from `AppConfigService`: the CLI runs
   outside the Nest process, so it loads `.env` itself via `dotenv/config`.
-- **`prisma/schema.prisma`** declares `User`, `Category`, `Product`,
+- **`prisma/schema.prisma`** declares `User`, `Collection`, `Product`,
   `ProductImage`, `Inventory`, `Cart`, `CartItem`, `Order`, and `OrderItem`
   — users/roles, the catalog's structural data, cart, and orders. Full
   entity/relationship documentation, including every constraint decision,
@@ -523,7 +523,7 @@ exercises every relationship in the current schema.
   this. One practical consequence: the adapter connects lazily, so
   `PrismaService.onModuleInit`'s `$connect()` doesn't fail even if PostgreSQL isn't
   reachable yet — the failure only surfaces on the first real query.
-- The initial models (`User`, `Category`, `Product`, `ProductImage`,
+- The initial models (`User`, `Collection`, `Product`, `ProductImage`,
   `Inventory`) are defined — see `docs/database.md` for the full design.
 
 ## Testing architecture
@@ -558,7 +558,7 @@ them now would mean inventing requirements:
   a file; nothing in the app talks to object storage yet (the `STORAGE_*`
   config placeholders remain unconsumed). An admin uploads to external
   storage/a CDN by some other means today and pastes the resulting URL.
-- Whether `products`/`categories`/`inventory` end up staying three NestJS
+- Whether `products`/`collections`/`inventory` end up staying three NestJS
   modules or folding into fewer as more catalog features are added — the
   current split matches `docs/requirements.md`'s scope, not a permanent
   decision.

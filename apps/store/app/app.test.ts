@@ -9,7 +9,7 @@ import App from "./app.vue";
 // test needs its endpoints too -- otherwise the page would quietly fall into
 // its error state and hide a broken mock.
 const CATALOG_ROUTES = {
-  "/categories": () => jsonResponse({ data: { items: [], total: 0, page: 1, pageSize: 100 } }),
+  "/collections": () => jsonResponse({ data: { items: [], total: 0, page: 1, pageSize: 100 } }),
   "/products": () => jsonResponse({ data: { items: [], total: 0, page: 1, pageSize: 12 } }),
 };
 

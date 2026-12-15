@@ -3,9 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { jsonResponse, mockFetchRoutes } from "../test/mock-fetch";
-import { CategoriesListPage } from "./CategoriesListPage";
+import { CollectionsListPage } from "./CollectionsListPage";
 
-const CATEGORY = {
+const COLLECTION = {
   id: "c1",
   name: "Shirts",
   slug: "shirts",
@@ -14,25 +14,25 @@ const CATEGORY = {
   parentId: null,
 };
 
-const ARCHIVED_CATEGORY = { ...CATEGORY, status: "ARCHIVED" };
+const ARCHIVED_COLLECTION = { ...COLLECTION, status: "ARCHIVED" };
 
 function renderPage() {
   return render(
     <MemoryRouter>
-      <CategoriesListPage />
+      <CollectionsListPage />
     </MemoryRouter>,
   );
 }
 
-describe("CategoriesListPage", () => {
+describe("CollectionsListPage", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it("renders the fetched categories", async () => {
+  it("renders the fetched collections", async () => {
     mockFetchRoutes({
-      "GET /categories": () =>
-        jsonResponse({ data: { items: [CATEGORY], total: 1, page: 1, pageSize: 20 } }),
+      "GET /collections": () =>
+        jsonResponse({ data: { items: [COLLECTION], total: 1, page: 1, pageSize: 20 } }),
     });
 
     renderPage();
@@ -43,28 +43,28 @@ describe("CategoriesListPage", () => {
 
   it("shows a flash message passed via router state after a redirect", async () => {
     mockFetchRoutes({
-      "GET /categories": () =>
+      "GET /collections": () =>
         jsonResponse({ data: { items: [], total: 0, page: 1, pageSize: 20 } }),
     });
 
     render(
       <MemoryRouter
         initialEntries={[
-          { pathname: "/categories", state: { message: 'Category "Shirts" created.' } },
+          { pathname: "/collections", state: { message: 'Collection "Shirts" created.' } },
         ]}
       >
-        <CategoriesListPage />
+        <CollectionsListPage />
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText('Category "Shirts" created.')).toBeInTheDocument();
+    expect(await screen.findByText('Collection "Shirts" created.')).toBeInTheDocument();
   });
 
-  it("archives a category, refetches, and shows a success toast", async () => {
+  it("archives a collection, refetches, and shows a success toast", async () => {
     mockFetchRoutes({
-      "GET /categories": () =>
-        jsonResponse({ data: { items: [CATEGORY], total: 1, page: 1, pageSize: 20 } }),
-      "DELETE /categories/c1": () => jsonResponse({ data: ARCHIVED_CATEGORY }),
+      "GET /collections": () =>
+        jsonResponse({ data: { items: [COLLECTION], total: 1, page: 1, pageSize: 20 } }),
+      "DELETE /collections/c1": () => jsonResponse({ data: ARCHIVED_COLLECTION }),
     });
 
     renderPage();
@@ -82,13 +82,13 @@ describe("CategoriesListPage", () => {
       ).toBe(true);
     });
 
-    expect(await screen.findByText('Category "Shirts" archived.')).toBeInTheDocument();
+    expect(await screen.findByText('Collection "Shirts" archived.')).toBeInTheDocument();
   });
 
-  it("only offers Delete for an already-archived category, not an active one", async () => {
+  it("only offers Delete for an already-archived collection, not an active one", async () => {
     mockFetchRoutes({
-      "GET /categories": () =>
-        jsonResponse({ data: { items: [CATEGORY], total: 1, page: 1, pageSize: 20 } }),
+      "GET /collections": () =>
+        jsonResponse({ data: { items: [COLLECTION], total: 1, page: 1, pageSize: 20 } }),
     });
 
     renderPage();
@@ -98,12 +98,12 @@ describe("CategoriesListPage", () => {
     expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
   });
 
-  it("asks for confirmation and permanently deletes an archived category", async () => {
+  it("asks for confirmation and permanently deletes an archived collection", async () => {
     const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
     mockFetchRoutes({
-      "GET /categories": () =>
-        jsonResponse({ data: { items: [ARCHIVED_CATEGORY], total: 1, page: 1, pageSize: 20 } }),
-      "DELETE /categories/c1/permanent": () => jsonResponse({ data: { success: true } }),
+      "GET /collections": () =>
+        jsonResponse({ data: { items: [ARCHIVED_COLLECTION], total: 1, page: 1, pageSize: 20 } }),
+      "DELETE /collections/c1/permanent": () => jsonResponse({ data: { success: true } }),
     });
 
     renderPage();
@@ -120,15 +120,15 @@ describe("CategoriesListPage", () => {
       ).toBe(true);
     });
 
-    expect(await screen.findByText('Category "Shirts" deleted.')).toBeInTheDocument();
+    expect(await screen.findByText('Collection "Shirts" deleted.')).toBeInTheDocument();
     confirmSpy.mockRestore();
   });
 
   it("does not delete when the confirmation is declined", async () => {
     const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
     mockFetchRoutes({
-      "GET /categories": () =>
-        jsonResponse({ data: { items: [ARCHIVED_CATEGORY], total: 1, page: 1, pageSize: 20 } }),
+      "GET /collections": () =>
+        jsonResponse({ data: { items: [ARCHIVED_COLLECTION], total: 1, page: 1, pageSize: 20 } }),
     });
 
     renderPage();

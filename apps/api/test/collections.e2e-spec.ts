@@ -12,7 +12,7 @@ import { PrismaService } from "../src/prisma/prisma.service";
 // Requires a reachable PostgreSQL with all migrations applied and the dev
 // seed run (admin@example.com / customer@example.com, password
 // "dev-password-123" -- see prisma/seed.ts).
-describe("Categories (e2e)", () => {
+describe("Collections (e2e)", () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let adminCookies: string[];
@@ -56,28 +56,28 @@ describe("Categories (e2e)", () => {
   });
 
   afterAll(async () => {
-    await prisma.category.deleteMany({ where: { slug: { in: [childSlug, rootSlug] } } });
+    await prisma.collection.deleteMany({ where: { slug: { in: [childSlug, rootSlug] } } });
     await app.close();
   });
 
   it("rejects create for an unauthenticated caller", async () => {
     await request(app.getHttpServer())
-      .post("/api/v1/categories")
+      .post("/api/v1/collections")
       .send({ name: "Root", slug: rootSlug })
       .expect(401);
   });
 
   it("rejects create for a CUSTOMER", async () => {
     await request(app.getHttpServer())
-      .post("/api/v1/categories")
+      .post("/api/v1/collections")
       .set("Cookie", customerCookies)
       .send({ name: "Root", slug: rootSlug })
       .expect(403);
   });
 
-  it("ADMIN creates a root category, DRAFT by default", async () => {
+  it("ADMIN creates a root collection, DRAFT by default", async () => {
     const res = await request(app.getHttpServer())
-      .post("/api/v1/categories")
+      .post("/api/v1/collections")
       .set("Cookie", adminCookies)
       .send({ name: "Spec Root", slug: rootSlug })
       .expect(201);
@@ -88,19 +88,19 @@ describe("Categories (e2e)", () => {
 
   it("rejects a duplicate slug with 409", async () => {
     await request(app.getHttpServer())
-      .post("/api/v1/categories")
+      .post("/api/v1/collections")
       .set("Cookie", adminCookies)
       .send({ name: "Duplicate", slug: rootSlug })
       .expect(409);
   });
 
-  it("public browsing 404s on the DRAFT category", async () => {
-    await request(app.getHttpServer()).get(`/api/v1/categories/${rootSlug}`).expect(404);
+  it("public browsing 404s on the DRAFT collection", async () => {
+    await request(app.getHttpServer()).get(`/api/v1/collections/${rootSlug}`).expect(404);
   });
 
-  it("ADMIN can see the DRAFT category by slug", async () => {
+  it("ADMIN can see the DRAFT collection by slug", async () => {
     const res = await request(app.getHttpServer())
-      .get(`/api/v1/categories/${rootSlug}`)
+      .get(`/api/v1/collections/${rootSlug}`)
       .set("Cookie", adminCookies)
       .expect(200);
 
@@ -109,13 +109,13 @@ describe("Categories (e2e)", () => {
 
   it("ADMIN activates the root and creates an ACTIVE child under it", async () => {
     await request(app.getHttpServer())
-      .patch(`/api/v1/categories/${rootId}`)
+      .patch(`/api/v1/collections/${rootId}`)
       .set("Cookie", adminCookies)
       .send({ status: "ACTIVE" })
       .expect(200);
 
     await request(app.getHttpServer())
-      .post("/api/v1/categories")
+      .post("/api/v1/collections")
       .set("Cookie", adminCookies)
       .send({ name: "Spec Child", slug: childSlug, status: "ACTIVE", parentId: rootId })
       .expect(201);
@@ -123,17 +123,17 @@ describe("Categories (e2e)", () => {
 
   it("public browsing now sees the ACTIVE root with its ACTIVE child nested", async () => {
     const res = await request(app.getHttpServer())
-      .get(`/api/v1/categories/${rootSlug}`)
+      .get(`/api/v1/collections/${rootSlug}`)
       .expect(200);
 
     expect(res.body.data.children.map((c: { slug: string }) => c.slug)).toContain(childSlug);
   });
 
-  it("renaming an ACTIVE category keeps it ACTIVE (an update never resets status)", async () => {
-    const child = await prisma.category.findUniqueOrThrow({ where: { slug: childSlug } });
+  it("renaming an ACTIVE collection keeps it ACTIVE (an update never resets status)", async () => {
+    const child = await prisma.collection.findUniqueOrThrow({ where: { slug: childSlug } });
 
     const res = await request(app.getHttpServer())
-      .patch(`/api/v1/categories/${child.id}`)
+      .patch(`/api/v1/collections/${child.id}`)
       .set("Cookie", adminCookies)
       .send({ name: "Spec Child Renamed" })
       .expect(200);
@@ -141,25 +141,25 @@ describe("Categories (e2e)", () => {
     expect(res.body.data).toMatchObject({ name: "Spec Child Renamed", status: "ACTIVE" });
   });
 
-  it("rejects a category being set as its own parent", async () => {
+  it("rejects a collection being set as its own parent", async () => {
     await request(app.getHttpServer())
-      .patch(`/api/v1/categories/${rootId}`)
+      .patch(`/api/v1/collections/${rootId}`)
       .set("Cookie", adminCookies)
       .send({ parentId: rootId })
       .expect(409);
   });
 
   it("clears description and parentId with null, moving the child back to the top level", async () => {
-    const child = await prisma.category.findUniqueOrThrow({ where: { slug: childSlug } });
+    const child = await prisma.collection.findUniqueOrThrow({ where: { slug: childSlug } });
 
     await request(app.getHttpServer())
-      .patch(`/api/v1/categories/${child.id}`)
+      .patch(`/api/v1/collections/${child.id}`)
       .set("Cookie", adminCookies)
       .send({ description: "Tops and tees" })
       .expect(200);
 
     const cleared = await request(app.getHttpServer())
-      .patch(`/api/v1/categories/${child.id}`)
+      .patch(`/api/v1/collections/${child.id}`)
       .set("Cookie", adminCookies)
       .send({ description: null, parentId: null })
       .expect(200);
@@ -168,7 +168,7 @@ describe("Categories (e2e)", () => {
 
     // Re-attach: the deletion tests below rely on the child referencing the root.
     await request(app.getHttpServer())
-      .patch(`/api/v1/categories/${child.id}`)
+      .patch(`/api/v1/collections/${child.id}`)
       .set("Cookie", adminCookies)
       .send({ parentId: rootId })
       .expect(200);
@@ -176,65 +176,65 @@ describe("Categories (e2e)", () => {
 
   it("archiving (soft delete) sets status to ARCHIVED, not a hard delete", async () => {
     const res = await request(app.getHttpServer())
-      .delete(`/api/v1/categories/${rootId}`)
+      .delete(`/api/v1/collections/${rootId}`)
       .set("Cookie", adminCookies)
       .expect(200);
 
     expect(res.body.data.status).toBe("ARCHIVED");
 
-    const stillExists = await prisma.category.findUnique({ where: { id: rootId } });
+    const stillExists = await prisma.collection.findUnique({ where: { id: rootId } });
     expect(stillExists).not.toBeNull();
   });
 
-  it("an archived category no longer appears in public browsing", async () => {
-    await request(app.getHttpServer()).get(`/api/v1/categories/${rootSlug}`).expect(404);
+  it("an archived collection no longer appears in public browsing", async () => {
+    await request(app.getHttpServer()).get(`/api/v1/collections/${rootSlug}`).expect(404);
   });
 
   describe("deletion", () => {
     it("rejects a hard delete for a CUSTOMER", async () => {
       await request(app.getHttpServer())
-        .delete(`/api/v1/categories/${rootId}/permanent`)
+        .delete(`/api/v1/collections/${rootId}/permanent`)
         .set("Cookie", customerCookies)
         .expect(403);
     });
 
-    it("rejects a hard delete while the child category still isn't archived", async () => {
+    it("rejects a hard delete while the child collection still isn't archived", async () => {
       await request(app.getHttpServer())
-        .delete(`/api/v1/categories/${childSlug}/permanent`)
+        .delete(`/api/v1/collections/${childSlug}/permanent`)
         .set("Cookie", adminCookies)
         .expect(404); // :id must be an id, not a slug -- confirms this route isn't slug-aware
     });
 
     it("rejects a hard delete of the (already-archived) root while a child still references it", async () => {
       await request(app.getHttpServer())
-        .delete(`/api/v1/categories/${rootId}/permanent`)
+        .delete(`/api/v1/collections/${rootId}/permanent`)
         .set("Cookie", adminCookies)
         .expect(409);
 
-      const stillExists = await prisma.category.findUnique({ where: { id: rootId } });
+      const stillExists = await prisma.collection.findUnique({ where: { id: rootId } });
       expect(stillExists).not.toBeNull();
     });
 
     it("archives, then permanently deletes the child, then the now-childless root", async () => {
-      const child = await prisma.category.findUnique({ where: { slug: childSlug } });
+      const child = await prisma.collection.findUnique({ where: { slug: childSlug } });
       const childId = child?.id as string;
 
       await request(app.getHttpServer())
-        .delete(`/api/v1/categories/${childId}`)
+        .delete(`/api/v1/collections/${childId}`)
         .set("Cookie", adminCookies)
         .expect(200);
 
       await request(app.getHttpServer())
-        .delete(`/api/v1/categories/${childId}/permanent`)
+        .delete(`/api/v1/collections/${childId}/permanent`)
         .set("Cookie", adminCookies)
         .expect(200);
 
       await request(app.getHttpServer())
-        .delete(`/api/v1/categories/${rootId}/permanent`)
+        .delete(`/api/v1/collections/${rootId}/permanent`)
         .set("Cookie", adminCookies)
         .expect(200);
 
-      const rootStillExists = await prisma.category.findUnique({ where: { id: rootId } });
+      const rootStillExists = await prisma.collection.findUnique({ where: { id: rootId } });
       expect(rootStillExists).toBeNull();
     });
   });

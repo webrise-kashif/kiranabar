@@ -1,6 +1,6 @@
 import type { Product, ProductImage as ProductImageType, ProductVariant } from "@kiranabar/types";
 import type {
-  Category,
+  Collection,
   Inventory,
   Product as PrismaProduct,
   ProductImage as PrismaProductImage,
@@ -9,7 +9,7 @@ import type {
 import { toInventory } from "../inventory/inventory.mapper";
 
 export const PRODUCT_INCLUDE = {
-  category: { select: { id: true, name: true, slug: true } },
+  collection: { select: { id: true, name: true, slug: true } },
   images: true,
   inventory: true,
   variants: { include: { inventory: true, images: true } },
@@ -26,7 +26,7 @@ export const PUBLIC_PRODUCT_INCLUDE = {
 } as const;
 
 type ProductWithRelations = PrismaProduct & {
-  category: Pick<Category, "id" | "name" | "slug"> | null;
+  collection: Pick<Collection, "id" | "name" | "slug"> | null;
   images: PrismaProductImage[];
   inventory: Inventory | null;
   variants: ProductVariantWithRelations[];
@@ -86,8 +86,8 @@ export function toProduct(product: ProductWithRelations): Product {
     salePrice: product.salePrice?.toFixed(2) ?? null,
     currency: product.currency,
     status: product.status,
-    categoryId: product.categoryId,
-    category: product.category,
+    collectionId: product.collectionId,
+    collection: product.collection,
     images: product.images
       .filter((image) => !image.variantId)
       .slice()

@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CategoriesService } from "../categories/categories.service";
+import type { CollectionsService } from "../collections/collections.service";
 import type { PrismaService } from "../prisma/prisma.service";
 import { ProductsService } from "./products.service";
 
@@ -14,8 +14,8 @@ const DB_PRODUCT = {
   salePrice: null,
   currency: "USD",
   status: "ACTIVE" as const,
-  categoryId: null,
-  category: null,
+  collectionId: null,
+  collection: null,
   images: [],
   inventory: {
     id: "inv-1",
@@ -78,21 +78,21 @@ function buildPrismaMock() {
   };
 }
 
-function buildCategoriesServiceMock() {
+function buildCollectionsServiceMock() {
   return { exists: vi.fn() };
 }
 
 describe("ProductsService", () => {
   let prisma: ReturnType<typeof buildPrismaMock>;
-  let categoriesService: ReturnType<typeof buildCategoriesServiceMock>;
+  let collectionsService: ReturnType<typeof buildCollectionsServiceMock>;
   let service: ProductsService;
 
   beforeEach(() => {
     prisma = buildPrismaMock();
-    categoriesService = buildCategoriesServiceMock();
+    collectionsService = buildCollectionsServiceMock();
     service = new ProductsService(
       prisma as unknown as PrismaService,
-      categoriesService as unknown as CategoriesService,
+      collectionsService as unknown as CollectionsService,
     );
   });
 
@@ -119,8 +119,8 @@ describe("ProductsService", () => {
       );
     });
 
-    it("validates categoryId against CategoriesService, not Prisma directly", async () => {
-      categoriesService.exists.mockResolvedValue(false);
+    it("validates collectionId against CollectionsService, not Prisma directly", async () => {
+      collectionsService.exists.mockResolvedValue(false);
 
       await expect(
         service.create({
@@ -131,11 +131,11 @@ describe("ProductsService", () => {
           currency: "USD",
           status: "DRAFT",
           initialQuantity: 0,
-          categoryId: "missing-category",
+          collectionId: "missing-collection",
         }),
-      ).rejects.toThrow("Category not found");
+      ).rejects.toThrow("Collection not found");
 
-      expect(categoriesService.exists).toHaveBeenCalledWith("missing-category");
+      expect(collectionsService.exists).toHaveBeenCalledWith("missing-collection");
       expect(prisma.product.create).not.toHaveBeenCalled();
     });
 
