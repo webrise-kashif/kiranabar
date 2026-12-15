@@ -237,7 +237,8 @@ pnpm install
 cp apps/api/.env.example apps/api/.env
 cp apps/store/.env.example apps/store/.env
 cp apps/admin/.env.example apps/admin/.env
-docker compose up -d             # PostgreSQL for apps/api
+docker compose up -d             # PostgreSQL + S3-compatible storage for apps/api
+pnpm --filter @kiranabar/api storage:setup   # create the image bucket (once)
 pnpm --filter @kiranabar/api prisma:generate
 pnpm dev                         # all apps in parallel, via Turborepo
 ```
@@ -272,8 +273,9 @@ management (view all orders or one customer's history, advance status
 intentional exception" and its "Admin order management" subsection) are
 implemented; see `docs/api-contract.md`'s "What exists today" for the full
 endpoint list. Real payment integration (beyond a stub) and an
-admin-initiated cancel/refund path are not. Product image **upload** isn't
-either — `POST /products/:id/images` takes a URL, not a file. Do not add
+admin-initiated cancel/refund path are not. Image **upload** is
+implemented (`POST /uploads/images`, to an S3-compatible bucket — see
+`docs/architecture.md`'s "Image uploads and storage"). Do not add
 business features without an explicit request — see `docs/requirements.md`
 for the agreed MVP scope before starting any of it, and update that
 document if scope changes.

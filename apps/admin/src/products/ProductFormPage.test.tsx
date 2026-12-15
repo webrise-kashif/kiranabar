@@ -79,6 +79,40 @@ describe("ProductFormPage", () => {
     expect(postBody).toMatchObject({ name: "Classic Tee", currency: "USD" });
   });
 
+  it("creates a product with an uploaded image as its primary photo", async () => {
+    const imageUrl = "http://localhost:7070/kiranabar-images/images/tee.png";
+    let postBody: unknown;
+    mockFetchRoutes({
+      "GET /collections": () =>
+        jsonResponse({ data: { items: [], total: 0, page: 1, pageSize: 100 } }),
+      "POST /uploads/images": () => jsonResponse({ data: { url: imageUrl } }, 201),
+      "POST /products": (init) => {
+        postBody = JSON.parse(init?.body as string);
+        return jsonResponse({ data: PRODUCT }, 201);
+      },
+      "GET /products/p1/inventory": () =>
+        jsonResponse({ data: { quantityAvailable: 10, quantityReserved: 0, version: 0 } }),
+      "GET /products/p1": () => jsonResponse({ data: PRODUCT }),
+    });
+
+    renderAt("/products/new");
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText(/^Name/), "Classic Tee");
+    await user.type(screen.getByLabelText(/^Slug/), "classic-tee");
+    await user.type(screen.getByLabelText(/^SKU/), "TSHIRT-001");
+    await user.type(screen.getByLabelText(/^Price/), "24.99");
+    await user.upload(
+      screen.getByLabelText("Image"),
+      new File(["png-bytes"], "tee.png", { type: "image/png" }),
+    );
+    await screen.findByRole("img", { name: "Image preview" });
+    await user.click(screen.getByRole("button", { name: "Create product" }));
+
+    expect(await screen.findByRole("heading", { name: "Edit Classic Tee" })).toBeInTheDocument();
+    expect(postBody).toMatchObject({ images: [{ url: imageUrl, isPrimary: true }] });
+  });
+
   it("states the store currency as a note instead of showing a currency field", async () => {
     mockFetchRoutes({
       "GET /collections": () =>

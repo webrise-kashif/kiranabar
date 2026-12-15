@@ -3,6 +3,19 @@ import { ConfigService } from "@nestjs/config";
 import type { StringValue } from "ms";
 import type { Env } from "./env.schema";
 
+export type StorageConfig =
+  | { provider: "none" }
+  | {
+      provider: "s3";
+      bucket: string;
+      region: string;
+      accessKeyId: string;
+      secretAccessKey: string;
+      endpoint: string | undefined;
+      forcePathStyle: boolean;
+      publicUrl: string;
+    };
+
 /**
  * Typed facade over @nestjs/config's ConfigService so the rest of the app
  * never reads `process.env` or an untyped string key directly.
@@ -56,21 +69,22 @@ export class AppConfigService {
   }
 
   /** Placeholders for future file/image storage -- unused until it's implemented. */
-  get storage(): {
-    provider: Env["STORAGE_PROVIDER"];
-    bucket: string | undefined;
-    region: string | undefined;
-    accessKeyId: string | undefined;
-    secretAccessKey: string | undefined;
-    endpoint: string | undefined;
-  } {
+  /** Image upload storage. env.schema.ts guarantees every S3 field is set when it's "s3". */
+  get storage(): StorageConfig {
+    const get = <K extends keyof Env>(key: K): Env[K] =>
+      this.configService.get(key, { infer: true });
+    if (get("STORAGE_PROVIDER") !== "s3") {
+      return { provider: "none" };
+    }
     return {
-      provider: this.configService.get("STORAGE_PROVIDER", { infer: true }),
-      bucket: this.configService.get("STORAGE_BUCKET", { infer: true }),
-      region: this.configService.get("STORAGE_REGION", { infer: true }),
-      accessKeyId: this.configService.get("STORAGE_ACCESS_KEY_ID", { infer: true }),
-      secretAccessKey: this.configService.get("STORAGE_SECRET_ACCESS_KEY", { infer: true }),
-      endpoint: this.configService.get("STORAGE_ENDPOINT", { infer: true }),
+      provider: "s3",
+      bucket: get("STORAGE_BUCKET")!,
+      region: get("STORAGE_REGION")!,
+      accessKeyId: get("STORAGE_ACCESS_KEY_ID")!,
+      secretAccessKey: get("STORAGE_SECRET_ACCESS_KEY")!,
+      endpoint: get("STORAGE_ENDPOINT"),
+      forcePathStyle: get("STORAGE_FORCE_PATH_STYLE"),
+      publicUrl: get("STORAGE_PUBLIC_URL")!,
     };
   }
 }

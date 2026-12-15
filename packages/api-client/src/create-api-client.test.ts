@@ -30,6 +30,30 @@ describe("createApiClient", () => {
     });
   });
 
+  it("sends a JSON body as JSON", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: null }));
+    const client = createApiClient({ baseUrl: "https://api.test", fetch: fetchMock });
+
+    await client.post("/widgets", { name: "Bolt" });
+
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(init.body).toBe('{"name":"Bolt"}');
+    expect(init.headers).toMatchObject({ "Content-Type": "application/json" });
+  });
+
+  it("sends FormData as-is, leaving Content-Type for fetch to set with its boundary", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: { url: "u" } }));
+    const client = createApiClient({ baseUrl: "https://api.test", fetch: fetchMock });
+    const form = new FormData();
+    form.append("file", new Blob(["png-bytes"], { type: "image/png" }), "photo.png");
+
+    await expect(client.post("/uploads/images", form)).resolves.toEqual({ url: "u" });
+
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(init.body).toBe(form);
+    expect(init.headers).not.toHaveProperty("Content-Type");
+  });
+
   it("attaches a bearer token from getAccessToken for non-cookie clients", async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: null }));
     const client = createApiClient({

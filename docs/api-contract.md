@@ -162,6 +162,7 @@ message.
 | `PATCH`  | `/api/v1/collections/:id`                            | `ADMIN`, `SUPER_ADMIN`             | Update a collection                                                                                              |
 | `DELETE` | `/api/v1/collections/:id`                            | `ADMIN`, `SUPER_ADMIN`             | Archive a collection (soft delete)                                                                               |
 | `DELETE` | `/api/v1/collections/:id/permanent`                  | `ADMIN`, `SUPER_ADMIN`             | Permanently delete an already-archived collection (hard delete)                                                  |
+| `POST`   | `/api/v1/uploads/images`                             | `ADMIN`, `SUPER_ADMIN`             | Upload an image (multipart `file`: JPEG/PNG/WebP/GIF, max 5 MB); returns `{ url }`                               |
 | `GET`    | `/api/v1/products`                                   | Public, role-aware                 | Paginated, filterable product list                                                                               |
 | `GET`    | `/api/v1/products/:idOrSlug`                         | Public, role-aware                 | One product                                                                                                      |
 | `POST`   | `/api/v1/products`                                   | `ADMIN`, `SUPER_ADMIN`             | Create a product (with optional initial images/stock)                                                            |

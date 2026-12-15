@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router";
 import { Button } from "../components/Button";
 import { Field } from "../components/Field";
+import { ImageUploadField } from "../components/ImageUploadField";
 import { PageHeader } from "../components/PageHeader";
 import { useCollectionOptions } from "../lib/use-collection-options";
 import { inputClass } from "../lib/ui";
@@ -17,6 +18,7 @@ interface FormState {
   description: string;
   status: CollectionStatus;
   parentId: string;
+  imageUrl: string | null;
 }
 
 const EMPTY_FORM: FormState = {
@@ -25,6 +27,7 @@ const EMPTY_FORM: FormState = {
   description: "",
   status: "DRAFT",
   parentId: "",
+  imageUrl: null,
 };
 
 function toFormState(collection: Collection): FormState {
@@ -34,6 +37,7 @@ function toFormState(collection: Collection): FormState {
     description: collection.description ?? "",
     status: collection.status,
     parentId: collection.parentId ?? "",
+    imageUrl: collection.imageUrl,
   };
 }
 
@@ -96,6 +100,7 @@ export function CollectionFormPage() {
           description: orUndefined(form.description),
           status: form.status,
           parentId: orUndefined(form.parentId),
+          imageUrl: form.imageUrl ?? undefined,
         });
         const created = await createCollection(input);
         await navigate("/collections", {
@@ -110,6 +115,7 @@ export function CollectionFormPage() {
           description: orUndefined(form.description) ?? null,
           status: form.status,
           parentId: orUndefined(form.parentId) ?? null,
+          imageUrl: form.imageUrl,
         });
         const updated = await updateCollection(id, input);
         setCollection(updated);
@@ -174,6 +180,14 @@ export function CollectionFormPage() {
                 className={inputClass}
               />
             </Field>
+          </div>
+          <div className="sm:col-span-2">
+            <ImageUploadField
+              id="collection-image"
+              label="Image"
+              value={form.imageUrl}
+              onChange={(url) => updateField("imageUrl", url)}
+            />
           </div>
           <Field label="Status" htmlFor="collection-status-field">
             <select

@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router";
 import { Button } from "../components/Button";
 import { Field } from "../components/Field";
+import { ImageUploadField } from "../components/ImageUploadField";
 import { PageHeader } from "../components/PageHeader";
 import { Toast } from "../components/Toast";
 import { useCollectionOptions } from "../lib/use-collection-options";
@@ -72,6 +73,9 @@ export function ProductFormPage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [saved, setSaved] = useState(false);
+  // Create only: becomes the new product's primary photo. An existing
+  // product's photos are managed in ProductImagesEditor below the form.
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (isCreate) return;
@@ -117,6 +121,7 @@ export function ProductFormPage() {
           status: form.status,
           collectionId: orUndefined(form.collectionId),
           initialQuantity: form.initialQuantity,
+          images: imageUrl ? [{ url: imageUrl, isPrimary: true }] : undefined,
         });
         const created = await createProduct(input);
         // Straight to the new product's page: images, stock, and variants
@@ -287,6 +292,16 @@ export function ProductFormPage() {
                 className={inputClass}
               />
             </Field>
+          )}
+          {isCreate && (
+            <div className="sm:col-span-2">
+              <ImageUploadField
+                id="product-image"
+                label="Image"
+                value={imageUrl}
+                onChange={setImageUrl}
+              />
+            </div>
           )}
         </div>
 

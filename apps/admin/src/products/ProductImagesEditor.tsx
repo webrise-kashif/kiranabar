@@ -1,8 +1,10 @@
 import type { ProductImage } from "@kiranabar/types";
-import { useState, type FormEvent } from "react";
+import { useState, type ChangeEvent, type FormEvent } from "react";
 import { Button } from "../components/Button";
 import { Field } from "../components/Field";
+import { buttonClasses } from "../lib/button-classes";
 import { inputClass } from "../lib/ui";
+import { uploadImage } from "../lib/uploads";
 import { addProductImage, removeProductImage } from "./api";
 
 export function ProductImagesEditor({
@@ -37,6 +39,32 @@ export function ProductImagesEditor({
     }
   }
 
+  /** Uploads the chosen file, then adds it with the alt text and primary flag above. */
+  async function handleUpload(event: ChangeEvent<HTMLInputElement>): Promise<void> {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    setError(null);
+    setSubmitting(true);
+    try {
+      const uploaded = await uploadImage(file);
+      await addProductImage(productId, {
+        url: uploaded.url,
+        altText: altText || undefined,
+        isPrimary,
+      });
+      setAltText("");
+      setIsPrimary(false);
+      onChange();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to upload image");
+    } finally {
+      setSubmitting(false);
+      input.value = "";
+    }
+  }
+
   async function handleRemove(imageId: string): Promise<void> {
     setError(null);
     try {
@@ -55,7 +83,12 @@ export function ProductImagesEditor({
         <ul className="mb-4 divide-y divide-gray-100 border-y border-gray-100">
           {images.map((image) => (
             <li key={image.id} className="flex items-center justify-between gap-3 py-2">
-              <span className="truncate text-sm text-gray-700">
+              <img
+                src={image.url}
+                alt=""
+                className="h-12 w-12 shrink-0 rounded border border-gray-200 object-cover"
+              />
+              <span className="min-w-0 flex-1 truncate text-sm text-gray-700">
                 {image.url} {image.isPrimary && <span className="text-gray-400">(primary)</span>}
               </span>
               <Button
@@ -108,7 +141,28 @@ export function ProductImagesEditor({
         <Button type="submit" disabled={submitting}>
           Add image
         </Button>
+        <span className="mb-2 text-sm text-gray-500">or</span>
+        <label
+          className={buttonClasses(
+            "secondary",
+            submitting ? "pointer-events-none opacity-50" : "cursor-pointer",
+          )}
+        >
+          {submitting ? "Uploading…" : "Upload image"}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            aria-label="Upload an image file"
+            disabled={submitting}
+            onChange={(event) => void handleUpload(event)}
+            className="sr-only"
+          />
+        </label>
       </form>
+      <p className="mt-2 text-xs text-gray-500">
+        Paste an image URL, or upload a JPEG, PNG, WebP, or GIF up to 5 MB. Alt text and Primary
+        apply to either.
+      </p>
       {error && (
         <p role="alert" className="mt-3 text-sm text-red-600">
           {error}

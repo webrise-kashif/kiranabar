@@ -13,7 +13,8 @@ function buildService(overrides: Partial<Env> = {}): AppConfigService {
     AUTH_JWT_REFRESH_SECRET: "b".repeat(32),
     AUTH_JWT_ACCESS_TTL: "15m",
     AUTH_JWT_REFRESH_TTL: "30d",
-    STORAGE_PROVIDER: "local",
+    STORAGE_PROVIDER: "none",
+    STORAGE_FORCE_PATH_STYLE: false,
     ...overrides,
   };
 
@@ -48,12 +49,38 @@ describe("AppConfigService", () => {
     expect(service.port).toBe(4000);
   });
 
-  it("exposes auth and storage configuration", () => {
-    const service = buildService({ STORAGE_BUCKET: "product-images" });
+  it("exposes auth configuration", () => {
+    const service = buildService();
 
     expect(service.auth.accessTokenSecret).toBe("a".repeat(32));
     expect(service.auth.accessTokenTtl).toBe("15m");
-    expect(service.storage.bucket).toBe("product-images");
-    expect(service.storage.provider).toBe("local");
+  });
+
+  it("reports storage as switched off by default", () => {
+    expect(buildService().storage).toEqual({ provider: "none" });
+  });
+
+  it("exposes a complete S3 storage configuration", () => {
+    const service = buildService({
+      STORAGE_PROVIDER: "s3",
+      STORAGE_BUCKET: "kiranabar-images",
+      STORAGE_REGION: "us-east-1",
+      STORAGE_ACCESS_KEY_ID: "key",
+      STORAGE_SECRET_ACCESS_KEY: "secret",
+      STORAGE_ENDPOINT: "http://localhost:7070",
+      STORAGE_FORCE_PATH_STYLE: true,
+      STORAGE_PUBLIC_URL: "http://localhost:7070/kiranabar-images",
+    });
+
+    expect(service.storage).toEqual({
+      provider: "s3",
+      bucket: "kiranabar-images",
+      region: "us-east-1",
+      accessKeyId: "key",
+      secretAccessKey: "secret",
+      endpoint: "http://localhost:7070",
+      forcePathStyle: true,
+      publicUrl: "http://localhost:7070/kiranabar-images",
+    });
   });
 });

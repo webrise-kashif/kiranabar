@@ -149,6 +149,37 @@ describe("Collections (e2e)", () => {
       .expect(409);
   });
 
+  it("sets a collection's image, shows it publicly, and removes it with null", async () => {
+    const imageUrl = "https://images.example.com/collections/spec-root.jpg";
+
+    const set = await request(app.getHttpServer())
+      .patch(`/api/v1/collections/${rootId}`)
+      .set("Cookie", adminCookies)
+      .send({ imageUrl })
+      .expect(200);
+    expect(set.body.data).toMatchObject({ imageUrl });
+
+    const browsed = await request(app.getHttpServer())
+      .get(`/api/v1/collections/${rootSlug}`)
+      .expect(200);
+    expect(browsed.body.data).toMatchObject({ imageUrl });
+
+    const removed = await request(app.getHttpServer())
+      .patch(`/api/v1/collections/${rootId}`)
+      .set("Cookie", adminCookies)
+      .send({ imageUrl: null })
+      .expect(200);
+    expect(removed.body.data).toMatchObject({ imageUrl: null });
+  });
+
+  it("rejects an image URL that isn't http(s)", async () => {
+    await request(app.getHttpServer())
+      .patch(`/api/v1/collections/${rootId}`)
+      .set("Cookie", adminCookies)
+      .send({ imageUrl: "javascript:alert(1)" })
+      .expect(400);
+  });
+
   it("clears description and parentId with null, moving the child back to the top level", async () => {
     const child = await prisma.collection.findUniqueOrThrow({ where: { slug: childSlug } });
 

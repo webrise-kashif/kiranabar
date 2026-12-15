@@ -106,7 +106,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       ...requestOptions?.headers,
     };
 
-    if (body !== undefined) {
+    // FormData (a file upload) goes as-is: fetch sets the multipart
+    // Content-Type itself, boundary included.
+    const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
+    if (body !== undefined && !isFormData) {
       headers["Content-Type"] = "application/json";
     }
 
@@ -119,7 +122,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       method,
       headers,
       credentials: options.useCredentials ? "include" : "same-origin",
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: isFormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
       signal: requestOptions?.signal,
     });
 
