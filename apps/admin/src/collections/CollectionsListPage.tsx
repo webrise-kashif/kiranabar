@@ -103,6 +103,7 @@ export function CollectionsListPage() {
           <Table>
             <TableHead>
               <tr>
+                <Th>Image</Th>
                 <Th>Name</Th>
                 <Th>Slug</Th>
                 <Th>Status</Th>
@@ -113,6 +114,19 @@ export function CollectionsListPage() {
             <TableBody>
               {data.items.map((collection) => (
                 <Tr key={collection.id}>
+                  <Td>
+                    {collection.imageUrl ? (
+                      <img
+                        src={collection.imageUrl}
+                        alt={collection.name}
+                        className="h-12 w-12 rounded-md border border-gray-200 object-cover"
+                      />
+                    ) : (
+                      <span className="flex h-12 w-12 items-center justify-center rounded-md border border-dashed border-gray-300 text-center text-[10px] leading-tight text-gray-400">
+                        No image
+                      </span>
+                    )}
+                  </Td>
                   <Td className="font-medium text-gray-900">
                     <Link
                       to={`/collections/${collection.id}`}

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -12,6 +12,7 @@ const COLLECTION = {
   description: null,
   status: "ACTIVE",
   parentId: null,
+  imageUrl: null,
 };
 
 const ARCHIVED_COLLECTION = { ...COLLECTION, status: "ARCHIVED" };
@@ -39,6 +40,32 @@ describe("CollectionsListPage", () => {
 
     expect(await screen.findByText("Shirts")).toBeInTheDocument();
     expect(screen.getByText("shirts")).toBeInTheDocument();
+  });
+
+  it("shows each collection's image in an Image column", async () => {
+    const imageUrl = "http://localhost:7070/kiranabar-images/images/rings.jpg";
+    mockFetchRoutes({
+      "GET /collections": () =>
+        jsonResponse({
+          data: {
+            items: [
+              { ...COLLECTION, id: "c2", name: "Rings", slug: "rings", imageUrl },
+              COLLECTION,
+            ],
+            total: 2,
+            page: 1,
+            pageSize: 20,
+          },
+        }),
+    });
+
+    renderPage();
+
+    expect(await screen.findByRole("columnheader", { name: "Image" })).toBeInTheDocument();
+    const [, ringsRow, shirtsRow] = screen.getAllByRole("row");
+    expect(within(ringsRow!).getByRole("img", { name: "Rings" })).toHaveAttribute("src", imageUrl);
+    expect(within(shirtsRow!).queryByRole("img")).not.toBeInTheDocument();
+    expect(within(shirtsRow!).getByText("No image")).toBeInTheDocument();
   });
 
   it("shows a flash message passed via router state after a redirect", async () => {
