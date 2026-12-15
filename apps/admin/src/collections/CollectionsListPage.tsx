@@ -121,7 +121,7 @@ export function CollectionsListPage() {
                   <Td className="font-medium text-gray-900">
                     <Link
                       to={`/collections/${collection.id}`}
-                      className="text-indigo-600 hover:text-indigo-800"
+                      className="text-primary hover:text-primary-dark"
                     >
                       {collection.name}
                     </Link>

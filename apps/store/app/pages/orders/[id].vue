@@ -75,17 +75,14 @@ function addressLines(address: ShippingAddress): string[] {
       <h1 class="text-2xl font-bold text-gray-900">Sign in to view this order</h1>
       <NuxtLink
         :to="{ path: '/account', query: { redirect: route.path } }"
-        class="mt-4 inline-block rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
+        class="mt-4 inline-block rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark"
         >Sign in</NuxtLink
       >
     </div>
 
     <div v-else-if="order === null" class="py-16 text-center">
       <h1 class="text-2xl font-bold text-gray-900">Order not found</h1>
-      <NuxtLink
-        to="/"
-        class="mt-4 inline-block text-sm font-medium text-indigo-600 hover:underline"
-      >
+      <NuxtLink to="/" class="mt-4 inline-block text-sm font-medium text-primary hover:underline">
         Back to shop
       </NuxtLink>
     </div>

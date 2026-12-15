@@ -8,9 +8,9 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
 };
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary: "bg-indigo-600 text-white hover:bg-indigo-700 focus-visible:outline-indigo-600",
+  primary: "bg-primary text-white hover:bg-primary-dark focus-visible:outline-primary",
   secondary:
-    "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 focus-visible:outline-indigo-600",
+    "bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 focus-visible:outline-primary",
   danger:
     "bg-white text-red-600 border border-red-200 hover:bg-red-50 focus-visible:outline-red-600",
 };

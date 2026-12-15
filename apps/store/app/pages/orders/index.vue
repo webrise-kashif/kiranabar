@@ -56,7 +56,7 @@ function itemCount(order: Order): string {
       <p class="text-lg font-medium text-gray-900">Sign in to see your orders</p>
       <NuxtLink
         :to="{ path: '/account', query: { redirect: route.path } }"
-        class="mt-4 inline-block rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
+        class="mt-4 inline-block rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark"
         >Sign in</NuxtLink
       >
     </div>
@@ -69,10 +69,7 @@ function itemCount(order: Order): string {
 
     <div v-else-if="orders.items.length === 0" class="py-16 text-center">
       <p class="text-gray-500">You haven't placed any orders yet.</p>
-      <NuxtLink
-        to="/"
-        class="mt-4 inline-block text-sm font-medium text-indigo-600 hover:underline"
-      >
+      <NuxtLink to="/" class="mt-4 inline-block text-sm font-medium text-primary hover:underline">
         Start shopping
       </NuxtLink>
     </div>

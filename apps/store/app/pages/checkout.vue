@@ -111,7 +111,7 @@ async function submit() {
       <p class="mt-2 text-sm text-gray-500">Your cart comes with you.</p>
       <NuxtLink
         :to="{ path: '/account', query: { redirect: route.path } }"
-        class="mt-4 inline-block rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
+        class="mt-4 inline-block rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark"
         >Sign in</NuxtLink
       >
     </div>
@@ -124,10 +124,7 @@ async function submit() {
 
     <div v-else-if="cart.items.length === 0" class="py-16 text-center">
       <p class="text-gray-500">Your cart is empty.</p>
-      <NuxtLink
-        to="/"
-        class="mt-4 inline-block text-sm font-medium text-indigo-600 hover:underline"
-      >
+      <NuxtLink to="/" class="mt-4 inline-block text-sm font-medium text-primary hover:underline">
         Continue shopping
       </NuxtLink>
     </div>
@@ -175,7 +172,7 @@ async function submit() {
         <button
           type="submit"
           :disabled="placing"
-          class="w-full rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+          class="w-full rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50"
         >
           {{ placing ? "Placing order…" : "Place order" }}
         </button>

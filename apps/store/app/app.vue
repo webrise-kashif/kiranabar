@@ -29,15 +29,15 @@ onMounted(async () => {
         </NuxtLink>
 
         <nav class="ml-auto flex items-center gap-4 text-sm font-medium text-gray-700">
-          <NuxtLink to="/products" class="hover:text-indigo-600">Shop</NuxtLink>
-          <NuxtLink v-if="user" to="/orders" class="hover:text-indigo-600">My orders</NuxtLink>
-          <NuxtLink to="/wishlist" class="hover:text-indigo-600">Wishlist</NuxtLink>
-          <NuxtLink to="/cart" class="hover:text-indigo-600">Cart</NuxtLink>
-          <NuxtLink v-if="user" to="/account" class="hover:text-indigo-600">Account</NuxtLink>
+          <NuxtLink to="/products" class="hover:text-primary">Shop</NuxtLink>
+          <NuxtLink v-if="user" to="/orders" class="hover:text-primary">My orders</NuxtLink>
+          <NuxtLink to="/wishlist" class="hover:text-primary">Wishlist</NuxtLink>
+          <NuxtLink to="/cart" class="hover:text-primary">Cart</NuxtLink>
+          <NuxtLink v-if="user" to="/account" class="hover:text-primary">Account</NuxtLink>
           <NuxtLink
             v-else
             to="/account"
-            class="rounded-md bg-indigo-600 px-3 py-1.5 font-semibold text-white shadow-sm hover:bg-indigo-700"
+            class="rounded-md bg-primary px-3 py-1.5 font-semibold text-white shadow-sm hover:bg-primary-dark"
             >Sign in</NuxtLink
           >
         </nav>
@@ -55,15 +55,15 @@ onMounted(async () => {
         <nav aria-label="Shop" class="text-sm">
           <p class="font-semibold text-gray-900">Shop</p>
           <ul class="mt-3 space-y-2 text-gray-600">
-            <li><NuxtLink to="/products" class="hover:text-indigo-600">All products</NuxtLink></li>
-            <li><NuxtLink to="/cart" class="hover:text-indigo-600">Cart</NuxtLink></li>
+            <li><NuxtLink to="/products" class="hover:text-primary">All products</NuxtLink></li>
+            <li><NuxtLink to="/cart" class="hover:text-primary">Cart</NuxtLink></li>
           </ul>
         </nav>
         <nav aria-label="Account" class="text-sm">
           <p class="font-semibold text-gray-900">Account</p>
           <ul class="mt-3 space-y-2 text-gray-600">
-            <li><NuxtLink to="/account" class="hover:text-indigo-600">Account</NuxtLink></li>
-            <li><NuxtLink to="/orders" class="hover:text-indigo-600">My orders</NuxtLink></li>
+            <li><NuxtLink to="/account" class="hover:text-primary">Account</NuxtLink></li>
+            <li><NuxtLink to="/orders" class="hover:text-primary">My orders</NuxtLink></li>
           </ul>
         </nav>
       </div>

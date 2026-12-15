@@ -33,20 +33,17 @@ const BENEFITS = [
 
 <template>
   <main>
-    <section
-      data-hero
-      class="bg-gradient-to-br from-indigo-700 via-indigo-600 to-purple-600 text-white"
-    >
+    <section data-hero class="bg-gradient-to-br from-primary to-[#699C7C] text-white">
       <div class="mx-auto max-w-6xl px-4 py-20 sm:py-28">
         <h1 class="max-w-2xl text-4xl font-bold tracking-tight sm:text-5xl">
           Everything you need, all in one place
         </h1>
-        <p class="mt-4 max-w-xl text-lg text-indigo-100">
+        <p class="mt-4 max-w-xl text-lg text-white/90">
           Browse the whole catalog, grab what's on sale, and check out in a few steps.
         </p>
         <NuxtLink
           to="/products"
-          class="mt-8 inline-block rounded-md bg-white px-6 py-3 text-sm font-semibold text-indigo-700 shadow-sm hover:bg-indigo-50"
+          class="mt-8 inline-block rounded-md bg-white px-6 py-3 text-sm font-semibold text-primary-dark shadow-sm hover:bg-gray-50"
           >Shop all products</NuxtLink
         >
       </div>
@@ -88,7 +85,7 @@ const BENEFITS = [
       <section data-new-arrivals>
         <div class="flex items-baseline justify-between">
           <h2 class="text-2xl font-bold tracking-tight text-gray-900">New arrivals</h2>
-          <NuxtLink to="/products" class="text-sm font-medium text-indigo-600 hover:underline"
+          <NuxtLink to="/products" class="text-sm font-medium text-primary hover:underline"
             >View all</NuxtLink
           >
         </div>
@@ -118,7 +115,7 @@ const BENEFITS = [
           </p>
           <NuxtLink
             to="/products"
-            class="mt-6 inline-block text-sm font-semibold text-indigo-600 hover:underline"
+            class="mt-6 inline-block text-sm font-semibold text-primary hover:underline"
             >Start browsing →</NuxtLink
           >
         </div>

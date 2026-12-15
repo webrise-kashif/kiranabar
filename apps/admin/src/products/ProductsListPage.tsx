@@ -151,7 +151,7 @@ export function ProductsListPage() {
                   <Td className="font-medium text-gray-900">
                     <Link
                       to={`/products/${product.id}`}
-                      className="text-indigo-600 hover:text-indigo-800"
+                      className="text-primary hover:text-primary-dark"
                     >
                       {product.name}
                     </Link>

@@ -115,10 +115,7 @@ const mainImage = computed(
 
     <div v-else-if="product === null" class="py-16 text-center">
       <h1 class="text-2xl font-bold text-gray-900">Product not found</h1>
-      <NuxtLink
-        to="/"
-        class="mt-4 inline-block text-sm font-medium text-indigo-600 hover:underline"
-      >
+      <NuxtLink to="/" class="mt-4 inline-block text-sm font-medium text-primary hover:underline">
         Back to shop
       </NuxtLink>
     </div>
@@ -142,7 +139,7 @@ const mainImage = computed(
             :aria-label="`Show image ${index + 1}`"
             :aria-pressed="galleryImage.id === mainImage?.id"
             class="h-20 w-20 overflow-hidden rounded-md border-2"
-            :class="galleryImage.id === mainImage?.id ? 'border-indigo-600' : 'border-transparent'"
+            :class="galleryImage.id === mainImage?.id ? 'border-primary' : 'border-transparent'"
             @click="selectedImageId = galleryImage.id"
           >
             <img
@@ -175,7 +172,7 @@ const mainImage = computed(
           data-stock
           class="mt-2 text-sm font-medium"
           :class="
-            needsVariant ? 'text-gray-500' : available > 0 ? 'text-green-700' : 'text-red-600'
+            needsVariant ? 'text-gray-500' : available > 0 ? 'text-[#699C7C]' : 'text-red-600'
           "
         >
           {{ needsVariant ? "Choose an option" : available > 0 ? "In stock" : "Out of stock" }}
@@ -212,7 +209,7 @@ const mainImage = computed(
         <p
           v-if="lowStock"
           data-low-stock
-          class="mt-3 inline-block bg-amber-400 px-3 py-1 text-sm font-semibold text-white"
+          class="mt-3 inline-block bg-[#DAA522] px-3 py-1 text-sm font-semibold text-white"
         >
           Hurry, only {{ available }} left!
         </p>
@@ -226,7 +223,7 @@ const mainImage = computed(
               class="cursor-pointer rounded-md border px-3 py-2 text-sm"
               :class="
                 variant.id === selectedVariantId
-                  ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
+                  ? 'border-primary bg-primary/10 text-primary-dark'
                   : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
               "
             >
@@ -241,7 +238,7 @@ const mainImage = computed(
           <button
             type="submit"
             :disabled="!canAdd || adding"
-            class="h-11 w-full cursor-pointer rounded-full bg-indigo-600 px-6 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+            class="h-11 w-full cursor-pointer rounded-full bg-primary px-6 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50"
           >
             Add to cart
           </button>
@@ -253,7 +250,7 @@ const mainImage = computed(
           data-enquiry
           target="_blank"
           rel="noopener noreferrer"
-          class="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#25D366] text-sm font-semibold text-white shadow-sm hover:bg-[#1ebe5b]"
+          class="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#699C7C] text-sm font-semibold text-white shadow-sm hover:bg-[#598569]"
         >
           <svg
             aria-hidden="true"
@@ -278,7 +275,7 @@ const mainImage = computed(
             data-wishlist
             :aria-pressed="saved"
             :disabled="savingWishlist"
-            class="flex cursor-pointer items-center gap-2 hover:text-indigo-600 disabled:cursor-wait"
+            class="flex cursor-pointer items-center gap-2 hover:text-primary disabled:cursor-wait"
             @click="toggleWishlist"
           >
             <svg

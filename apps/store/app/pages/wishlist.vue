@@ -41,7 +41,7 @@ function photo(product: Product) {
       <p>Your wishlist is empty.</p>
       <NuxtLink
         to="/products"
-        class="mt-4 inline-block text-sm font-medium text-indigo-600 hover:underline"
+        class="mt-4 inline-block text-sm font-medium text-primary hover:underline"
         >Browse products</NuxtLink
       >
     </div>
@@ -70,7 +70,7 @@ function photo(product: Product) {
         <div class="min-w-0 flex-1">
           <NuxtLink
             :to="`/products/${product.slug}`"
-            class="font-medium text-gray-900 hover:text-indigo-600"
+            class="font-medium text-gray-900 hover:text-primary"
             >{{ product.name }}</NuxtLink
           >
           <p class="mt-1">

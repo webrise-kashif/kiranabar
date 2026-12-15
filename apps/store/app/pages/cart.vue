@@ -69,10 +69,7 @@ async function changeQuantity(item: CartItem, event: Event) {
 
     <div v-else-if="cart.items.length === 0" class="py-16 text-center">
       <p class="text-gray-500">Your cart is empty.</p>
-      <NuxtLink
-        to="/"
-        class="mt-4 inline-block text-sm font-medium text-indigo-600 hover:underline"
-      >
+      <NuxtLink to="/" class="mt-4 inline-block text-sm font-medium text-primary hover:underline">
         Continue shopping
       </NuxtLink>
     </div>
@@ -147,7 +144,7 @@ async function changeQuantity(item: CartItem, event: Event) {
       <div class="flex justify-end border-t border-gray-200 p-4">
         <NuxtLink
           to="/checkout"
-          class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
+          class="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark"
           >Check out</NuxtLink
         >
       </div>
