@@ -109,6 +109,12 @@ at endpoints ahead of time.
   access token) and to track it. Sending never holds up or fails an order.
   `EMAIL_PROVIDER` chooses SMTP (production), HTML files in
   `apps/api/.mail/` (development), or nothing.
+- **Order status emails**: the customer is emailed when their order is
+  confirmed, shipped, delivered, or cancelled (by the store or by them) —
+  with the items, total, cash due while unpaid, a review invitation after
+  delivery (account customers), and a link to the order (a guest's goes to
+  Track your order, since their private link can't be resent). A refused
+  parcel (returned) sends nothing.
 - **New-order email to the store**: each new order is emailed to the staff
   (`ORDER_NOTIFICATION_EMAILS`, or the store's own address) with what's
   needed for the confirmation call — tap-to-call and WhatsApp links, how
@@ -149,8 +155,7 @@ at endpoints ahead of time.
 - Online payment (cards, JazzCash, Easypaisa) — cash on delivery only for
   now; needs a merchant account or payment gateway first.
 - Linking a guest's past orders to an account they create later.
-- Order emails beyond the confirmation (shipped, delivered, cancelled), and
-  SMS.
+- SMS notifications.
 - Discounts, coupons, promotions, or gift cards.
 - Multi-currency or multi-region pricing/tax. The store sells in one
   currency, Pakistani rupees (PKR, shown as "Rs 1,500"); `STORE_CURRENCY`

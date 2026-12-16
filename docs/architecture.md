@@ -517,6 +517,13 @@ with). The provider is checked at startup like image storage's:
   lookup as `GET /orders/:id/customer-history`), and an `ADMIN_URL` link to
   the order. It's sent independently of the customer's email; a failed
   history lookup just leaves the history out.
+- **Status emails go out from `applyMove`**, the one place every status
+  change is applied (staff moves and customers' own cancellations alike),
+  after the update is saved -- a move that loses a race sends nothing, and
+  a mail failure never undoes a move. `order-status-email.ts` returns
+  `null` for statuses with nothing to say (PLACED, RETURNED). A guest's
+  status emails link to Track your order: their access token is stored only
+  as a hash, so it can't be included again.
 - **A guest's email carries their access token** in its "View your order"
   link -- the token is otherwise shown only once, in checkout's response, so
   the email is how a guest keeps it.
