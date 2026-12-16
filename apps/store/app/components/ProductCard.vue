@@ -132,7 +132,7 @@ function onAddClick() {
       <NuxtLink
         v-if="product.collection"
         data-collection
-        :to="`/products?collection=${product.collection.id}`"
+        :to="`/collections/${product.collection.slug}`"
         class="text-sm text-gray-500 hover:text-gray-900"
         >{{ product.collection.name }}</NuxtLink
       >

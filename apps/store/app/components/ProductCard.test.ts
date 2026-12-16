@@ -80,7 +80,7 @@ describe("ProductCard", () => {
     expect(wrapper.find("[role=status]").text()).toBe("Added to cart.");
   });
 
-  it("links the image and the title to the product's page, and the collection to its catalog", async () => {
+  it("links the image and the title to the product's page, and the collection to its page", async () => {
     const wrapper = await mountCard({
       collectionId: "c1",
       collection: { id: "c1", name: "Shirts", slug: "shirts" },
@@ -103,7 +103,7 @@ describe("ProductCard", () => {
 
     const collection = wrapper.find("a[data-collection]");
     expect(collection.text()).toBe("Shirts");
-    expect(collection.attributes("href")).toBe("/products?collection=c1");
+    expect(collection.attributes("href")).toBe("/collections/shirts");
 
     expect(wrapper.find("a [data-price]").exists()).toBe(false);
     expect(wrapper.find("[data-price]").text()).toBe("$24.99");

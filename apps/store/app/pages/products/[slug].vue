@@ -40,16 +40,7 @@ useHead({
   meta: () => (product.value ? [{ property: "og:type", content: "product" }] : []),
   script: () =>
     product.value && productUrl.value
-      ? [
-          {
-            type: "application/ld+json",
-            // "<" escaped so text in the data can never close the script tag.
-            innerHTML: JSON.stringify(productJsonLd(product.value, productUrl.value)).replace(
-              /</g,
-              "\\u003c",
-            ),
-          },
-        ]
+      ? [jsonLdScript(productJsonLd(product.value, productUrl.value))]
       : [],
 });
 

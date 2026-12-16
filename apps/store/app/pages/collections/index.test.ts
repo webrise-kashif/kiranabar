@@ -2,8 +2,8 @@ import { mountSuspended } from "@nuxt/test-utils/runtime";
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { clearNuxtData } from "#imports";
-import { jsonResponse, mockFetchRoutes } from "../test/mock-fetch";
-import CollectionsPage from "./collections.vue";
+import { jsonResponse, mockFetchRoutes } from "../../test/mock-fetch";
+import CollectionsPage from "./index.vue";
 
 function collection(id: string, name: string, overrides: Record<string, unknown> = {}) {
   return {
@@ -28,7 +28,7 @@ describe("Collections page", () => {
     clearNuxtData();
   });
 
-  it("shows every collection, subcollections too, each opening the filtered catalog", async () => {
+  it("shows every collection, subcollections too, each opening its own page", async () => {
     mockFetchRoutes({
       "/collections": () =>
         jsonResponse(
@@ -45,8 +45,8 @@ describe("Collections page", () => {
     expect(wrapper.find("h1").text()).toBe("Collections");
     const tiles = wrapper.findAll("[data-collection-tile]");
     expect(tiles.map((tile) => [tile.text(), tile.attributes("href")])).toEqual([
-      ["Rings", "/products?collection=c1"],
-      ["Gold rings", "/products?collection=c2"],
+      ["Rings", "/collections/rings"],
+      ["Gold rings", "/collections/gold rings"],
     ]);
     expect(tiles[0]!.find("img").attributes("src")).toBe("http://img.test/rings.jpg");
   });

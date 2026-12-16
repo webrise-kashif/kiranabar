@@ -32,10 +32,15 @@ const view = computed(() => {
     : ALL_PRODUCTS;
 });
 
+// Filtered views (?collection=, ?filter=) are for shoppers browsing; search
+// engines get the full list here and each collection's own page instead.
+const filtered = computed(() => Boolean(route.query.collection || route.query.filter));
+
 useSeoMeta({
   title: () => view.value.title,
   description: () =>
     `${view.value.title} at ${SITE_NAME} — shop online with cash on delivery across Pakistan.`,
+  robots: () => (filtered.value ? "noindex, follow" : undefined),
 });
 
 // A reactive key (not a fixed key + `watch`): each filter combination is

@@ -5,9 +5,9 @@ defineProps<{ collection: Collection }>();
 </script>
 
 <template>
-  <!-- Opens the catalog filtered to this collection. -->
+  <!-- Opens the collection's own page. -->
   <NuxtLink
-    :to="`/products?collection=${collection.id}`"
+    :to="`/collections/${collection.slug}`"
     data-collection-tile
     class="relative flex aspect-square justify-center overflow-hidden rounded-lg p-4 text-center font-semibold shadow-sm transition-shadow hover:shadow-md"
     :class="
