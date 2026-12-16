@@ -122,19 +122,35 @@ describe("App", () => {
     await flushPromises();
 
     const footer = wrapper.find("footer");
+    // The logo, in the brand colour.
+    const logo = footer.get("svg[role=img][aria-label=Kiranabar]");
+    expect(logo.classes()).toContain("text-primary");
+    expect(
+      footer
+        .findAll("[data-footer-promise]")
+        .map((promise) => promise.findAll("span.block").map((line) => line.text())),
+    ).toEqual([
+      ["Cash on delivery", "Pay when your order arrives"],
+      ["Delivery across Pakistan", "In 3–5 working days"],
+      ["7-day returns", "On unused items"],
+    ]);
     expect(footer.findAll("a").map((link) => [link.text(), link.attributes("href")])).toEqual([
       ["WhatsApp us", "https://wa.me/923344695252"],
       ["+92 334 4695252", "tel:+923344695252"],
       ["kiranabarofficial@gmail.com", "mailto:kiranabarofficial@gmail.com"],
       ["All products", "/products"],
+      ["Collections", "/collections"],
+      ["New arrivals", "/products?filter=new"],
+      ["Clearance sale", "/products?filter=sale"],
       ["Cart", "/cart"],
-      ["Track your order", "/track-order"],
+      ["Track order", "/track-order"],
       ["Contact us", "/contact"],
       ["FAQ", "/faq"],
       ["Shipping & delivery", "/policies/shipping"],
       ["Returns & exchanges", "/policies/returns"],
       ["Account", "/account"],
       ["My orders", "/orders"],
+      ["Wishlist", "/wishlist"],
       ["About us", "/about"],
       ["Privacy policy", "/policies/privacy"],
       ["Terms & conditions", "/policies/terms"],
