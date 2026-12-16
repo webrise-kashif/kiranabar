@@ -1,5 +1,16 @@
 import type { PaginatedResult, Product } from "@kiranabar/types";
 
+/** The store's written pages: help, policies and about. */
+const INFO_PAGES = [
+  "/contact",
+  "/faq",
+  "/about",
+  "/policies/shipping",
+  "/policies/returns",
+  "/policies/privacy",
+  "/policies/terms",
+];
+
 /** The API's largest page; the sitemap walks every page of products. */
 const PAGE_SIZE = 100;
 
@@ -28,6 +39,7 @@ export default defineEventHandler(async (event) => {
     { loc: at("/") },
     { loc: at("/products") },
     { loc: at("/collections") },
+    ...INFO_PAGES.map((path) => ({ loc: at(path) })),
     ...products.map((product) => ({
       loc: at(`/products/${product.slug}`),
       lastmod: product.updatedAt,

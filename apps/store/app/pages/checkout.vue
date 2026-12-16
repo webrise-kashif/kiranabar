@@ -284,6 +284,16 @@ async function submit() {
         >
           {{ placing ? "Placing order…" : "Place order" }}
         </button>
+        <p data-agreement class="text-center text-xs text-gray-500">
+          By placing your order, you agree to our
+          <NuxtLink to="/policies/terms" class="text-primary hover:underline"
+            >Terms &amp; conditions</NuxtLink
+          >
+          and
+          <NuxtLink to="/policies/returns" class="text-primary hover:underline"
+            >Returns &amp; exchange policy</NuxtLink
+          >.
+        </p>
       </form>
 
       <section

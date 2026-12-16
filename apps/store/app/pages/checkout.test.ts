@@ -271,6 +271,21 @@ describe("Checkout page", () => {
     expect(wrapper.get("[data-delivery-price]").text()).toBe("Free");
   });
 
+  it("says placing the order means agreeing to the terms and returns policy", async () => {
+    mockFetchRoutes({ "/auth/me": SIGNED_OUT, "/cart": () => jsonResponse(cart()) });
+
+    const wrapper = await mountCheckout();
+
+    const agreement = wrapper.get("[data-agreement]");
+    expect(agreement.text()).toBe(
+      "By placing your order, you agree to our Terms & conditions and Returns & exchange policy.",
+    );
+    expect(agreement.findAll("a").map((link) => link.attributes("href"))).toEqual([
+      "/policies/terms",
+      "/policies/returns",
+    ]);
+  });
+
   it("offers cash on delivery as the payment method", async () => {
     mockFetchRoutes({ "/auth/me": SIGNED_OUT, "/cart": () => jsonResponse(cart()) });
 

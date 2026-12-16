@@ -565,6 +565,24 @@ test("the home page is titled and described, private pages stay out of search, a
   expect(xml).toContain(`<loc>${STORE_URL}/collections</loc>`);
   expect(xml).toContain(`<loc>${STORE_URL}/products/${PRODUCT.slug}</loc>`);
   expect(xml).not.toContain("/cart");
+  for (const path of ["/contact", "/faq", "/about", "/policies/shipping", "/policies/returns"]) {
+    expect(xml).toContain(`<loc>${STORE_URL}${path}</loc>`);
+  }
+});
+
+test("the help and policy pages are complete in the page source, with the real delivery charge", async ({
+  request,
+}) => {
+  const shipping = await request.get("/policies/shipping");
+  expect(shipping.status()).toBe(200);
+  const html = await shipping.text();
+  expect(html).toContain("<title>Shipping &amp; delivery | Kiranabar</title>");
+  // Read from the store's settings while rendering on the server.
+  expect(html).toMatch(/Delivery is (a flat Rs[^<]+ per order|free), anywhere in\s+Pakistan\./);
+
+  const returns = await (await request.get("/policies/returns")).text();
+  expect(returns).toContain("<title>Returns &amp; exchange policy | Kiranabar</title>");
+  expect(returns).toContain("within 7 days of receiving it");
 });
 
 test("a shopper signs in from a page that needs it, returns there, and logs out", async ({
