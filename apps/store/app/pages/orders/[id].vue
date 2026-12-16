@@ -236,6 +236,16 @@ function addressLines(address: ShippingAddress | BillingAddress): string[] {
           <p v-else class="mt-2 text-sm text-gray-700">Same as delivery address</p>
         </section>
       </div>
+
+      <p class="mt-6 text-center text-sm text-gray-600">
+        Questions about this order?
+        <a
+          :href="whatsappUrl(`Hi, I have a question about order ${orderReference(order.id)}`)"
+          data-order-help
+          class="font-medium text-primary hover:text-primary-dark"
+          >Message us on WhatsApp</a
+        >
+      </p>
     </div>
   </main>
 </template>

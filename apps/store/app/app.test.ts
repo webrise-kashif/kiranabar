@@ -109,7 +109,7 @@ describe("App", () => {
     expect(wrapper.find("header a[href='/products']").text()).toBe("Products");
   });
 
-  it("ends every page with a footer linking to the shop and the account", async () => {
+  it("ends every page with a footer: contact details, shop, help, account and policies", async () => {
     mockFetchRoutes({
       ...CATALOG_ROUTES,
       "/auth/me": () =>
@@ -123,10 +123,20 @@ describe("App", () => {
 
     const footer = wrapper.find("footer");
     expect(footer.findAll("a").map((link) => [link.text(), link.attributes("href")])).toEqual([
+      ["WhatsApp us", "https://wa.me/923344695252"],
+      ["+92 334 4695252", "tel:+923344695252"],
+      ["kiranabarofficial@gmail.com", "mailto:kiranabarofficial@gmail.com"],
       ["All products", "/products"],
       ["Cart", "/cart"],
+      ["Contact us", "/contact"],
+      ["FAQ", "/faq"],
+      ["Shipping & delivery", "/policies/shipping"],
+      ["Returns & exchanges", "/policies/returns"],
       ["Account", "/account"],
       ["My orders", "/orders"],
+      ["About us", "/about"],
+      ["Privacy policy", "/policies/privacy"],
+      ["Terms & conditions", "/policies/terms"],
     ]);
     expect(footer.text()).toContain(`© ${new Date().getFullYear()} Kiranabar`);
   });

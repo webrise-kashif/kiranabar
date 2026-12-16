@@ -131,6 +131,18 @@ describe("Order confirmation page", () => {
     ]);
   });
 
+  it("offers help with the order on WhatsApp, naming the order", async () => {
+    mockFetchRoutes({ [`/orders/${ORDER.id}`]: () => jsonResponse({ data: ORDER }) });
+
+    const wrapper = await mountOrder(ORDER.id);
+
+    const help = wrapper.get("a[data-order-help]");
+    expect(help.text()).toBe("Message us on WhatsApp");
+    expect(help.attributes("href")).toBe(
+      `https://wa.me/923344695252?text=${encodeURIComponent("Hi, I have a question about order #00000001")}`,
+    );
+  });
+
   it("says cash is due on delivery, then that it's been paid", async () => {
     mockFetchRoutes({ [`/orders/${ORDER.id}`]: () => jsonResponse({ data: ORDER }) });
     const unpaid = await mountOrder(ORDER.id);

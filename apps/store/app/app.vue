@@ -177,16 +177,47 @@ onMounted(async () => {
     </div>
 
     <footer class="mt-16 border-t border-gray-200 bg-white">
-      <div class="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-3">
-        <div>
+      <div class="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="text-sm">
           <p class="text-lg font-bold text-gray-900">Kiranabar</p>
-          <p class="mt-2 text-sm text-gray-500">Everything you need, all in one place.</p>
+          <p class="mt-2 text-gray-500">Everything you need, all in one place.</p>
+          <ul class="mt-4 space-y-2 text-gray-600">
+            <li><a :href="whatsappUrl()" class="hover:text-primary">WhatsApp us</a></li>
+            <li>
+              <a :href="`tel:${STORE_CONTACT.phone}`" class="hover:text-primary">{{
+                STORE_CONTACT.phoneDisplay
+              }}</a>
+            </li>
+            <li>
+              <a :href="`mailto:${STORE_CONTACT.email}`" class="break-all hover:text-primary">{{
+                STORE_CONTACT.email
+              }}</a>
+            </li>
+            <li class="text-xs text-gray-500">{{ STORE_CONTACT.hours }}</li>
+          </ul>
         </div>
         <nav aria-label="Shop" class="text-sm">
           <p class="font-semibold text-gray-900">Shop</p>
           <ul class="mt-3 space-y-2 text-gray-600">
             <li><NuxtLink to="/products" class="hover:text-primary">All products</NuxtLink></li>
             <li><NuxtLink to="/cart" class="hover:text-primary">Cart</NuxtLink></li>
+          </ul>
+        </nav>
+        <nav aria-label="Help" class="text-sm">
+          <p class="font-semibold text-gray-900">Help</p>
+          <ul class="mt-3 space-y-2 text-gray-600">
+            <li><NuxtLink to="/contact" class="hover:text-primary">Contact us</NuxtLink></li>
+            <li><NuxtLink to="/faq" class="hover:text-primary">FAQ</NuxtLink></li>
+            <li>
+              <NuxtLink to="/policies/shipping" class="hover:text-primary"
+                >Shipping &amp; delivery</NuxtLink
+              >
+            </li>
+            <li>
+              <NuxtLink to="/policies/returns" class="hover:text-primary"
+                >Returns &amp; exchanges</NuxtLink
+              >
+            </li>
           </ul>
         </nav>
         <nav aria-label="Account" class="text-sm">
@@ -197,9 +228,14 @@ onMounted(async () => {
           </ul>
         </nav>
       </div>
-      <p class="border-t border-gray-100 py-4 text-center text-xs text-gray-500">
-        © {{ new Date().getFullYear() }} Kiranabar
-      </p>
+      <div
+        class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-gray-100 px-4 py-4 text-xs text-gray-500"
+      >
+        <p>© {{ new Date().getFullYear() }} Kiranabar</p>
+        <NuxtLink to="/about" class="hover:text-primary">About us</NuxtLink>
+        <NuxtLink to="/policies/privacy" class="hover:text-primary">Privacy policy</NuxtLink>
+        <NuxtLink to="/policies/terms" class="hover:text-primary">Terms &amp; conditions</NuxtLink>
+      </div>
     </footer>
   </div>
 </template>

@@ -102,6 +102,14 @@ at endpoints ahead of time.
 - **Authentication** for both customer and admin roles, per the transport design
   in `docs/architecture.md` (httpOnly cookies for both web clients today, bearer
   tokens for the future mobile client) — one auth system, role-based access.
+- **Help and policy pages** (Web Store): Contact us, FAQ, About us,
+  Shipping & delivery, Returns & exchange policy (7 days; unused, tagged,
+  original packaging, proof of purchase; request first; buyer pays return
+  courier; refunds by bank transfer/JazzCash/Easypaisa to an account
+  matching the order), Privacy policy, Terms & conditions — written into
+  the store's code, linked from the footer's Help column and checkout. The
+  shipping page reads its charges from the checkout settings; the store's
+  contact details live in one place (`app/utils/store-info.ts`).
 - **Search engines and link previews** (Web Store): every page has a title
   and description; product pages add their photo for WhatsApp/Facebook
   previews and schema.org Product data (price, stock, rating) for Google.
