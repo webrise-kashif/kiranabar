@@ -7,7 +7,13 @@ import { PageHeader } from "../components/PageHeader";
 import { Table, TableBody, TableHead, Td, Th, Tr } from "../components/Table";
 import { orderStatusTone } from "../lib/status-tones";
 import { fetchCustomerHistory, fetchOrder, updateOrderStatus } from "./api";
-import { formatPhone, ORDER_ACTIONS, ORDER_STATUS_LABELS, type OrderAction } from "./status";
+import {
+  CUSTOMER_EMAIL_NOTES,
+  formatPhone,
+  ORDER_ACTIONS,
+  ORDER_STATUS_LABELS,
+  type OrderAction,
+} from "./status";
 
 export function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -87,18 +93,23 @@ export function OrderDetailPage() {
           <span className="font-semibold">{money(order.total)}</span>
         </SummaryItem>
         <SummaryItem label="Ordered">{new Date(order.createdAt).toLocaleString()}</SummaryItem>
-        <div className="ml-auto flex flex-wrap gap-2">
-          {ORDER_ACTIONS[order.status].map((action) => (
-            <Button
-              key={action.to}
-              type="button"
-              variant={action.variant}
-              disabled={moving}
-              onClick={() => void handleMove(action)}
-            >
-              {action.label}
-            </Button>
-          ))}
+        <div className="ml-auto flex flex-col items-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
+            {ORDER_ACTIONS[order.status].map((action) => (
+              <Button
+                key={action.to}
+                type="button"
+                variant={action.variant}
+                disabled={moving}
+                onClick={() => void handleMove(action)}
+              >
+                {action.label}
+              </Button>
+            ))}
+          </div>
+          {CUSTOMER_EMAIL_NOTES[order.status] && (
+            <p className="text-xs text-gray-500">{CUSTOMER_EMAIL_NOTES[order.status]}</p>
+          )}
         </div>
       </section>
       {moveError && (

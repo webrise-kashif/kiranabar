@@ -46,6 +46,17 @@ export const ORDER_ACTIONS: Record<OrderStatus, OrderAction[]> = {
   RETURNED: [],
 };
 
+/**
+ * Which of the moves on offer email the customer -- mirrors the API's
+ * order-status-email.ts (confirmed, shipped, delivered and cancelled do;
+ * returned doesn't). Statuses with no moves left have no note.
+ */
+export const CUSTOMER_EMAIL_NOTES: Partial<Record<OrderStatus, string>> = {
+  PLACED: "Confirming or cancelling emails the customer.",
+  CONFIRMED: "Shipping or cancelling emails the customer.",
+  SHIPPED: "Marking as delivered emails the customer. Marking as returned doesn't.",
+};
+
 /** "+923001234567" -> "+92 300 1234567", the way people write it. */
 export function formatPhone(phone: string): string {
   return /^\+923\d{9}$/.test(phone)
