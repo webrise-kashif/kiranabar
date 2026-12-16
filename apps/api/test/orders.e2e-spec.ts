@@ -33,11 +33,11 @@ describe("Orders (e2e)", () => {
 
   const SHIPPING_ADDRESS = {
     recipientName: "Jane Doe",
-    line1: "123 Main St",
-    city: "Springfield",
-    state: "IL",
-    postalCode: "62704",
-    country: "US",
+    phone: "0300 1234567",
+    line1: "12 Mall Road",
+    city: "Lahore",
+    state: "Punjab",
+    postalCode: "54000",
   };
 
   function extractCookies(res: request.Response): string[] {
@@ -137,11 +137,12 @@ describe("Orders (e2e)", () => {
     return res.body.data;
   }
 
-  it("rejects checkout when not authenticated", async () => {
+  it("rejects checkout for a guest with nothing in their cart", async () => {
+    // Guests can check out (see checkout.e2e-spec.ts) -- but not an empty cart.
     await request(app.getHttpServer())
       .post("/api/v1/orders/checkout")
-      .send({ shippingAddress: SHIPPING_ADDRESS })
-      .expect(401);
+      .send({ email: emailA, shippingAddress: SHIPPING_ADDRESS })
+      .expect(400);
   });
 
   it("rejects checkout with an empty cart", async () => {
@@ -185,10 +186,10 @@ describe("Orders (e2e)", () => {
     ]);
     expect(checkout.body.data.shippingAddress).toMatchObject({
       recipientName: "Jane Doe",
-      city: "Springfield",
-      country: "US",
+      city: "Lahore",
+      country: "PK",
       line2: null,
-      phone: null,
+      phone: "+923001234567",
     });
 
     const cart = await request(app.getHttpServer())
@@ -255,8 +256,8 @@ describe("Orders (e2e)", () => {
     expect(await soldLast24Hours()).toBe(0);
   });
 
-  it("rejects cancelling an order that is no longer PLACED", async () => {
-    // Already cancelled by the previous test -- cancel is only valid from PLACED.
+  it("rejects cancelling an order that is already cancelled", async () => {
+    // Already cancelled by the previous test.
     await request(app.getHttpServer())
       .patch(`/api/v1/orders/${orderId}/cancel`)
       .set("Cookie", userACookies)
@@ -265,7 +266,7 @@ describe("Orders (e2e)", () => {
 
   let secondOrderId: string;
 
-  it("rejects cancelling an order that has moved on to PAID", async () => {
+  it("rejects cancelling an order that has shipped", async () => {
     await request(app.getHttpServer())
       .post("/api/v1/cart/items")
       .set("Cookie", userACookies)
@@ -279,11 +280,13 @@ describe("Orders (e2e)", () => {
       .expect(201);
     secondOrderId = checkout.body.data.id as string;
 
-    await request(app.getHttpServer())
-      .patch(`/api/v1/orders/${secondOrderId}/status`)
-      .set("Cookie", adminCookies)
-      .send({ status: "PAID" })
-      .expect(200);
+    for (const status of ["CONFIRMED", "SHIPPED"]) {
+      await request(app.getHttpServer())
+        .patch(`/api/v1/orders/${secondOrderId}/status`)
+        .set("Cookie", adminCookies)
+        .send({ status })
+        .expect(200);
+    }
 
     await request(app.getHttpServer())
       .patch(`/api/v1/orders/${secondOrderId}/cancel`)
@@ -398,7 +401,7 @@ describe("Orders (e2e)", () => {
       await request(app.getHttpServer())
         .patch(`/api/v1/orders/${secondOrderId}/status`)
         .set("Cookie", userACookies)
-        .send({ status: "SHIPPED" })
+        .send({ status: "DELIVERED" })
         .expect(403);
     });
 
@@ -450,19 +453,12 @@ describe("Orders (e2e)", () => {
       expect(found.body.data.id).toBe(secondOrderId);
     });
 
-    it("walks an order forward one stage at a time and rejects skipping a stage", async () => {
+    it("only moves an order forward", async () => {
       await request(app.getHttpServer())
         .patch(`/api/v1/orders/${secondOrderId}/status`)
         .set("Cookie", adminCookies)
-        .send({ status: "DELIVERED" })
-        .expect(409); // currently PAID -- DELIVERED skips SHIPPED
-
-      const shipped = await request(app.getHttpServer())
-        .patch(`/api/v1/orders/${secondOrderId}/status`)
-        .set("Cookie", adminCookies)
-        .send({ status: "SHIPPED" })
-        .expect(200);
-      expect(shipped.body.data.status).toBe("SHIPPED");
+        .send({ status: "CONFIRMED" })
+        .expect(409); // currently SHIPPED -- CONFIRMED would go backwards
 
       const delivered = await request(app.getHttpServer())
         .patch(`/api/v1/orders/${secondOrderId}/status`)
@@ -476,7 +472,7 @@ describe("Orders (e2e)", () => {
       await request(app.getHttpServer())
         .patch(`/api/v1/orders/${secondOrderId}/status`)
         .set("Cookie", adminCookies)
-        .send({ status: "PAID" })
+        .send({ status: "CONFIRMED" })
         .expect(409);
     });
 
@@ -484,7 +480,7 @@ describe("Orders (e2e)", () => {
       await request(app.getHttpServer())
         .patch(`/api/v1/orders/${orderId}/status`)
         .set("Cookie", adminCookies)
-        .send({ status: "PAID" })
+        .send({ status: "CONFIRMED" })
         .expect(409);
     });
 
@@ -509,17 +505,17 @@ describe("Orders (e2e)", () => {
         return checkout.body.data.id as string;
       }
 
-      function markPaid(id: string): request.Test {
+      function confirm(id: string): request.Test {
         return request(app.getHttpServer())
           .patch(`/api/v1/orders/${id}/status`)
           .set("Cookie", adminCookies)
-          .send({ status: "PAID" });
+          .send({ status: "CONFIRMED" });
       }
 
       it("lets exactly one of several concurrent identical advances succeed", async () => {
         const raceOrderId = await placeOrder(1);
 
-        const responses = await Promise.all(Array.from({ length: 5 }, () => markPaid(raceOrderId)));
+        const responses = await Promise.all(Array.from({ length: 5 }, () => confirm(raceOrderId)));
 
         const statuses = responses.map((res) => res.status).sort();
         expect(statuses).toEqual([200, 409, 409, 409, 409]);

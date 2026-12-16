@@ -1,22 +1,27 @@
 <script setup lang="ts">
 import { ApiClientError } from "@kiranabar/api-client";
-import type { ShippingAddress } from "@kiranabar/types";
+import type { BillingAddress, ShippingAddress } from "@kiranabar/types";
 
 const route = useRoute();
 const orderId = computed(() => String(route.params.id));
 // Arriving straight from checkout (see pages/checkout.vue).
 const justPlaced = computed(() => route.query.placed === "1");
+// A guest's order opens only with the access token from its link.
+const token = computed(() =>
+  typeof route.query.token === "string" && route.query.token ? route.query.token : undefined,
+);
 
 const { getOrder, cancelOrder } = useOrders();
 
-// The order belongs to the signed-in session, so it's fetched in the browser
-// (server: false) -- see pages/cart.vue. A 404 (unknown, or another
-// customer's order) becomes null; a 401 (signed out) becomes "signed-out".
+// The order belongs to the signed-in session (or the guest's link), so it's
+// fetched in the browser (server: false) -- see pages/cart.vue. A 404
+// (unknown, someone else's order, or a wrong link) becomes null; a 401
+// (signed out, no link) becomes "signed-out".
 const { data: order, error } = useAsyncData(
   () => `order:${orderId.value}`,
   async () => {
     try {
-      return await getOrder(orderId.value);
+      return await getOrder(orderId.value, token.value);
     } catch (err) {
       if (err instanceof ApiClientError && err.status === 404) {
         return null;
@@ -34,7 +39,8 @@ const cancelling = ref(false);
 const cancelled = ref(false);
 const cancelError = ref<string | null>(null);
 
-/** Customers can cancel only while an order is still PLACED (the API enforces it). */
+/** Customers can cancel until the order ships (the API enforces it). */
+const CANCELLABLE = new Set(["PLACED", "CONFIRMED"]);
 async function cancel(id: string) {
   if (!window.confirm("Cancel this order? This can't be undone.")) {
     return;
@@ -43,7 +49,7 @@ async function cancel(id: string) {
   cancelling.value = true;
   cancelError.value = null;
   try {
-    order.value = await cancelOrder(id);
+    order.value = await cancelOrder(id, token.value);
     cancelled.value = true;
   } catch (err) {
     // The API's message is written for shoppers.
@@ -53,14 +59,23 @@ async function cancel(id: string) {
   }
 }
 
+/** "+923001234567" -> "+92 300 1234567", the way people write it. */
+function formatPhone(phone: string): string {
+  return /^\+923\d{9}$/.test(phone)
+    ? `${phone.slice(0, 3)} ${phone.slice(3, 6)} ${phone.slice(6)}`
+    : phone;
+}
+
 /** The address as display lines, skipping empty optional ones. */
-function addressLines(address: ShippingAddress): string[] {
+function addressLines(address: ShippingAddress | BillingAddress): string[] {
   return [
     address.recipientName,
     address.line1,
     address.line2,
-    `${address.city}, ${address.state} ${address.postalCode}`,
-    address.country,
+    [`${address.city}, ${address.state}`, address.postalCode].filter(Boolean).join(" "),
+    // Every new order is delivered within Pakistan; only older ones say otherwise.
+    address.country === "PK" ? null : address.country,
+    "phone" in address && address.phone ? formatPhone(address.phone) : null,
   ].filter((part): part is string => Boolean(part));
 }
 </script>
@@ -101,6 +116,22 @@ function addressLines(address: ShippingAddress): string[] {
         <template v-if="justPlaced">Order {{ orderReference(order.id) }} · </template>
         Placed {{ formatOrderDate(order.createdAt) }} · Status: {{ statusLabel(order.status) }}
       </p>
+      <p data-payment class="mt-1 text-sm text-gray-500">
+        Cash on delivery ·
+        <template v-if="order.paymentStatus === 'PAID'">Paid</template>
+        <template v-else
+          >Pay {{ formatMoney(order.total, order.currency) }} when your order arrives</template
+        >
+      </p>
+
+      <p
+        v-if="order.isGuest && token"
+        data-guest-link
+        class="mt-4 rounded-md bg-amber-50 p-3 text-sm text-amber-900"
+      >
+        Bookmark this page to check on your order later — it's the only way to see it without an
+        account. We'll send updates to {{ order.email }}.
+      </p>
 
       <p
         v-if="cancelled"
@@ -113,7 +144,7 @@ function addressLines(address: ShippingAddress): string[] {
         {{ cancelError }}
       </p>
       <button
-        v-if="order.status === 'PLACED'"
+        v-if="CANCELLABLE.has(order.status)"
         type="button"
         data-cancel-order
         :disabled="cancelling"
@@ -150,25 +181,58 @@ function addressLines(address: ShippingAddress): string[] {
             }}</span>
           </li>
         </ul>
-        <div class="mt-4 flex justify-between border-t border-gray-200 pt-4">
-          <span class="font-medium text-gray-700">Total</span>
-          <span data-subtotal class="text-lg font-semibold text-gray-900">{{
-            formatMoney(order.subtotal, order.currency)
-          }}</span>
-        </div>
+        <dl class="mt-4 space-y-2 border-t border-gray-200 pt-4 text-sm">
+          <div class="flex justify-between">
+            <dt class="text-gray-600">Subtotal</dt>
+            <dd data-subtotal class="text-gray-900">
+              {{ formatMoney(order.subtotal, order.currency) }}
+            </dd>
+          </div>
+          <div class="flex justify-between">
+            <dt class="text-gray-600">Delivery</dt>
+            <dd data-shipping-fee class="text-gray-900">
+              {{
+                Number(order.shippingFee) === 0
+                  ? "Free"
+                  : formatMoney(order.shippingFee, order.currency)
+              }}
+            </dd>
+          </div>
+          <div class="flex justify-between border-t border-gray-200 pt-2">
+            <dt class="font-semibold text-gray-900">Total</dt>
+            <dd data-total class="text-lg font-semibold text-gray-900">
+              {{ formatMoney(order.total, order.currency) }}
+            </dd>
+          </div>
+        </dl>
       </section>
 
-      <section class="mt-6 rounded-lg border border-gray-200 bg-white p-6">
-        <h2 class="text-sm font-semibold text-gray-900">Shipping to</h2>
-        <address class="mt-2 text-sm text-gray-700 not-italic">
-          <span
-            v-for="(addressLine, index) in addressLines(order.shippingAddress)"
-            :key="index"
-            class="block"
-            >{{ addressLine }}</span
-          >
-        </address>
-      </section>
+      <div class="mt-6 grid gap-6 sm:grid-cols-2">
+        <section class="rounded-lg border border-gray-200 bg-white p-6">
+          <h2 class="text-sm font-semibold text-gray-900">Shipping to</h2>
+          <address class="mt-2 text-sm text-gray-700 not-italic">
+            <span
+              v-for="(addressLine, index) in addressLines(order.shippingAddress)"
+              :key="index"
+              class="block"
+              >{{ addressLine }}</span
+            >
+          </address>
+        </section>
+
+        <section data-billing-address class="rounded-lg border border-gray-200 bg-white p-6">
+          <h2 class="text-sm font-semibold text-gray-900">Billing address</h2>
+          <address v-if="order.billingAddress" class="mt-2 text-sm text-gray-700 not-italic">
+            <span
+              v-for="(addressLine, index) in addressLines(order.billingAddress)"
+              :key="index"
+              class="block"
+              >{{ addressLine }}</span
+            >
+          </address>
+          <p v-else class="mt-2 text-sm text-gray-700">Same as delivery address</p>
+        </section>
+      </div>
     </div>
   </main>
 </template>

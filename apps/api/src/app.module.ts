@@ -11,6 +11,7 @@ import { PrismaModule } from "./prisma/prisma.module";
 import { ProductsModule } from "./products/products.module";
 import { ShippingModule } from "./shipping/shipping.module";
 import { ReviewsModule } from "./reviews/reviews.module";
+import { SettingsModule } from "./settings/settings.module";
 import { SlidesModule } from "./slides/slides.module";
 import { UploadsModule } from "./uploads/uploads.module";
 import { WishlistModule } from "./wishlist/wishlist.module";
@@ -29,6 +30,7 @@ import { UsersModule } from "./users/users.module";
     ProductsModule,
     CollectionsModule,
     InventoryModule,
+    SettingsModule,
     CartModule,
     OrdersModule,
     PaymentsModule,

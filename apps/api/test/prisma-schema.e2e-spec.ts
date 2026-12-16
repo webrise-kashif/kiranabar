@@ -154,7 +154,9 @@ describe("Initial schema (e2e)", () => {
     const order = await prisma.order.create({
       data: {
         userId: user.id,
+        email,
         subtotal: 32.99,
+        total: 32.99,
         currency: "USD",
         shippingRecipientName: "Schema Spec",
         shippingLine1: "1 Test St",

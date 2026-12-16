@@ -9,6 +9,7 @@ const NAV_LINKS = [
   { to: "/orders", label: "Orders" },
   { to: "/reviews", label: "Reviews" },
   { to: "/users", label: "Users" },
+  { to: "/settings", label: "Settings" },
 ];
 
 /** The signed-in staff shell: sidebar nav, a topbar with user info, and the routed page via <Outlet />. */

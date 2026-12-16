@@ -1,37 +1,56 @@
-import { render, screen } from "@testing-library/react";
+import type { CustomerOrderHistory, Order } from "@kiranabar/types";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { jsonResponse, mockFetchRoutes } from "../test/mock-fetch";
 import { OrderDetailPage } from "./OrderDetailPage";
 
-const PLACED_ORDER = {
+const PLACED_ORDER: Order = {
   id: "o1",
   status: "PLACED",
+  paymentMethod: "CASH_ON_DELIVERY",
+  paymentStatus: "UNPAID",
   items: [
     {
       productId: "p1",
-      productName: "Classic Tee",
-      productSku: "TSHIRT-001",
-      unitPrice: "15.00",
+      productName: "Gold Bangle",
+      productSku: "BANGLE-001",
+      variantId: null,
+      variantSku: null,
+      variantAttributes: null,
+      unitPrice: "1500.00",
       quantity: 3,
-      lineTotal: "45.00",
+      lineTotal: "4500.00",
     },
   ],
-  subtotal: "45.00",
-  currency: "USD",
+  subtotal: "4500.00",
+  shippingFee: "250.00",
+  total: "4750.00",
+  currency: "PKR",
+  email: "ayesha@example.com",
+  isGuest: true,
   shippingAddress: {
-    recipientName: "Jane Doe",
-    line1: "123 Main St",
-    line2: null,
-    city: "Springfield",
-    state: "IL",
-    postalCode: "62704",
-    country: "US",
-    phone: null,
+    recipientName: "Ayesha Khan",
+    line1: "House 12, Street 4, Gulberg III",
+    line2: "Near Liberty Market",
+    city: "Lahore",
+    state: "Punjab",
+    postalCode: null,
+    country: "PK",
+    phone: "+923001234567",
   },
+  billingAddress: null,
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
+};
+
+const NO_HISTORY: CustomerOrderHistory = {
+  phone: "+923001234567",
+  orders: 0,
+  delivered: 0,
+  cancelled: 0,
+  returned: 0,
 };
 
 function renderAt(path: string) {
@@ -44,46 +63,232 @@ function renderAt(path: string) {
   );
 }
 
+/** Mocks the order (and its customer history), plus any extra routes. */
+function mockOrder(
+  order: Order,
+  extra: Parameters<typeof mockFetchRoutes>[0] = {},
+  history: CustomerOrderHistory = NO_HISTORY,
+) {
+  mockFetchRoutes({
+    "GET /orders/o1": () => jsonResponse({ data: order }),
+    "GET /orders/o1/customer-history": () => jsonResponse({ data: history }),
+    ...extra,
+  });
+}
+
+/** The status sent by each PATCH /orders/o1/status call. */
+function sentStatuses(): string[] {
+  return vi
+    .mocked(fetch)
+    .mock.calls.filter(([url, init]) => String(url).endsWith("/orders/o1/status") && init)
+    .map(([, init]) => (JSON.parse(init!.body as string) as { status: string }).status);
+}
+
 describe("OrderDetailPage", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it("renders order items and shipping address", async () => {
-    mockFetchRoutes({
-      "GET /orders/o1": () => jsonResponse({ data: PLACED_ORDER }),
-    });
+  it("shows the items, the totals with delivery, and the cash-on-delivery payment", async () => {
+    mockOrder(PLACED_ORDER);
 
     renderAt("/orders/o1");
 
-    expect(await screen.findByText("Classic Tee")).toBeInTheDocument();
-    expect(screen.getByText(/Jane Doe/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Advance to PAID" })).toBeInTheDocument();
+    expect(await screen.findByText("Gold Bangle")).toBeInTheDocument();
+    const summary = screen.getByRole("region", { name: "Summary" });
+    expect(within(summary).getByText("Placed")).toBeInTheDocument();
+    expect(within(summary).getByText("Cash on delivery · Unpaid")).toBeInTheDocument();
+    expect(within(summary).getByText("4500.00 PKR")).toBeInTheDocument();
+    expect(within(summary).getByText("250.00 PKR")).toBeInTheDocument();
+    expect(within(summary).getByText("4750.00 PKR")).toBeInTheDocument();
   });
 
-  it("advances the order to the next status", async () => {
-    mockFetchRoutes({
-      "GET /orders/o1": () => jsonResponse({ data: PLACED_ORDER }),
-      "PATCH /orders/o1/status": () => jsonResponse({ data: { ...PLACED_ORDER, status: "PAID" } }),
-    });
+  it("shows who to call and where to deliver, marking a guest order", async () => {
+    mockOrder(PLACED_ORDER);
 
+    renderAt("/orders/o1");
+
+    const customer = await screen.findByRole("region", { name: "Customer" });
+    expect(within(customer).getByText("Guest")).toBeInTheDocument();
+    expect(within(customer).getByRole("link", { name: "+92 300 1234567" })).toHaveAttribute(
+      "href",
+      "tel:+923001234567",
+    );
+    expect(within(customer).getByRole("link", { name: "ayesha@example.com" })).toHaveAttribute(
+      "href",
+      "mailto:ayesha@example.com",
+    );
+    expect(within(customer).getByText(/House 12, Street 4, Gulberg III/)).toBeInTheDocument();
+    expect(within(customer).getByText(/Near Liberty Market/)).toBeInTheDocument();
+    expect(within(customer).getByText(/Lahore, Punjab/)).toBeInTheDocument();
+  });
+
+  it("shows the billing address, or that it's the same as delivery", async () => {
+    mockOrder(PLACED_ORDER);
+    const { unmount } = renderAt("/orders/o1");
+    const same = await screen.findByRole("region", { name: "Customer" });
+    expect(within(same).getByText("Same as delivery address")).toBeInTheDocument();
+    unmount();
+
+    mockOrder({
+      ...PLACED_ORDER,
+      billingAddress: {
+        recipientName: "Khan Traders",
+        line1: "Office 5, Blue Area",
+        line2: null,
+        city: "Islamabad",
+        state: "Islamabad Capital Territory",
+        postalCode: "44000",
+        country: "PK",
+        phone: "+923217654321",
+      },
+    });
+    renderAt("/orders/o1");
+    const customer = await screen.findByRole("region", { name: "Customer" });
+    const billing = within(customer).getByRole("group", { name: "Billing address" });
+    expect(billing).toHaveTextContent("Khan Traders");
+    expect(billing).toHaveTextContent("Office 5, Blue Area");
+    expect(billing).toHaveTextContent("Islamabad, Islamabad Capital Territory 44000");
+    expect(within(billing).getByRole("link", { name: "+92 321 7654321" })).toHaveAttribute(
+      "href",
+      "tel:+923217654321",
+    );
+  });
+
+  it("says when this is the first order from the number", async () => {
+    mockOrder(PLACED_ORDER);
+
+    renderAt("/orders/o1");
+
+    expect(await screen.findByText("First order from this number.")).toBeInTheDocument();
+  });
+
+  it("warns about earlier orders that were refused or cancelled", async () => {
+    mockOrder(
+      PLACED_ORDER,
+      {},
+      { ...NO_HISTORY, orders: 4, delivered: 1, returned: 2, cancelled: 1 },
+    );
+
+    renderAt("/orders/o1");
+
+    const history = await screen.findByRole("status", { name: "Order history for this number" });
+    expect(history).toHaveTextContent(
+      "4 earlier orders from this number: 1 delivered, 2 returned, 1 cancelled.",
+    );
+    expect(history).toHaveTextContent("Call to confirm before shipping.");
+  });
+
+  it("confirms a placed order, then offers to ship it", async () => {
+    mockOrder(PLACED_ORDER, {
+      "PATCH /orders/o1/status": () =>
+        jsonResponse({ data: { ...PLACED_ORDER, status: "CONFIRMED" } }),
+    });
     renderAt("/orders/o1");
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("button", { name: "Advance to PAID" }));
+    await user.click(await screen.findByRole("button", { name: "Confirm order" }));
 
-    expect(await screen.findByText("PAID")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Advance to SHIPPED" })).toBeInTheDocument();
+    expect(sentStatuses()).toEqual(["CONFIRMED"]);
+    expect(await screen.findByRole("button", { name: "Mark as shipped" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel order" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Confirm order" })).not.toBeInTheDocument();
   });
 
-  it("shows no advance button for a terminal DELIVERED order", async () => {
-    mockFetchRoutes({
-      "GET /orders/o1": () => jsonResponse({ data: { ...PLACED_ORDER, status: "DELIVERED" } }),
-    });
+  it("offers delivered or returned once shipped", async () => {
+    mockOrder({ ...PLACED_ORDER, status: "SHIPPED" });
 
     renderAt("/orders/o1");
 
-    await screen.findByText("DELIVERED");
-    expect(screen.queryByRole("button", { name: /Advance to/ })).not.toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Mark as delivered" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mark as returned" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel order" })).not.toBeInTheDocument();
+  });
+
+  it("asks before cancelling, and does nothing if the answer is no", async () => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    mockOrder(PLACED_ORDER);
+    renderAt("/orders/o1");
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Cancel order" }));
+
+    expect(confirm).toHaveBeenCalledWith("Cancel this order? Its stock goes back on sale.");
+    expect(sentStatuses()).toEqual([]);
+  });
+
+  it("cancels once confirmed", async () => {
+    vi.stubGlobal(
+      "confirm",
+      vi.fn(() => true),
+    );
+    mockOrder(PLACED_ORDER, {
+      "PATCH /orders/o1/status": () =>
+        jsonResponse({ data: { ...PLACED_ORDER, status: "CANCELLED" } }),
+    });
+    renderAt("/orders/o1");
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Cancel order" }));
+
+    expect(sentStatuses()).toEqual(["CANCELLED"]);
+    expect(await screen.findByText("Cancelled")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("asks before recording a return", async () => {
+    const confirm = vi.fn(() => true);
+    vi.stubGlobal("confirm", confirm);
+    mockOrder(
+      { ...PLACED_ORDER, status: "SHIPPED" },
+      {
+        "PATCH /orders/o1/status": () =>
+          jsonResponse({ data: { ...PLACED_ORDER, status: "RETURNED" } }),
+      },
+    );
+    renderAt("/orders/o1");
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Mark as returned" }));
+
+    expect(confirm).toHaveBeenCalledWith(
+      "Mark this order as returned (refused or sent back)? Its stock goes back on sale.",
+    );
+    expect(sentStatuses()).toEqual(["RETURNED"]);
+    expect(await screen.findByText("Returned")).toBeInTheDocument();
+  });
+
+  it("shows a delivered order as paid, with nothing left to do", async () => {
+    mockOrder({ ...PLACED_ORDER, status: "DELIVERED", paymentStatus: "PAID" });
+
+    renderAt("/orders/o1");
+
+    expect(await screen.findByText("Cash on delivery · Paid")).toBeInTheDocument();
+    expect(screen.getByText("Delivered")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("shows the API's reason when a move is refused", async () => {
+    mockOrder(PLACED_ORDER, {
+      "PATCH /orders/o1/status": () =>
+        jsonResponse(
+          {
+            error: {
+              code: "CONFLICT",
+              message: "Order changed while you were updating it -- refetch and try again",
+            },
+          },
+          409,
+        ),
+    });
+    renderAt("/orders/o1");
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Confirm order" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Order changed while you were updating it",
+    );
   });
 });

@@ -48,13 +48,31 @@ at endpoints ahead of time.
 - **Enquiry**: a WhatsApp chat link about the product, to the store's
   number (`NUXT_PUBLIC_WHATSAPP_NUMBER`; hidden when unset).
 - **Cart**: add/remove/update line items, persisted for a logged-in customer,
-  usable without an account until checkout.
+  usable without an account. Shows the delivery fee and the total.
 - **Customer accounts**: register, log in, log out, view order history, manage a
   shipping address.
-- **Checkout**: enter/select shipping address, single payment method integration
-  (provider not yet chosen), order confirmation.
-- **Orders**: a placed order is visible to the customer who placed it, with status
-  (e.g. placed → paid → shipped → delivered).
+- **Checkout**: with or without an account. A guest gives an email; a
+  signed-in customer's account email is used. A guest can tick "Save this
+  information for next time" (unticked by default): their email and
+  address are then kept in that browser only — never sent to the server —
+  and filled in on their next checkout there; unticking it forgets them. Delivery is within Pakistan
+  only: full name, a required mobile number (any common spelling, stored
+  as `+923001234567`; the form shows a fixed `+92`), address, optional landmark, city (with suggestions),
+  province, optional postal code. The billing address is the delivery
+  address unless the shopper unticks "Billing address is the same as
+  delivery" and gives another (same fields; its mobile number is optional). Payment is
+  **cash on delivery** — the
+  only method until JazzCash/Easypaisa (or a gateway that offers them) is
+  added. Delivery is shown as one method, "Flat rate" (3–5 working days),
+  priced by the store-wide delivery fee — Rs 300 until staff change it —
+  which is added below a free-delivery
+  amount, and orders above an optional cash-on-delivery limit are refused.
+- **Orders**: a placed order is visible to the customer who placed it — or,
+  for a guest, to whoever has the order's link (it carries a one-time
+  access token). Delivery status: placed → confirmed → shipped →
+  delivered, or cancelled (before shipping) / returned (refused or sent
+  back). Payment status is separate: a cash-on-delivery order becomes paid
+  when it's delivered. Customers can cancel until the order ships.
 
 ### Admin-facing (Admin Portal)
 
@@ -69,7 +87,13 @@ at endpoints ahead of time.
   products and collections, stored in an S3-compatible bucket. A product's
   photo can still be added by URL. Collection images show on the store's
   "Shop by collection" tiles.
-- **Order management**: view orders, update order status.
+- **Order management**: view orders (filter by status, e.g. those waiting
+  to be confirmed), see the customer's phone and email with the history of
+  other orders to the same phone (delivered / returned / cancelled), and
+  confirm, ship, deliver, cancel or mark returned. Cancelling and returning
+  put the stock back.
+- **Delivery & payment settings**: the delivery fee, the free-delivery
+  amount, and the cash-on-delivery limit.
 - **Customer visibility**: view customer accounts and their order history
   (read-only for the MVP — no impersonation, no editing customer data).
 
@@ -83,7 +107,11 @@ at endpoints ahead of time.
 
 ## Explicitly out of scope for the MVP
 
-- Multiple payment providers or payment methods per order.
+- Online payment (cards, JazzCash, Easypaisa) — cash on delivery only for
+  now; needs a merchant account or payment gateway first.
+- Linking a guest's past orders to an account they create later.
+- Sending order emails or SMS (the order's email is recorded for when this
+  is built).
 - Discounts, coupons, promotions, or gift cards.
 - Multi-currency or multi-region pricing/tax. The store sells in one
   currency, Pakistani rupees (PKR, shown as "Rs 1,500"); `STORE_CURRENCY`
@@ -110,7 +138,5 @@ Roughly the dependency order that keeps each slice testable end-to-end:
 These need answers before the corresponding feature can be scoped into
 `docs/api-contract.md`:
 
-- Which payment provider, and does it require server-side webhooks?
-- Guest checkout, or account required?
-- What are the required address fields (single-country vs. international)?
-- What order statuses are needed, and who can transition between them?
+- Which online payment provider (JazzCash and Easypaisa directly, or a
+  gateway such as Safepay or PayFast), once a merchant account exists?

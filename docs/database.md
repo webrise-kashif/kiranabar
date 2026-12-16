@@ -19,36 +19,39 @@ and `docs/authentication.md` for the auth design this schema supports.
 
 ## Entities
 
-| Model            | Table              | Purpose                                                                                                             |
-| ---------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| `User`           | `users`            | An account with a single role and a hashed password.                                                                |
-| `RefreshToken`   | `refresh_tokens`   | One row per issued refresh token (hash only, never the raw value).                                                  |
-| `Collection`     | `collections`      | A catalog collection, optionally nested under a parent, and its image URL.                                          |
-| `Product`        | `products`         | A sellable item's structural/catalog data, and its own price/sku/stock.                                             |
-| `ProductVariant` | `product_variants` | Optional, additive: one specific variant (color/size/...) of a product.                                             |
-| `ProductImage`   | `product_images`   | An ordered image reference (URL only) for a product or one of its variants.                                         |
-| `Inventory`      | `inventories`      | Stock counts for a product _or_ a variant, kept separate from either.                                               |
-| `Cart`           | `carts`            | One cart per identity -- a `User` or an anonymous guest, never both.                                                |
-| `CartItem`       | `cart_items`       | A product (+ optional variant) and quantity in a cart. No price -- see below.                                       |
-| `Wishlist`       | `wishlists`        | Saved products for a `User` or a guest (the cart's guest token), never both.                                        |
-| `WishlistItem`   | `wishlist_items`   | One saved product (no variant) in a wishlist, at most once per wishlist.                                            |
-| `Slide`          | `slides`           | A home page slide: images, optional text/button, order, on/off, schedule.                                           |
-| `Review`         | `reviews`          | A buyer's product review: stars, optional title/text, shown name, reply, status. One per user per product (unique). |
-| `Order`          | `orders`           | A placed order: status, subtotal, and a snapshotted shipping address.                                               |
-| `OrderItem`      | `order_items`      | A line item with its price/name/SKU (+ optional variant) frozen at checkout.                                        |
+| Model              | Table               | Purpose                                                                                                             |
+| ------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `User`             | `users`             | An account with a single role and a hashed password.                                                                |
+| `RefreshToken`     | `refresh_tokens`    | One row per issued refresh token (hash only, never the raw value).                                                  |
+| `Collection`       | `collections`       | A catalog collection, optionally nested under a parent, and its image URL.                                          |
+| `Product`          | `products`          | A sellable item's structural/catalog data, and its own price/sku/stock.                                             |
+| `ProductVariant`   | `product_variants`  | Optional, additive: one specific variant (color/size/...) of a product.                                             |
+| `ProductImage`     | `product_images`    | An ordered image reference (URL only) for a product or one of its variants.                                         |
+| `Inventory`        | `inventories`       | Stock counts for a product _or_ a variant, kept separate from either.                                               |
+| `Cart`             | `carts`             | One cart per identity -- a `User` or an anonymous guest, never both.                                                |
+| `CartItem`         | `cart_items`        | A product (+ optional variant) and quantity in a cart. No price -- see below.                                       |
+| `Wishlist`         | `wishlists`         | Saved products for a `User` or a guest (the cart's guest token), never both.                                        |
+| `WishlistItem`     | `wishlist_items`    | One saved product (no variant) in a wishlist, at most once per wishlist.                                            |
+| `Slide`            | `slides`            | A home page slide: images, optional text/button, order, on/off, schedule.                                           |
+| `Review`           | `reviews`           | A buyer's product review: stars, optional title/text, shown name, reply, status. One per user per product (unique). |
+| `Order`            | `orders`            | A placed order (account's or guest's): status, payment, subtotal/fee/total, email, snapshotted shipping address.    |
+| `OrderItem`        | `order_items`       | A line item with its price/name/SKU (+ optional variant) frozen at checkout.                                        |
+| `CheckoutSettings` | `checkout_settings` | One row: delivery fee, free-delivery threshold, cash-on-delivery limit.                                             |
 
-Four enums back these: `Role` (`CUSTOMER` / `ADMIN` / `SUPER_ADMIN`),
+Enums back these: `Role` (`CUSTOMER` / `ADMIN` / `SUPER_ADMIN`),
 `ProductStatus`, `CollectionStatus` (both `DRAFT` / `ACTIVE` / `ARCHIVED`),
-and `OrderStatus` (`PLACED` / `PAID` / `SHIPPED` / `DELIVERED` /
-`CANCELLED`). `ProductVariant` reuses `ProductStatus` rather than
-introducing a fifth enum — see "Product variants" below.
+`OrderStatus` (`PLACED` / `CONFIRMED` / `SHIPPED` / `DELIVERED` /
+`CANCELLED` / `RETURNED`), `PaymentMethod` (`CASH_ON_DELIVERY`),
+`PaymentStatus` (`UNPAID` / `PAID`) and `ReviewStatus`. `ProductVariant`
+reuses `ProductStatus` rather than introducing its own enum — see "Product
+variants" below.
 
 ## Relationships
 
 ```
 User ──┬── 1:N ── RefreshToken (owned child -- deleted with the user)
        ├── 1:1 ── Cart (optional -- only once the user has added something)
-       └── 1:N ── Order (RESTRICT -- a financial record outlives account deletion attempts)
+       └── 1:N ── Order (optional -- null for a guest order; RESTRICT -- a financial record outlives account deletion attempts)
 
 Collection ──┬── parent/children (self, optional, one level or deeper)
            └── 1:N ── Product (optional -- a product may have no collection)
@@ -399,28 +402,49 @@ above was written in anticipation of — it's now real.
   with its own FK to `User`, and checkout would still copy the chosen
   address's fields onto the new `Order` row rather than referencing the
   `Address` row live, for the same snapshot reason.
-- **No guest checkout — `Order.userId` is required, not nullable.**
-  Unlike `Cart`, which supports an anonymous `guestToken` identity, placing
-  an order requires an account (a product decision, not a technical one —
-  see `docs/requirements.md`). This is why `Order` has no `guestToken`
-  column the way `Cart` does.
-- **`status: OrderStatus`, defaulting to `PLACED`.** The five-state flow
-  (`PLACED → PAID → SHIPPED → DELIVERED`, with `CANCELLED` reachable only
-  from `PLACED`) is enforced in `OrdersService`, not by a database check
-  constraint or a state-machine library — the same "application-layer
-  invariant, flagged here" approach as `Inventory`'s quantity columns
-  above. `PATCH /api/v1/orders/:id/cancel` (customer-initiated, only while
-  still `PLACED`) reaches `CANCELLED`; `PATCH /api/v1/orders/:id/status`
-  (admin-only) advances `PLACED → PAID → SHIPPED → DELIVERED`, one stage at
-  a time — `OrdersService` keeps a small next-status map and rejects
-  skipping a stage, moving backward, or updating a terminal (`CANCELLED`/
-  `DELIVERED`) order with `409`. See `docs/architecture.md`'s "Admin order
-  management" for the full design. Payment integration itself is still
-  stubbed pending a provider decision — `PATCH .../status` records that a
-  payment happened, it doesn't process one.
+- **Guest orders: `userId` is nullable, `email` is always set.** A guest
+  order has no `userId`; it's reached only through `guestAccessTokenHash`
+  (unique; the SHA-256 of the token handed to the guest once at checkout —
+  the token itself is never stored). `email` is a snapshot of where order
+  updates go: the account's email at placement, or the guest's.
+- **`status` (where the parcel is) and `paymentStatus` (whether it's paid)
+  are separate columns.** `status`, defaulting to `PLACED`, moves
+  `PLACED → CONFIRMED → SHIPPED → DELIVERED`, or to `CANCELLED` (before
+  shipping) / `RETURNED` (after); `paymentStatus`, defaulting to `UNPAID`,
+  becomes `PAID` when a `CASH_ON_DELIVERY` order is delivered. The moves
+  are enforced in `OrdersService` (`ALLOWED_MOVES`), not by a database
+  check constraint or a state-machine library — the same "application-
+  layer invariant, flagged here" approach as `Inventory`'s quantity
+  columns above. See `docs/architecture.md`'s "Admin order management".
+- **Billing address: `billing*` columns, all null for "same as delivery".**
+  `billingName`, `billingLine1`, `billingLine2`, `billingCity`,
+  `billingState`, `billingPostalCode`, `billingCountry`, `billingPhone` —
+  snapshotted like the shipping address, written only when the customer
+  gave a different billing address. `billingPhone` is optional even then
+  (the delivery mobile is the contact) and normalized like `shippingPhone`.
+- **`subtotal`, `shippingFee` and `total` are all snapshots.** The fee comes
+  from `CheckoutSettings` at placement; changing the settings later never
+  changes a placed order.
+- **`shippingPhone`** is the normalized mobile number in international
+  form (`+923001234567`), required by checkout since cash on delivery.
+  Migration `20261216160000_international_phone_numbers` rewrote older
+  Pakistani mobile numbers the same way; older rows may still be `null` or
+  hold a number that isn't a Pakistani mobile.
+  `shippingPostalCode` is nullable — most Pakistani addresses are given
+  without one.
 - **Indexed on `userId`** (every list/detail query is scoped to "this
-  caller's own orders", or filtered to one customer by an admin) **and
-  `status`** (an admin order-management view filtering/queuing by status).
+  caller's own orders", or filtered to one customer by an admin),
+  **`status`** (staff's queue of orders to confirm, ship, ...) **and
+  `shippingPhone`** (staff's history of other orders to the same number).
+
+#### CheckoutSettings
+
+A single row (`id` = 1), created with its defaults — a Rs 300 flat-rate
+delivery fee, no free-delivery threshold, no cash-on-delivery limit — the
+first time it's read. `shippingFee` is charged below `freeShippingThreshold` (always, when
+that's `null`); orders whose total is above `cashOnDeliveryLimit` are
+refused. A table rather than environment variables, so staff can change
+them in the admin portal without a deploy.
 
 #### Checkout's inventory interaction
 
@@ -434,7 +458,7 @@ price snapshots, and the one intentional exception" for why that needs to
 be one transaction). A stale version aborts the whole transaction with
 `409`, the same as a standalone inventory adjustment would.
 
-Cancelling a `PLACED` order **restores** the decremented stock
+Cancelling an order (customer or staff) or recording it as returned **restores** the decremented stock
 (`quantityAvailable` incremented back), but deliberately without the same
 version guard — an increment is commutative and safe to apply regardless
 of what else has happened to the row in the meantime, unlike a decrement,
@@ -506,9 +530,8 @@ which is exactly the case optimistic concurrency exists to protect.
   reusable addresses) — see `docs/requirements.md` (`Cart`/`CartItem` and
   `Order`/`OrderItem` are both implemented; see "Cart & CartItem" and
   "Order & OrderItem" above).
-- An admin-initiated cancel/refund path (e.g. cancelling a `PAID` order) —
-  cancellation stays customer-only and `PLACED`-only; see
-  `docs/architecture.md`'s "Admin order management."
+- Online payment records (a provider's transaction id, refunds) — cash on
+  delivery needs none; they come with JazzCash/Easypaisa or a gateway.
 - A `CHECK` constraint on `Inventory`'s quantity columns.
 - Many-to-many `Product`↔`Collection`.
 - Any further auth surface beyond `passwordHash`/`RefreshToken` — no

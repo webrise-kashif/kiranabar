@@ -3,12 +3,15 @@ import { mountSuspended } from "@nuxt/test-utils/runtime";
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { clearNuxtData } from "#imports";
-import { jsonResponse, mockFetchRoutes } from "../../test/mock-fetch";
+import { jsonResponse, mockFetchRoutes, requestedUrls } from "../../test/mock-fetch";
+import { formatMoney } from "../../utils/money";
 import OrderPage from "./[id].vue";
 
 const ORDER: Order = {
   id: "01a1b2c3-0000-7000-8000-000000000001",
   status: "PLACED",
+  paymentMethod: "CASH_ON_DELIVERY",
+  paymentStatus: "UNPAID",
   items: [
     {
       productId: "p1",
@@ -34,17 +37,22 @@ const ORDER: Order = {
     },
   ],
   subtotal: "104.98",
+  shippingFee: "250.00",
+  total: "354.98",
   currency: "USD",
+  email: "ayesha@example.com",
+  isGuest: false,
   shippingAddress: {
-    recipientName: "Jane Doe",
-    line1: "123 Main St",
-    line2: "Apt 4",
-    city: "Springfield",
-    state: "IL",
-    postalCode: "62704",
-    country: "US",
-    phone: null,
+    recipientName: "Ayesha Khan",
+    line1: "House 12, Street 4, Gulberg III",
+    line2: "Near Liberty Market",
+    city: "Lahore",
+    state: "Punjab",
+    postalCode: "54000",
+    country: "PK",
+    phone: "+923001234567",
   },
+  billingAddress: null,
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
 };
@@ -77,13 +85,129 @@ describe("Order confirmation page", () => {
     expect(lines[1]).toContain("Hoodie (Color: Red · Size: M)");
 
     expect(wrapper.find("[data-subtotal]").text()).toBe("$104.98");
+    expect(wrapper.find("[data-shipping-fee]").text()).toBe("$250.00");
+    expect(wrapper.find("[data-total]").text()).toBe("$354.98");
     expect(wrapper.findAll("address > *").map((addressLine) => addressLine.text())).toEqual([
-      "Jane Doe",
-      "123 Main St",
-      "Apt 4",
-      "Springfield, IL 62704",
-      "US",
+      "Ayesha Khan",
+      "House 12, Street 4, Gulberg III",
+      "Near Liberty Market",
+      "Lahore, Punjab 54000",
+      "+92 300 1234567",
     ]);
+  });
+
+  it("says the bill goes to the delivery address, or shows the billing address", async () => {
+    mockFetchRoutes({ [`/orders/${ORDER.id}`]: () => jsonResponse({ data: ORDER }) });
+    const same = await mountOrder(ORDER.id);
+    expect(same.get("[data-billing-address] p").text()).toBe("Same as delivery address");
+
+    clearNuxtData();
+    mockFetchRoutes({
+      [`/orders/${ORDER.id}`]: () =>
+        jsonResponse({
+          data: {
+            ...ORDER,
+            billingAddress: {
+              recipientName: "Khan Traders",
+              line1: "Office 5, Blue Area",
+              line2: null,
+              city: "Islamabad",
+              state: "Islamabad Capital Territory",
+              postalCode: "44000",
+              country: "PK",
+              phone: "+923217654321",
+            },
+          },
+        }),
+    });
+    const different = await mountOrder(ORDER.id);
+    expect(
+      different.findAll("[data-billing-address] address > *").map((line) => line.text()),
+    ).toEqual([
+      "Khan Traders",
+      "Office 5, Blue Area",
+      "Islamabad, Islamabad Capital Territory 44000",
+      "+92 321 7654321",
+    ]);
+  });
+
+  it("says cash is due on delivery, then that it's been paid", async () => {
+    mockFetchRoutes({ [`/orders/${ORDER.id}`]: () => jsonResponse({ data: ORDER }) });
+    const unpaid = await mountOrder(ORDER.id);
+    expect(unpaid.get("[data-payment]").text()).toBe(
+      `Cash on delivery · Pay ${formatMoney("354.98", "USD")} when your order arrives`,
+    );
+
+    clearNuxtData();
+    mockFetchRoutes({
+      [`/orders/${ORDER.id}`]: () =>
+        jsonResponse({ data: { ...ORDER, status: "DELIVERED", paymentStatus: "PAID" } }),
+    });
+    const paid = await mountOrder(ORDER.id);
+    expect(paid.get("[data-payment]").text()).toBe("Cash on delivery · Paid");
+  });
+
+  it("shows free delivery as Free", async () => {
+    mockFetchRoutes({
+      [`/orders/${ORDER.id}`]: () =>
+        jsonResponse({ data: { ...ORDER, shippingFee: "0.00", total: "104.98" } }),
+    });
+
+    const wrapper = await mountOrder(ORDER.id);
+
+    expect(wrapper.find("[data-shipping-fee]").text()).toBe("Free");
+  });
+
+  describe("a guest's order", () => {
+    const GUEST_ORDER = { ...ORDER, isGuest: true };
+
+    it("opens with the token from its link, and asks the guest to keep the link", async () => {
+      const fetchMock = mockFetchRoutes({
+        [`/orders/${ORDER.id}`]: () => jsonResponse({ data: GUEST_ORDER }),
+      });
+
+      const wrapper = await mountOrder(ORDER.id, "?placed=1&token=tok123");
+
+      expect(requestedUrls(fetchMock, `/orders/${ORDER.id}`)[0]?.searchParams.get("token")).toBe(
+        "tok123",
+      );
+      expect(wrapper.find("h1").text()).toBe("Thank you! Your order has been placed.");
+      expect(wrapper.get("[data-guest-link]").text()).toBe(
+        "Bookmark this page to check on your order later — it's the only way to see it without an account. We'll send updates to ayesha@example.com.",
+      );
+    });
+
+    it("cancels with the token", async () => {
+      vi.stubGlobal(
+        "confirm",
+        vi.fn(() => true),
+      );
+      const fetchMock = mockFetchRoutes({
+        [`/orders/${ORDER.id}`]: () => jsonResponse({ data: GUEST_ORDER }),
+        [`/orders/${ORDER.id}/cancel`]: () =>
+          jsonResponse({ data: { ...GUEST_ORDER, status: "CANCELLED" } }),
+      });
+      const wrapper = await mountOrder(ORDER.id, "?token=tok123");
+
+      await wrapper.find("button[data-cancel-order]").trigger("click");
+      await flushPromises();
+
+      expect(
+        requestedUrls(fetchMock, `/orders/${ORDER.id}/cancel`)[0]?.searchParams.get("token"),
+      ).toBe("tok123");
+      expect(wrapper.text()).toContain("Status: Cancelled");
+    });
+
+    it("says the link doesn't work when the token is wrong", async () => {
+      mockFetchRoutes({
+        [`/orders/${ORDER.id}`]: () =>
+          jsonResponse({ error: { code: "NOT_FOUND", message: "Order not found" } }, 404),
+      });
+
+      const wrapper = await mountOrder(ORDER.id, "?token=wrong");
+
+      expect(wrapper.find("h1").text()).toBe("Order not found");
+    });
   });
 
   it("invites a review of each item once the order has been delivered", async () => {
@@ -150,29 +274,32 @@ describe("Order confirmation page", () => {
   });
 
   describe("cancelling", () => {
-    it("cancels a PLACED order after confirmation", async () => {
-      vi.stubGlobal(
-        "confirm",
-        vi.fn(() => true),
-      );
-      let method: string | undefined;
-      mockFetchRoutes({
-        [`/orders/${ORDER.id}`]: () => jsonResponse({ data: ORDER }),
-        [`/orders/${ORDER.id}/cancel`]: (_url, init) => {
-          method = init?.method;
-          return jsonResponse({ data: { ...ORDER, status: "CANCELLED" } });
-        },
-      });
-      const wrapper = await mountOrder(ORDER.id);
+    it.each(["PLACED", "CONFIRMED"] as const)(
+      "cancels a %s order after confirmation",
+      async (status) => {
+        vi.stubGlobal(
+          "confirm",
+          vi.fn(() => true),
+        );
+        let method: string | undefined;
+        mockFetchRoutes({
+          [`/orders/${ORDER.id}`]: () => jsonResponse({ data: { ...ORDER, status } }),
+          [`/orders/${ORDER.id}/cancel`]: (_url, init) => {
+            method = init?.method;
+            return jsonResponse({ data: { ...ORDER, status: "CANCELLED" } });
+          },
+        });
+        const wrapper = await mountOrder(ORDER.id);
 
-      await wrapper.find("button[data-cancel-order]").trigger("click");
-      await flushPromises();
+        await wrapper.find("button[data-cancel-order]").trigger("click");
+        await flushPromises();
 
-      expect(method).toBe("PATCH");
-      expect(wrapper.text()).toContain("Status: Cancelled");
-      expect(wrapper.find("[role=status]").text()).toBe("Your order has been cancelled.");
-      expect(wrapper.find("button[data-cancel-order]").exists()).toBe(false);
-    });
+        expect(method).toBe("PATCH");
+        expect(wrapper.text()).toContain("Status: Cancelled");
+        expect(wrapper.find("[role=status]").text()).toBe("Your order has been cancelled.");
+        expect(wrapper.find("button[data-cancel-order]").exists()).toBe(false);
+      },
+    );
 
     it("does nothing if the shopper doesn't confirm", async () => {
       vi.stubGlobal(
@@ -191,15 +318,18 @@ describe("Order confirmation page", () => {
       expect(wrapper.text()).toContain("Status: Placed");
     });
 
-    it("isn't offered once an order is past PLACED", async () => {
-      mockFetchRoutes({
-        [`/orders/${ORDER.id}`]: () => jsonResponse({ data: { ...ORDER, status: "PAID" } }),
-      });
+    it.each(["SHIPPED", "DELIVERED", "CANCELLED", "RETURNED"] as const)(
+      "isn't offered once an order is %s",
+      async (status) => {
+        mockFetchRoutes({
+          [`/orders/${ORDER.id}`]: () => jsonResponse({ data: { ...ORDER, status } }),
+        });
 
-      const wrapper = await mountOrder(ORDER.id);
+        const wrapper = await mountOrder(ORDER.id);
 
-      expect(wrapper.find("button[data-cancel-order]").exists()).toBe(false);
-    });
+        expect(wrapper.find("button[data-cancel-order]").exists()).toBe(false);
+      },
+    );
 
     it("shows the API's reason when cancelling is refused", async () => {
       vi.stubGlobal(
@@ -213,7 +343,7 @@ describe("Order confirmation page", () => {
             {
               error: {
                 code: "FORBIDDEN",
-                message: "Only an order that hasn't been paid yet can be cancelled",
+                message: "Only an order that hasn't shipped yet can be cancelled",
               },
             },
             403,
@@ -225,7 +355,7 @@ describe("Order confirmation page", () => {
       await flushPromises();
 
       expect(wrapper.find("[role=alert]").text()).toContain(
-        "Only an order that hasn't been paid yet can be cancelled",
+        "Only an order that hasn't shipped yet can be cancelled",
       );
       expect(wrapper.text()).toContain("Status: Placed");
     });

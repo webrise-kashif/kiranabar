@@ -267,15 +267,16 @@ Authentication (registration, login, logout, refresh, roles — see
 images, inventory — full CRUD for `ADMIN`/`SUPER_ADMIN`, public role-aware
 browsing for everyone else), cart (works with or without an account,
 merges into the account on login — see `docs/architecture.md`'s "Cart:
-identity, pricing, and merge on login"), customer-side checkout/orders
-(cart → order, order history, cancel while `PLACED`), and admin order
-management (view all orders or one customer's history, advance status
-`PLACED`→`PAID`→`SHIPPED`→`DELIVERED` one stage at a time — see
+identity, pricing, and merge on login"), checkout with or without an
+account (cash on delivery, Pakistani addresses, delivery fee and
+cash-on-delivery limit from staff-edited settings; a guest reaches their
+order with a one-time access token), order history, cancel until shipped,
+and admin order management (filter by status, confirm → ship → deliver,
+cancel or mark returned with restock, a phone number's order history — see
 `docs/architecture.md`'s "Orders: checkout, price snapshots, and the one
 intentional exception" and its "Admin order management" subsection) are
 implemented; see `docs/api-contract.md`'s "What exists today" for the full
-endpoint list. Real payment integration (beyond a stub) and an
-admin-initiated cancel/refund path are not. Image **upload** is
+endpoint list. Online payment (JazzCash, Easypaisa, cards) is not. Image **upload** is
 implemented (`POST /uploads/images`, to an S3-compatible bucket — see
 `docs/architecture.md`'s "Image uploads and storage"). Do not add
 business features without an explicit request — see `docs/requirements.md`

@@ -331,6 +331,7 @@ test("a buyer reviews a delivered product, and the review is still theirs after 
       data: {
         shippingAddress: {
           recipientName: "Sana Malik",
+          phone: "0300 1234567",
           line1: "1 Mall Road",
           city: "Lahore",
           state: "Punjab",
@@ -341,7 +342,7 @@ test("a buyer reviews a delivered product, and the review is still theirs after 
     });
     expect(order.ok(), "place the order").toBe(true);
     const orderId = ((await order.json()) as { data: { id: string } }).data.id;
-    for (const status of ["PAID", "SHIPPED", "DELIVERED"]) {
+    for (const status of ["CONFIRMED", "SHIPPED", "DELIVERED"]) {
       const advanced = await admin.patch(`orders/${orderId}/status`, { data: { status } });
       expect(advanced.ok(), `mark the order ${status}`).toBe(true);
     }
@@ -381,18 +382,103 @@ test("a buyer reviews a delivered product, and the review is still theirs after 
   }
 });
 
+test("a guest checks out with cash on delivery, their order link survives a reload, and their details are remembered", async ({
+  page,
+}) => {
+  const errors = trackBrowserErrors(page);
+  const bought = {
+    name: `Smoke Guest Necklace ${RUN_ID}`,
+    slug: `smoke-guest-necklace-${RUN_ID}`,
+    sku: `SMOKE-GUEST-${RUN_ID}`,
+    price: "1500.00",
+    status: "ACTIVE",
+    initialQuantity: 3,
+  };
+  const created = await admin.post("products", { data: bought });
+  expect(created.ok(), "create the product to buy").toBe(true);
+  const boughtId = ((await created.json()) as { data: { id: string } }).data.id;
+
+  try {
+    await page.goto(`/products/${bought.slug}`);
+    await expectHydrated(page, errors);
+    await page.getByRole("button", { name: "Add to cart" }).click();
+    await expect(page.getByRole("status")).toHaveText("Added to cart.");
+
+    // No account: checkout asks for an email instead of a sign-in.
+    await page.goto("/checkout");
+    await expectHydrated(page, errors);
+    const form = page.locator("form");
+    await form.getByLabel("Email").fill(`smoke-guest-${RUN_ID}@example.com`);
+    await form.getByLabel("Full name").fill("Bilal Ahmed");
+    await form.getByLabel("Mobile number").fill("321 7654321");
+    await form.getByLabel("Address", { exact: true }).fill("Flat 3, Block B, Clifton");
+    await form.getByLabel("City").fill("Karachi");
+    await form.getByLabel("Province").selectOption("Sindh");
+    // A different billing address, in its own form below the delivery one.
+    await form.getByLabel("Billing address is the same as delivery").uncheck();
+    const billing = form.locator("[data-billing-address]");
+    await billing.getByLabel("Full name").fill("Ahmed Enterprises");
+    await billing.getByLabel("Address", { exact: true }).fill("Office 9, Blue Area");
+    await billing.getByLabel("Province").selectOption("Islamabad Capital Territory");
+    await billing.getByLabel("City").fill("Islamabad");
+    await expect(form.getByRole("radio", { name: /Cash on delivery/ })).toBeChecked();
+    await form.getByLabel("Save this information for next time").check();
+    await form.getByRole("button", { name: "Place order" }).click();
+
+    await expect(page).toHaveURL(
+      (url) => url.pathname.startsWith("/orders/") && url.searchParams.has("token"),
+    );
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Thank you! Your order has been placed.",
+    );
+
+    // A full reload: there's no session, so only the link's token can open it.
+    await page.reload();
+    await expectHydrated(page, errors);
+    await expect(page.locator("[data-order-line]")).toContainText(bought.name);
+    await expect(page.locator("[data-payment]")).toContainText("Cash on delivery");
+    await expect(page.locator("[data-guest-link]")).toContainText("Bookmark this page");
+    await expect(page.locator("address").first()).toContainText("+92 321 7654321");
+    await expect(page.locator("[data-billing-address]")).toContainText("Ahmed Enterprises");
+
+    // The guest can cancel from the same link (which also puts the stock back).
+    page.once("dialog", (dialog) => void dialog.accept());
+    await page.getByRole("button", { name: "Cancel order" }).click();
+    await expect(page.getByRole("status")).toHaveText("Your order has been cancelled.");
+
+    // Shopping again on this device: checkout is already filled in.
+    await page.request.post(`${API_URL}/cart/items`, {
+      data: { productId: boughtId, quantity: 1 },
+    });
+    await page.goto("/checkout");
+    await expectHydrated(page, errors);
+    const again = page.locator("form");
+    await expect(again.getByLabel("Email")).toHaveValue(`smoke-guest-${RUN_ID}@example.com`);
+    await expect(again.getByLabel("Full name").first()).toHaveValue("Bilal Ahmed");
+    await expect(again.getByLabel("Mobile number").first()).toHaveValue("321 7654321");
+    await expect(again.getByLabel("Province").first()).toHaveValue("Sindh");
+    await expect(again.locator("[data-billing-address]").getByLabel("City")).toHaveValue(
+      "Islamabad",
+    );
+    await expect(again.getByLabel("Save this information for next time")).toBeChecked();
+    expect(errors).toEqual([]);
+  } finally {
+    await admin.delete(`products/${boughtId}`);
+  }
+});
+
 test("a shopper signs in from a page that needs it, returns there, and logs out", async ({
   page,
 }) => {
   const errors = trackBrowserErrors(page);
 
-  // Checkout needs an account: its prompt sends you to /account and back.
-  await page.goto("/checkout");
+  // Order history needs an account: its prompt sends you to /account and back.
+  await page.goto("/orders");
   await expectHydrated(page, errors);
-  await expect(page.getByText("Sign in to check out")).toBeVisible();
+  await expect(page.getByText("Sign in to see your orders")).toBeVisible();
   await page.getByRole("main").getByRole("link", { name: "Sign in" }).click();
   await expect(page).toHaveURL(
-    (url) => url.pathname === "/account" && url.searchParams.get("redirect") === "/checkout",
+    (url) => url.pathname === "/account" && url.searchParams.get("redirect") === "/orders",
   );
 
   // The seeded customer -- nothing is created.
@@ -400,17 +486,17 @@ test("a shopper signs in from a page that needs it, returns there, and logs out"
   await page.getByLabel("Password").fill("dev-password-123");
   await page.getByRole("main").getByRole("button", { name: "Sign in" }).click();
 
-  // Back on checkout. Then a full reload: right after signing in the page
+  // Back on My orders. Then a full reload: right after signing in the page
   // knows the user from the login response, but after a reload only the
   // session cookie can -- so this is what proves the cookie works.
-  // Compare the path exactly: a /\/checkout$/ pattern also matches
-  // /account?redirect=/checkout, i.e. before signing in has finished.
-  await expect(page).toHaveURL((url) => url.pathname === "/checkout");
+  // Compare the path exactly: a /\/orders$/ pattern also matches
+  // /account?redirect=/orders, i.e. before signing in has finished.
+  await expect(page).toHaveURL((url) => url.pathname === "/orders");
   await page.reload();
   await expectHydrated(page, errors);
   const accountButton = page.getByRole("banner").getByRole("button", { name: "Account" });
   await expect(accountButton).toBeVisible();
-  await expect(page.getByText("Sign in to check out")).toBeHidden();
+  await expect(page.getByText("Sign in to see your orders")).toBeHidden();
 
   // The account menu: My orders, and the account page (where Log out is).
   // A click elsewhere closes it -- a listener only the browser runs.

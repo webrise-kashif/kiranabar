@@ -4,8 +4,9 @@ import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { PRODUCT_INCLUDE } from "../products/product.mapper";
 import { ProductsService } from "../products/products.service";
+import { CheckoutSettingsService } from "../settings/checkout-settings.service";
 import type { CartOwner } from "./cart-owner";
-import { emptyCart, toCart } from "./cart.mapper";
+import { emptyCart, toCart, type UnpricedCart } from "./cart.mapper";
 
 const CART_INCLUDE = {
   items: {
@@ -21,11 +22,12 @@ export class CartService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly productsService: ProductsService,
+    private readonly checkoutSettings: CheckoutSettingsService,
   ) {}
 
   async getCart(owner: CartOwner): Promise<Cart> {
     const cart = await this.findExistingCart(owner);
-    return cart ? toCart(cart) : emptyCart();
+    return this.priced(cart ? toCart(cart) : emptyCart());
   }
 
   async addItem(
@@ -248,7 +250,18 @@ export class CartService {
       include: CART_INCLUDE,
     });
 
-    return toCart(cart);
+    return this.priced(toCart(cart));
+  }
+
+  /** Adds what delivery would cost right now, so the cart shows what checkout will charge. */
+  private async priced(cart: UnpricedCart): Promise<Cart> {
+    const quote = await this.checkoutSettings.quote(new Prisma.Decimal(cart.subtotal));
+    return {
+      ...cart,
+      shippingFee: quote.shippingFee.toFixed(2),
+      total: quote.total.toFixed(2),
+      freeShippingThreshold: quote.freeShippingThreshold?.toFixed(2) ?? null,
+    };
   }
 
   /**

@@ -1,23 +1,33 @@
-import type { Order, PaginatedResult } from "@kiranabar/types";
+import type { Order, PaginatedResult, PlacedOrder } from "@kiranabar/types";
 import type { CheckoutInput } from "@kiranabar/validation";
 
-/** Order calls for the signed-in shopper (the API requires an account). */
+/**
+ * Order calls for the shopper. Checkout works signed in or as a guest; a
+ * guest's order is then reached with the access token checkout returned.
+ */
 export function useOrders() {
   const apiClient = useApiClient();
   const { refreshCount } = useCart();
 
   return {
-    /** Turns the shopper's cart into an order; the API empties the cart. */
+    /** Turns the shopper's cart into an order; the API empties the cart. A guest's order carries `accessToken`. */
     placeOrder: async (input: CheckoutInput) => {
-      const order = await apiClient.post<Order>("/orders/checkout", input);
+      const order = await apiClient.post<PlacedOrder>("/orders/checkout", input);
       await refreshCount();
       return order;
     },
-    getOrder: (id: string) => apiClient.get<Order>(`/orders/${encodeURIComponent(id)}`),
+    /** `token` opens a guest's order; without it the signed-in session is used. */
+    getOrder: (id: string, token?: string) =>
+      apiClient.get<Order>(`/orders/${encodeURIComponent(id)}`, {
+        query: token ? { token } : undefined,
+      }),
     /** The shopper's own orders, newest first (the API scopes this to the caller). */
     listOrders: (page: number, pageSize = 10) =>
       apiClient.get<PaginatedResult<Order>>("/orders", { query: { page, pageSize } }),
-    /** Only allowed while the order is still PLACED; the API restores the stock. */
-    cancelOrder: (id: string) => apiClient.patch<Order>(`/orders/${encodeURIComponent(id)}/cancel`),
+    /** Only allowed until the order ships; the API restores the stock. */
+    cancelOrder: (id: string, token?: string) =>
+      apiClient.patch<Order>(`/orders/${encodeURIComponent(id)}/cancel`, undefined, {
+        query: token ? { token } : undefined,
+      }),
   };
 }

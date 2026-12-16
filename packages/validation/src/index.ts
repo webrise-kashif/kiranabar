@@ -5,5 +5,6 @@ export * from "./order";
 export * from "./pagination";
 export * from "./product";
 export * from "./review";
+export * from "./settings";
 export * from "./slide";
 export * from "./wishlist";

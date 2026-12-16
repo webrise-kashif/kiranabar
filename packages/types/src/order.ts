@@ -1,16 +1,33 @@
-export type OrderStatus = "PLACED" | "PAID" | "SHIPPED" | "DELIVERED" | "CANCELLED";
+/**
+ * Where the parcel is. Payment is tracked separately (`PaymentStatus`),
+ * because with cash on delivery an order ships before it's paid.
+ *
+ * PLACED -> CONFIRMED -> SHIPPED -> DELIVERED; PLACED/CONFIRMED -> CANCELLED;
+ * SHIPPED -> RETURNED (refused at the door or sent back).
+ */
+export type OrderStatus =
+  "PLACED" | "CONFIRMED" | "SHIPPED" | "DELIVERED" | "CANCELLED" | "RETURNED";
+
+export type PaymentMethod = "CASH_ON_DELIVERY";
+
+export type PaymentStatus = "UNPAID" | "PAID";
 
 export interface ShippingAddress {
   recipientName: string;
   line1: string;
   line2: string | null;
   city: string;
+  /** The province or territory. */
   state: string;
-  postalCode: string;
-  /** ISO 3166-1 alpha-2, e.g. "US". */
+  postalCode: string | null;
+  /** ISO 3166-1 alpha-2; always "PK" for new orders. */
   country: string;
+  /** A mobile number like "+923001234567". null only on orders placed before it was required. */
   phone: string | null;
 }
+
+/** Where the bill goes when it isn't the delivery address -- the same fields; `phone` is optional (null when not given). */
+export type BillingAddress = ShippingAddress;
 
 /** A snapshot of a purchased product (and, if selected, variant) -- independent of the live Product/ProductVariant rows. */
 export interface OrderItem {
@@ -29,10 +46,46 @@ export interface OrderItem {
 export interface Order {
   id: string;
   status: OrderStatus;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
   items: OrderItem[];
   subtotal: string;
+  /** The delivery charge at placement; "0.00" when delivery was free. */
+  shippingFee: string;
+  /** subtotal + shippingFee -- what the customer pays. */
+  total: string;
   currency: string;
+  /** Where order updates go: the account's email, or the one a guest entered. */
+  email: string;
+  /** true when placed without an account. */
+  isGuest: boolean;
   shippingAddress: ShippingAddress;
+  /** null when billing goes to the delivery address. */
+  billingAddress: BillingAddress | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/**
+ * `POST /orders/checkout`'s response. A guest also gets `accessToken`, the
+ * only way to view or cancel the order later (`?token=` on
+ * `GET /orders/:id` and `PATCH /orders/:id/cancel`) -- it's shown once and
+ * never stored in readable form.
+ */
+export interface PlacedOrder extends Order {
+  accessToken?: string;
+}
+
+/**
+ * Staff-only (`GET /orders/:id/customer-history`): the other orders sent to
+ * the same mobile number, to spot customers who refuse cash-on-delivery
+ * parcels before shipping them another.
+ */
+export interface CustomerOrderHistory {
+  phone: string | null;
+  /** Other orders to this phone, not counting the one asked about. */
+  orders: number;
+  delivered: number;
+  cancelled: number;
+  returned: number;
 }

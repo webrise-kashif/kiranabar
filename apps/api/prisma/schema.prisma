@@ -32,14 +32,27 @@ enum CollectionStatus {
   ARCHIVED
 }
 
-/// placed -> paid -> shipped -> delivered, or placed/paid -> cancelled.
-/// See docs/orders.md for the full transition rules and who may apply them.
+/// Where the parcel is -- payment is tracked separately (PaymentStatus),
+/// since a cash-on-delivery order ships before it's paid.
+/// placed -> confirmed -> shipped -> delivered; placed/confirmed ->
+/// cancelled; shipped -> returned. See docs/architecture.md's "Orders".
 enum OrderStatus {
   PLACED
-  PAID
+  CONFIRMED
   SHIPPED
   DELIVERED
   CANCELLED
+  RETURNED
+}
+
+/// Only cash on delivery today; wallets (JazzCash, Easypaisa) come later.
+enum PaymentMethod {
+  CASH_ON_DELIVERY
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
 }
 
 // -----------------------------------------------------------------------
@@ -343,28 +356,44 @@ model CartItem {
   @@map("cart_items")
 }
 
-/// Requires an account -- there is no guest checkout (see docs/orders.md).
+/// Placed by a customer (userId set) or a guest (userId null, reachable only
+/// through guestAccessTokenHash's token).
 /// Every money/identity field that must survive a later Product/Collection
 /// change is snapshotted here at placement time, never referenced live.
 model Order {
-  id     String @id @default(uuid(7))
-  userId String @map("user_id")
+  id     String  @id @default(uuid(7))
+  /// null for a guest order.
+  userId String? @map("user_id")
 
   /// Restrict, not Cascade: an order is a financial record, not a cart --
   /// deleting a user must never silently delete their order history. No
   /// user-deletion feature exists yet, but this constraint is the backstop
   /// for whenever one does.
-  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user User? @relation(fields: [userId], references: [id], onDelete: Restrict)
 
-  status OrderStatus @default(PLACED)
+  /// Snapshot of where order updates go: the account's email at placement,
+  /// or the one a guest entered.
+  email String
+
+  /// SHA-256 of the random token a guest gets once at checkout -- the only
+  /// way to view or cancel a guest order. Never set for an account's order.
+  guestAccessTokenHash String? @unique @map("guest_access_token_hash")
+
+  status        OrderStatus   @default(PLACED)
+  paymentMethod PaymentMethod @default(CASH_ON_DELIVERY) @map("payment_method")
+  paymentStatus PaymentStatus @default(UNPAID) @map("payment_status")
 
   items OrderItem[]
 
   /// Sum of item lineTotals at placement time -- not recomputed from
   /// current Product prices. See "Future order history and price
   /// snapshots" below and in docs/database.md.
-  subtotal Decimal @db.Decimal(12, 2)
-  currency String  @db.VarChar(3)
+  subtotal    Decimal @db.Decimal(12, 2)
+  /// The delivery charge at placement time (0 when free), from CheckoutSettings.
+  shippingFee Decimal @default(0) @map("shipping_fee") @db.Decimal(12, 2)
+  /// subtotal + shippingFee -- what the customer pays.
+  total       Decimal @db.Decimal(12, 2)
+  currency    String  @db.VarChar(3)
 
   // Shipping address is embedded, not a separate reusable Address model --
   // an order's address must stay exactly what it was at placement even if
@@ -374,16 +403,33 @@ model Order {
   shippingLine2         String? @map("shipping_line2")
   shippingCity          String  @map("shipping_city")
   shippingState         String  @map("shipping_state")
-  shippingPostalCode    String  @map("shipping_postal_code")
-  /// ISO 3166-1 alpha-2 (e.g. "US").
+  shippingPostalCode    String? @map("shipping_postal_code")
+  /// ISO 3166-1 alpha-2; always "PK" for new orders.
   shippingCountry       String  @map("shipping_country") @db.VarChar(2)
+  /// Normalized mobile number ("+923001234567"); required at checkout since
+  /// cash on delivery, null only on older orders. Indexed to look up a
+  /// customer's past orders by phone (guests have no account to group by).
   shippingPhone         String? @map("shipping_phone")
+
+  // Billing address, when the customer gave one different from delivery --
+  // all null means "same as the delivery address". Snapshotted like the
+  // shipping address.
+  billingName       String? @map("billing_name")
+  billingLine1      String? @map("billing_line1")
+  billingLine2      String? @map("billing_line2")
+  billingCity       String? @map("billing_city")
+  billingState      String? @map("billing_state")
+  billingPostalCode String? @map("billing_postal_code")
+  billingCountry    String? @map("billing_country") @db.VarChar(2)
+  /// Optional even when a billing address is given; normalized like shippingPhone.
+  billingPhone      String? @map("billing_phone")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([userId])
   @@index([status])
+  @@index([shippingPhone])
   @@map("orders")
 }
 
@@ -499,4 +545,20 @@ model Review {
   @@index([productId, status, createdAt])
   @@index([status, createdAt])
   @@map("reviews")
+}
+
+/// Store-wide delivery and payment settings, edited by staff. A single row
+/// (id 1), created with defaults on first read.
+model CheckoutSettings {
+  id                    Int      @id @default(1)
+  /// Charged on orders below freeShippingThreshold. Starts as a Rs 300 flat
+  /// rate (no threshold, so every order pays it).
+  shippingFee           Decimal  @default(300) @map("shipping_fee") @db.Decimal(12, 2)
+  /// Orders with a subtotal at least this ship free; null means never.
+  freeShippingThreshold Decimal? @map("free_shipping_threshold") @db.Decimal(12, 2)
+  /// Cash on delivery is refused above this order total; null means no limit.
+  cashOnDeliveryLimit   Decimal? @map("cash_on_delivery_limit") @db.Decimal(12, 2)
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  @@map("checkout_settings")
 }

@@ -60,6 +60,7 @@ describe("Reviews (e2e)", () => {
       .send({
         shippingAddress: {
           recipientName,
+          phone: "0300 1234567",
           line1: "1 Mall Road",
           city: "Lahore",
           state: "Punjab",
@@ -69,7 +70,7 @@ describe("Reviews (e2e)", () => {
       })
       .expect(201);
     if (deliver) {
-      for (const status of ["PAID", "SHIPPED", "DELIVERED"]) {
+      for (const status of ["CONFIRMED", "SHIPPED", "DELIVERED"]) {
         await api()
           .patch(`/api/v1/orders/${order.body.data.id}/status`)
           .set("Cookie", adminCookies)

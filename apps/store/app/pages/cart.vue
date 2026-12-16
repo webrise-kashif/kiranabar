@@ -134,11 +134,35 @@ async function changeQuantity(item: CartItem, event: Event) {
         </li>
       </ul>
 
-      <div class="flex items-center justify-between border-t border-gray-200 p-4">
-        <span class="text-sm font-medium text-gray-700">Subtotal</span>
-        <span data-subtotal class="text-lg font-semibold text-gray-900">{{
-          formatMoney(cart.subtotal, cart.currency)
-        }}</span>
+      <div class="border-t border-gray-200 p-4 text-sm">
+        <dl class="space-y-2">
+          <div class="flex justify-between">
+            <dt class="text-gray-600">Subtotal</dt>
+            <dd data-subtotal class="text-gray-900">
+              {{ formatMoney(cart.subtotal, cart.currency) }}
+            </dd>
+          </div>
+          <div class="flex justify-between">
+            <dt class="text-gray-600">Delivery</dt>
+            <dd data-shipping-fee class="text-gray-900">
+              {{
+                Number(cart.shippingFee) === 0
+                  ? "Free"
+                  : formatMoney(cart.shippingFee, cart.currency)
+              }}
+            </dd>
+          </div>
+          <div class="flex justify-between border-t border-gray-200 pt-2">
+            <dt class="font-medium text-gray-900">Total</dt>
+            <dd data-total class="text-lg font-semibold text-gray-900">
+              {{ formatMoney(cart.total, cart.currency) }}
+            </dd>
+          </div>
+        </dl>
+        <p v-if="cart.freeShippingThreshold" class="mt-2 text-xs text-gray-500">
+          Free delivery on orders of
+          {{ formatMoney(cart.freeShippingThreshold, cart.currency) }} or more.
+        </p>
       </div>
 
       <div class="flex justify-end border-t border-gray-200 p-4">

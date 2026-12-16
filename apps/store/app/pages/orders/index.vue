@@ -93,7 +93,7 @@ function itemCount(order: Order): string {
                 >{{ statusLabel(order.status) }}</span
               >
               <span class="font-semibold text-gray-900">{{
-                formatMoney(order.subtotal, order.currency)
+                formatMoney(order.total, order.currency)
               }}</span>
             </div>
           </NuxtLink>

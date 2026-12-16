@@ -54,8 +54,17 @@ const HOODIE_RED_M: CartItem = line({
   lineTotal: "55.00",
 });
 
-function cart(items: CartItem[], subtotal: string) {
-  return { data: { id: "cart1", items, subtotal, currency: "USD" } };
+/** Free delivery unless `delivery` says otherwise. */
+function cart(
+  items: CartItem[],
+  subtotal: string,
+  delivery: { shippingFee: string; total: string; freeShippingThreshold: string | null } = {
+    shippingFee: "0.00",
+    total: subtotal,
+    freeShippingThreshold: null,
+  },
+) {
+  return { data: { id: "cart1", items, subtotal, ...delivery, currency: "USD" } };
 }
 
 async function mountCart() {
@@ -103,10 +112,38 @@ describe("Cart page", () => {
     expect(wrapper.find("[data-subtotal]").text()).toBe("$104.98");
   });
 
-  it("shows an empty cart with a link back to the shop", async () => {
+  it("adds the delivery fee to a total, and says when delivery becomes free", async () => {
     mockFetchRoutes({
       "/cart": () =>
-        jsonResponse({ data: { id: null, items: [], subtotal: "0.00", currency: "USD" } }),
+        jsonResponse(
+          cart([line()], "49.98", {
+            shippingFee: "250.00",
+            total: "299.98",
+            freeShippingThreshold: "5000.00",
+          }),
+        ),
+    });
+
+    const wrapper = await mountCart();
+
+    expect(wrapper.find("[data-shipping-fee]").text()).toBe("$250.00");
+    expect(wrapper.find("[data-total]").text()).toBe("$299.98");
+    expect(wrapper.text()).toContain("Free delivery on orders of $5,000.00 or more.");
+  });
+
+  it("shows free delivery as Free, with no threshold note when delivery is always free", async () => {
+    mockFetchRoutes({ "/cart": () => jsonResponse(cart([line()], "49.98")) });
+
+    const wrapper = await mountCart();
+
+    expect(wrapper.find("[data-shipping-fee]").text()).toBe("Free");
+    expect(wrapper.find("[data-total]").text()).toBe("$49.98");
+    expect(wrapper.text()).not.toContain("Free delivery on orders");
+  });
+
+  it("shows an empty cart with a link back to the shop", async () => {
+    mockFetchRoutes({
+      "/cart": () => jsonResponse(cart([], "0.00")),
     });
 
     const wrapper = await mountCart();
