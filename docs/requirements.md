@@ -102,6 +102,13 @@ at endpoints ahead of time.
 - **Authentication** for both customer and admin roles, per the transport design
   in `docs/architecture.md` (httpOnly cookies for both web clients today, bearer
   tokens for the future mobile client) — one auth system, role-based access.
+- **Order confirmation email**: sent to the order's email as soon as it's
+  placed — items, delivery fee, total and cash due on delivery, what happens
+  next (a confirmation call, 3–5 working days), the delivery and billing
+  addresses, and links to view the order (a guest's carries their private
+  access token) and to track it. Sending never holds up or fails an order.
+  `EMAIL_PROVIDER` chooses SMTP (production), HTML files in
+  `apps/api/.mail/` (development), or nothing.
 - **Track your order** (Web Store, `/track-order`): anyone with an order's
   number (#1A2B3C4D) and its mobile number sees its progress (placed →
   confirmed → shipped → delivered, or cancelled/returned), items, total and
@@ -136,8 +143,8 @@ at endpoints ahead of time.
 - Online payment (cards, JazzCash, Easypaisa) — cash on delivery only for
   now; needs a merchant account or payment gateway first.
 - Linking a guest's past orders to an account they create later.
-- Sending order emails or SMS (the order's email is recorded for when this
-  is built).
+- Order emails beyond the confirmation (shipped, delivered, cancelled), and
+  SMS.
 - Discounts, coupons, promotions, or gift cards.
 - Multi-currency or multi-region pricing/tax. The store sells in one
   currency, Pakistani rupees (PKR, shown as "Rs 1,500"); `STORE_CURRENCY`

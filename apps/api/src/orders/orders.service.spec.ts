@@ -6,6 +6,8 @@ import { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CartService } from "../cart/cart.service";
 import type { PrismaService } from "../prisma/prisma.service";
+import type { AppConfigService } from "../config/app-config.service";
+import type { EmailService } from "../email/email.service";
 import type { CheckoutSettingsService } from "../settings/checkout-settings.service";
 import { OrdersService } from "./orders.service";
 
@@ -196,16 +198,20 @@ describe("OrdersService", () => {
   let prisma: ReturnType<typeof buildPrismaMock>;
   let cartService: ReturnType<typeof buildCartServiceMock>;
   let settings: ReturnType<typeof buildSettingsMock>;
+  let email: { send: ReturnType<typeof vi.fn> };
   let service: OrdersService;
 
   beforeEach(() => {
     prisma = buildPrismaMock();
     cartService = buildCartServiceMock();
     settings = buildSettingsMock();
+    email = { send: vi.fn().mockResolvedValue(undefined) };
     service = new OrdersService(
       prisma as unknown as PrismaService,
       cartService as unknown as CartService,
       settings as unknown as CheckoutSettingsService,
+      email as unknown as EmailService,
+      { storeUrl: "https://kiranabar.pk" } as AppConfigService,
     );
   });
 
@@ -339,6 +345,52 @@ describe("OrdersService", () => {
         country: "PK",
         phone: "+923217654321",
       });
+    });
+
+    it("emails the customer their confirmation once the order is placed", async () => {
+      readyToCheckOut();
+
+      await service.checkout(CUSTOMER, CHECKOUT);
+
+      expect(email.send).toHaveBeenCalledTimes(1);
+      const [message] = email.send.mock.calls[0]! as [
+        { to: string; subject: string; html: string },
+      ];
+      expect(message.to).toBe("ayesha@example.com");
+      expect(message.subject).toBe("We've received your order #ORDER1");
+      expect(message.html).toContain('href="https://kiranabar.pk/orders/order-1"');
+    });
+
+    it("gives a guest's confirmation their private order link", async () => {
+      readyToCheckOut();
+      prisma.tx.order.create.mockResolvedValue(
+        buildOrderRow({ userId: null, email: "guest@example.com", guestAccessTokenHash: "h" }),
+      );
+
+      const result = await service.checkout(
+        { guestToken: "guest-1" },
+        { ...CHECKOUT, email: "guest@example.com" },
+      );
+
+      const [message] = email.send.mock.calls[0]! as [{ to: string; html: string }];
+      expect(message.to).toBe("guest@example.com");
+      expect(message.html).toContain(`/orders/order-1?token=${result.accessToken}`);
+    });
+
+    it("still places the order when the email can't be sent", async () => {
+      readyToCheckOut();
+      email.send.mockRejectedValue(new Error("SMTP server unreachable"));
+
+      await expect(service.checkout(CUSTOMER, CHECKOUT)).resolves.toMatchObject({
+        status: "PLACED",
+      });
+    });
+
+    it("sends no email when the order isn't placed", async () => {
+      cartService.getCart.mockResolvedValue({ ...CART_WITH_ITEM, id: null, items: [] });
+
+      await expect(service.checkout(CUSTOMER, CHECKOUT)).rejects.toThrow("Cart is empty");
+      expect(email.send).not.toHaveBeenCalled();
     });
 
     it("charges the delivery fee from the store's settings, recording it and the total", async () => {

@@ -4,6 +4,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from "@nestjs/common";
 import type {
@@ -19,7 +20,11 @@ import { Prisma } from "@prisma/client";
 import type { CartOwner } from "../cart/cart-owner";
 import { CartService } from "../cart/cart.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { AppConfigService } from "../config/app-config.service";
+import { EmailService } from "../email/email.service";
 import { CheckoutSettingsService } from "../settings/checkout-settings.service";
+import { orderConfirmationEmail } from "./order-confirmation-email";
+import { formatRupees } from "./money";
 import { ORDER_INCLUDE, toOrder, toOrderTracking } from "./order.mapper";
 
 /** Who is checking out: a signed-in customer, or a guest identified by their cart's token. */
@@ -59,7 +64,11 @@ export class OrdersService {
     private readonly prisma: PrismaService,
     private readonly cartService: CartService,
     private readonly checkoutSettings: CheckoutSettingsService,
+    private readonly email: EmailService,
+    private readonly config: AppConfigService,
   ) {}
+
+  private readonly logger = new Logger(OrdersService.name);
 
   async checkout(shopper: Shopper, input: CheckoutInput): Promise<PlacedOrder> {
     const owner: CartOwner =
@@ -206,7 +215,24 @@ export class OrdersService {
       return createdOrder;
     });
 
-    return accessToken ? { ...toOrder(order), accessToken } : toOrder(order);
+    const placed = toOrder(order);
+    // Sent once the order is safely saved, without holding up the response;
+    // a mail problem is logged, never turned into a failed order.
+    void this.sendConfirmation(placed, accessToken);
+
+    return accessToken ? { ...placed, accessToken } : placed;
+  }
+
+  private async sendConfirmation(order: Order, accessToken: string | undefined): Promise<void> {
+    try {
+      await this.email.send(
+        orderConfirmationEmail(order, { storeUrl: this.config.storeUrl, accessToken }),
+      );
+    } catch (error) {
+      this.logger.error(
+        `Couldn't send the confirmation email for order ${order.id}: ${String(error)}`,
+      );
+    }
   }
 
   /**
@@ -468,19 +494,6 @@ function canAccess(
     return timingSafeEqual(given, Buffer.from(order.guestAccessTokenHash, "hex"));
   }
   return viewer.isStaff || order.userId === viewer.userId;
-}
-
-/** "Rs 1,500" -- the way the store shows prices. */
-function formatRupees(amount: Prisma.Decimal): string {
-  const value = amount.toNumber();
-  return new Intl.NumberFormat("en-PK", {
-    style: "currency",
-    currency: "PKR",
-    minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
-    maximumFractionDigits: 2,
-  })
-    .format(value)
-    .replace(/\u00a0/g, " "); // Intl puts a no-break space after "Rs"; messages are plain text.
 }
 
 function assertWithinCashOnDeliveryLimit(

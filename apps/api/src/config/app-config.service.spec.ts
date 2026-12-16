@@ -15,6 +15,10 @@ function buildService(overrides: Partial<Env> = {}): AppConfigService {
     AUTH_JWT_REFRESH_TTL: "30d",
     STORAGE_PROVIDER: "none",
     STORAGE_FORCE_PATH_STYLE: false,
+    EMAIL_PROVIDER: "none",
+    SMTP_PORT: 587,
+    SMTP_SECURE: false,
+    STORE_URL: "http://localhost:3001",
     ...overrides,
   };
 
@@ -81,6 +85,37 @@ describe("AppConfigService", () => {
       endpoint: "http://localhost:7070",
       forcePathStyle: true,
       publicUrl: "http://localhost:7070/kiranabar-images",
+    });
+  });
+
+  it("reports email as switched off by default, with the store's address for links", () => {
+    const service = buildService();
+
+    expect(service.email).toEqual({ provider: "none" });
+    expect(service.storeUrl).toBe("http://localhost:3001");
+  });
+
+  it("exposes log-to-files email, and a complete SMTP configuration", () => {
+    expect(buildService({ EMAIL_PROVIDER: "log" }).email).toEqual({ provider: "log" });
+
+    const smtp = buildService({
+      EMAIL_PROVIDER: "smtp",
+      EMAIL_FROM: "Kiranabar <kiranabarofficial@gmail.com>",
+      SMTP_HOST: "smtp.gmail.com",
+      SMTP_PORT: 465,
+      SMTP_SECURE: true,
+      SMTP_USER: "kiranabarofficial@gmail.com",
+      SMTP_PASS: "app-password",
+    });
+
+    expect(smtp.email).toEqual({
+      provider: "smtp",
+      from: "Kiranabar <kiranabarofficial@gmail.com>",
+      host: "smtp.gmail.com",
+      port: 465,
+      secure: true,
+      user: "kiranabarofficial@gmail.com",
+      pass: "app-password",
     });
   });
 });

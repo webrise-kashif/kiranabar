@@ -276,7 +276,9 @@ cancel or mark returned with restock, a phone number's order history — see
 `docs/architecture.md`'s "Orders: checkout, price snapshots, and the one
 intentional exception" and its "Admin order management" subsection) are
 implemented; see `docs/api-contract.md`'s "What exists today" for the full
-endpoint list. Online payment (JazzCash, Easypaisa, cards) is not. Image **upload** is
+endpoint list. Order confirmation emails are sent (see `docs/architecture.md`'s
+"Customer emails"); other order emails and online payment (JazzCash,
+Easypaisa, cards) are not. Image **upload** is
 implemented (`POST /uploads/images`, to an S3-compatible bucket — see
 `docs/architecture.md`'s "Image uploads and storage"). Do not add
 business features without an explicit request — see `docs/requirements.md`

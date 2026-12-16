@@ -3,10 +3,11 @@ import { Test } from "@nestjs/testing";
 import cookieParser from "cookie-parser";
 import { ZodValidationPipe } from "nestjs-zod";
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppModule } from "../src/app.module";
 import { HttpExceptionFilter } from "../src/common/filters/http-exception.filter";
 import { ResponseEnvelopeInterceptor } from "../src/common/interceptors/response-envelope.interceptor";
+import { EmailService } from "../src/email/email.service";
 import { PrismaService } from "../src/prisma/prisma.service";
 
 // Cash on delivery, guest checkout, delivery settings and the admin's
@@ -404,6 +405,23 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
           billingAddress: { ...billing, city: "" },
         })
         .expect(400);
+    });
+
+    it("emails the guest a confirmation carrying their private order link", async () => {
+      const send = vi.spyOn(app.get(EmailService), "send");
+      try {
+        const order = await guestOrder(1);
+        const reference = `#${order.id.replaceAll("-", "").slice(-8).toUpperCase()}`;
+
+        await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+        const [message] = send.mock.calls[0]!;
+        expect(message.to).toBe(guestEmail);
+        expect(message.subject).toBe(`We've received your order ${reference}`);
+        expect(message.html).toContain(`/orders/${order.id}?token=${order.accessToken}`);
+        expect(message.text).toContain("Cash on delivery");
+      } finally {
+        send.mockRestore();
+      }
     });
 
     it("shows the guest's order only with its token", async () => {
