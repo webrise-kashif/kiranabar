@@ -87,4 +87,42 @@ describe("validateEnv", () => {
       );
     });
   });
+
+  describe("email", () => {
+    it("sends nothing by default, and links emails to the local store", () => {
+      const result = validateEnv(baseEnv);
+
+      expect(result.EMAIL_PROVIDER).toBe("none");
+      expect(result.STORE_URL).toBe("http://localhost:3001");
+    });
+
+    it("accepts an SMTP server, with port 587 and STARTTLS by default", () => {
+      const result = validateEnv({
+        ...baseEnv,
+        EMAIL_PROVIDER: "smtp",
+        EMAIL_FROM: "Kiranabar <kiranabarofficial@gmail.com>",
+        SMTP_HOST: "smtp.gmail.com",
+        SMTP_USER: "kiranabarofficial@gmail.com",
+        SMTP_PASS: "app-password",
+        STORE_URL: "https://kiranabar.pk/",
+      });
+
+      expect(result).toMatchObject({
+        EMAIL_PROVIDER: "smtp",
+        SMTP_PORT: 587,
+        SMTP_SECURE: false,
+        STORE_URL: "https://kiranabar.pk",
+      });
+    });
+
+    it("throws at startup, naming what's missing, when SMTP is chosen but incomplete", () => {
+      expect(() => validateEnv({ ...baseEnv, EMAIL_PROVIDER: "smtp" })).toThrow(
+        /SMTP_HOST is required when EMAIL_PROVIDER=smtp[\s\S]*EMAIL_FROM is required when EMAIL_PROVIDER=smtp/,
+      );
+    });
+
+    it("rejects an unknown provider", () => {
+      expect(() => validateEnv({ ...baseEnv, EMAIL_PROVIDER: "carrier-pigeon" })).toThrow();
+    });
+  });
 });

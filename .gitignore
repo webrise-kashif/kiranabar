@@ -21,6 +21,9 @@ apps/api/prisma/*.db
 # Local image storage (`pnpm --filter @kiranabar/api storage:dev`)
 apps/api/.storage/
 
+# Emails saved by EMAIL_PROVIDER=log
+apps/api/.mail/
+
 # Testing / coverage
 coverage/
 *.tsbuildinfo

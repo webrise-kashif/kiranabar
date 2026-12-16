@@ -1,0 +1,162 @@
+import type { Order } from "@kiranabar/types";
+import { describe, expect, it } from "vitest";
+import { orderConfirmationEmail } from "./order-confirmation-email";
+
+const ORDER: Order = {
+  id: "01a1b2c3-0000-7000-8000-00001a2b3c4d",
+  status: "PLACED",
+  paymentMethod: "CASH_ON_DELIVERY",
+  paymentStatus: "UNPAID",
+  items: [
+    {
+      productId: "p1",
+      productName: "Gold Bangle",
+      productSku: "BANGLE-1",
+      variantId: null,
+      variantSku: null,
+      variantAttributes: null,
+      unitPrice: "1200.00",
+      quantity: 2,
+      lineTotal: "2400.00",
+    },
+    {
+      productId: "p2",
+      productName: "Hoodie",
+      productSku: "HOODIE-1",
+      variantId: "v1",
+      variantSku: "HOODIE-1-RED-M",
+      variantAttributes: { color: "Red", size: "M" },
+      unitPrice: "1850.50",
+      quantity: 1,
+      lineTotal: "1850.50",
+    },
+  ],
+  subtotal: "4250.50",
+  shippingFee: "300.00",
+  total: "4550.50",
+  currency: "PKR",
+  email: "ayesha@example.com",
+  isGuest: false,
+  shippingAddress: {
+    recipientName: "Ayesha Khan",
+    line1: "House 12, Street 4, Gulberg III",
+    line2: "Near Liberty Market",
+    city: "Lahore",
+    state: "Punjab",
+    postalCode: "54000",
+    country: "PK",
+    phone: "+923001234567",
+  },
+  billingAddress: null,
+  createdAt: "2026-12-16T10:00:00.000Z",
+  updatedAt: "2026-12-16T10:00:00.000Z",
+};
+
+const STORE = "https://kiranabar.pk";
+
+describe("orderConfirmationEmail", () => {
+  it("goes to the order's email, naming the order", () => {
+    const email = orderConfirmationEmail(ORDER, { storeUrl: STORE });
+
+    expect(email.to).toBe("ayesha@example.com");
+    expect(email.subject).toBe("We've received your order #1A2B3C4D");
+  });
+
+  it("thanks the customer and says what happens next", () => {
+    const { html, text } = orderConfirmationEmail(ORDER, { storeUrl: STORE });
+
+    for (const body of [html, text]) {
+      expect(body).toContain("Thank you for your order, Ayesha Khan!");
+      expect(body).toContain("We'll call you on +92 300 1234567 to confirm your order");
+      expect(body).toContain("3–5 working days");
+    }
+  });
+
+  it("lists the items and the money: subtotal, delivery, total and cash due", () => {
+    const { html, text } = orderConfirmationEmail(ORDER, { storeUrl: STORE });
+
+    for (const body of [html, text]) {
+      expect(body).toContain("Gold Bangle × 2");
+      expect(body).toContain("Hoodie (Color: Red · Size: M) × 1");
+      expect(body).toContain("Rs 2,400");
+      expect(body).toContain("Rs 1,850.50");
+      expect(body).toContain("Rs 4,250.50");
+      expect(body).toContain("Rs 300");
+      expect(body).toContain("Rs 4,550.50");
+      expect(body).toContain(
+        "Cash on delivery: please have Rs 4,550.50 ready when your order arrives.",
+      );
+    }
+  });
+
+  it("says Free when delivery cost nothing", () => {
+    const { html } = orderConfirmationEmail(
+      { ...ORDER, shippingFee: "0.00", total: "4250.50" },
+      { storeUrl: STORE },
+    );
+
+    expect(html).toMatch(/Delivery<\/td>\s*<td[^>]*>Free<\/td>/);
+  });
+
+  it("shows where it's going, and a separate billing address when there is one", () => {
+    const plain = orderConfirmationEmail(ORDER, { storeUrl: STORE });
+    expect(plain.html).toContain("House 12, Street 4, Gulberg III");
+    expect(plain.html).toContain("Lahore, Punjab 54000");
+    expect(plain.html).not.toContain("Billing address");
+
+    const billed = orderConfirmationEmail(
+      {
+        ...ORDER,
+        billingAddress: {
+          recipientName: "Khan Traders",
+          line1: "Office 5, Blue Area",
+          line2: null,
+          city: "Islamabad",
+          state: "Islamabad Capital Territory",
+          postalCode: null,
+          country: "PK",
+          phone: null,
+        },
+      },
+      { storeUrl: STORE },
+    );
+    expect(billed.html).toContain("Billing address");
+    expect(billed.html).toContain("Khan Traders");
+    expect(billed.text).toContain("Office 5, Blue Area");
+  });
+
+  it("links to the order and to tracking -- a guest's link carries their access token", () => {
+    const account = orderConfirmationEmail(ORDER, { storeUrl: STORE });
+    expect(account.html).toContain(`href="${STORE}/orders/${ORDER.id}"`);
+    expect(account.html).toContain(`href="${STORE}/track-order?order=%231A2B3C4D"`);
+
+    const guest = orderConfirmationEmail(
+      { ...ORDER, isGuest: true },
+      { storeUrl: STORE, accessToken: "tok123" },
+    );
+    expect(guest.html).toContain(`href="${STORE}/orders/${ORDER.id}?token=tok123"`);
+    expect(guest.text).toContain(`${STORE}/orders/${ORDER.id}?token=tok123`);
+  });
+
+  it("ends with how to reach the store", () => {
+    const { html, text } = orderConfirmationEmail(ORDER, { storeUrl: STORE });
+
+    expect(html).toContain('href="https://wa.me/923344695252"');
+    expect(html).toContain("kiranabarofficial@gmail.com");
+    expect(text).toContain("+92 334 4695252");
+    expect(html).toContain(`href="${STORE}/policies/returns"`);
+  });
+
+  it("escapes what customers typed, so it can't add HTML to the email", () => {
+    const { html } = orderConfirmationEmail(
+      {
+        ...ORDER,
+        shippingAddress: { ...ORDER.shippingAddress, recipientName: '<img src=x onerror="x">' },
+      },
+      { storeUrl: STORE },
+    );
+
+    expect(html).not.toContain("<img src=x");
+    expect(html).toContain("&lt;img src=x onerror=&quot;x&quot;&gt;");
+  });
+});

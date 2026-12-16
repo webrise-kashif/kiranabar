@@ -16,6 +16,19 @@ export type StorageConfig =
       publicUrl: string;
     };
 
+export type EmailConfig =
+  | { provider: "none" }
+  | { provider: "log" }
+  | {
+      provider: "smtp";
+      from: string;
+      host: string;
+      port: number;
+      secure: boolean;
+      user: string | undefined;
+      pass: string | undefined;
+    };
+
 /**
  * Typed facade over @nestjs/config's ConfigService so the rest of the app
  * never reads `process.env` or an untyped string key directly.
@@ -86,5 +99,29 @@ export class AppConfigService {
       forcePathStyle: get("STORAGE_FORCE_PATH_STYLE"),
       publicUrl: get("STORAGE_PUBLIC_URL")!,
     };
+  }
+
+  /** Customer emails. env.schema.ts guarantees the host and sender are set for "smtp". */
+  get email(): EmailConfig {
+    const get = <K extends keyof Env>(key: K): Env[K] =>
+      this.configService.get(key, { infer: true });
+    const provider = get("EMAIL_PROVIDER");
+    if (provider !== "smtp") {
+      return { provider };
+    }
+    return {
+      provider,
+      from: get("EMAIL_FROM")!,
+      host: get("SMTP_HOST")!,
+      port: get("SMTP_PORT"),
+      secure: get("SMTP_SECURE"),
+      user: get("SMTP_USER"),
+      pass: get("SMTP_PASS"),
+    };
+  }
+
+  /** The store's public address (no trailing slash), for links in emails. */
+  get storeUrl(): string {
+    return this.configService.get("STORE_URL", { infer: true });
   }
 }

@@ -497,6 +497,30 @@ history":
   refusing cash-on-delivery parcels. It groups by phone, not by account,
   because guests have no account; `shippingPhone` is indexed for it.
 
+## Customer emails
+
+**Implemented** for order confirmations. `EmailService`
+(`apps/api/src/email/`) sends through whichever provider `EMAIL_PROVIDER`
+picks: `smtp` (any SMTP server, via `nodemailer` -- Gmail with an app
+password, or a transactional service such as Brevo or Resend), `log` (each
+email saved as an HTML file under `apps/api/.mail/`, to open in a browser
+during development), or `none` (the default, and what the test suites run
+with). The provider is checked at startup like image storage's:
+`EMAIL_PROVIDER=smtp` without `SMTP_HOST` and `EMAIL_FROM` fails fast.
+
+- **The confirmation is sent after checkout's transaction commits**, and
+  without awaiting it: the response doesn't wait on a mail server, and a
+  sending failure is logged, never turned into a failed order.
+- **A guest's email carries their access token** in its "View your order"
+  link -- the token is otherwise shown only once, in checkout's response, so
+  the email is how a guest keeps it.
+- **Templates are plain functions** (`order-confirmation-email.ts`) returning
+  `{ to, subject, html, text }`: tables with inline styles (mail apps ignore
+  stylesheets), a plain-text version alongside, and everything a customer
+  typed passed through `escapeHtml`. Links use `STORE_URL`. The store's
+  contact details live in `apps/api/src/email/store-details.ts`, mirroring
+  the Web Store's `app/utils/store-info.ts`.
+
 ## Shared packages
 
 | Package                 | Contains                                                   | Must never contain                                                                                                             |

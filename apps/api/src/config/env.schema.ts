@@ -14,6 +14,9 @@ const S3_REQUIRED = [
   "STORAGE_PUBLIC_URL",
 ] as const;
 
+/** Required once EMAIL_PROVIDER=smtp; a login is optional (some relays need none). */
+const SMTP_REQUIRED = ["SMTP_HOST", "EMAIL_FROM"] as const;
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -62,18 +65,33 @@ const envSchema = z
     // Where browsers read uploaded files: the bucket's public URL or a CDN in
     // front of it. An uploaded object's URL is this + "/" + its key.
     STORAGE_PUBLIC_URL: httpUrl.optional(),
+
+    // Emails to customers (order confirmations). "none" sends nothing; "log"
+    // saves each one as an HTML file under apps/api/.mail/ (development);
+    // "smtp" sends through any SMTP server -- Gmail with an app password,
+    // Brevo, Resend, ...
+    EMAIL_PROVIDER: z.enum(["none", "log", "smtp"]).default("none"),
+    // The sender, e.g. "Kiranabar <kiranabarofficial@gmail.com>".
+    EMAIL_FROM: z.string().min(1).optional(),
+    SMTP_HOST: z.string().min(1).optional(),
+    // 587 with STARTTLS (SMTP_SECURE=false), or 465 with SMTP_SECURE=true.
+    SMTP_PORT: z.coerce.number().int().positive().default(587),
+    SMTP_SECURE: z.stringbool().default(false),
+    SMTP_USER: z.string().min(1).optional(),
+    SMTP_PASS: z.string().min(1).optional(),
+    // The store's public address, for links in emails.
+    STORE_URL: httpUrl.default("http://localhost:3001"),
   })
   .superRefine((env, ctx) => {
-    if (env.STORAGE_PROVIDER !== "s3") return;
-    for (const key of S3_REQUIRED) {
-      if (env[key] === undefined) {
-        ctx.addIssue({
-          code: "custom",
-          path: [key],
-          message: `${key} is required when STORAGE_PROVIDER=s3`,
-        });
+    const require = (keys: readonly (keyof typeof env)[], when: string) => {
+      for (const key of keys) {
+        if (env[key] === undefined) {
+          ctx.addIssue({ code: "custom", path: [key], message: `${key} is required when ${when}` });
+        }
       }
-    }
+    };
+    if (env.STORAGE_PROVIDER === "s3") require(S3_REQUIRED, "STORAGE_PROVIDER=s3");
+    if (env.EMAIL_PROVIDER === "smtp") require(SMTP_REQUIRED, "EMAIL_PROVIDER=smtp");
   });
 
 export type Env = z.infer<typeof envSchema>;
