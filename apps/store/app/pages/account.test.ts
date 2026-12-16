@@ -1,9 +1,10 @@
-import type { PublicUser } from "@kiranabar/types";
+import type { Order, PaginatedResult, PublicUser } from "@kiranabar/types";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
 import { flushPromises, type VueWrapper } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { clearNuxtData, useRouter, useState } from "#imports";
-import { jsonResponse, mockFetchRoutes } from "../test/mock-fetch";
+import { jsonResponse, mockFetchRoutes, requestedUrls } from "../test/mock-fetch";
+import { formatMoney } from "../utils/money";
 import AccountPage from "./account.vue";
 
 const USER: PublicUser = {
@@ -21,17 +22,60 @@ const SIGNED_IN = () => jsonResponse({ data: { user: USER } });
 const NO_REFRESH = () =>
   jsonResponse({ error: { code: "UNAUTHORIZED", message: "No session" } }, 401);
 
+function order(overrides: Partial<Order> = {}): Order {
+  return {
+    id: "01a1b2c3-0000-7000-8000-00000000abcd",
+    status: "SHIPPED",
+    paymentMethod: "CASH_ON_DELIVERY",
+    paymentStatus: "UNPAID",
+    items: [],
+    subtotal: "1850.00",
+    shippingFee: "300.00",
+    total: "2150.00",
+    currency: "PKR",
+    email: "jane@example.com",
+    isGuest: false,
+    shippingAddress: {
+      recipientName: "Jane Doe",
+      line1: "12 Mall Road",
+      line2: null,
+      city: "Lahore",
+      state: "Punjab",
+      postalCode: null,
+      country: "PK",
+      phone: "+923001234567",
+    },
+    billingAddress: null,
+    createdAt: "2026-01-15T12:00:00.000Z",
+    updatedAt: "2026-01-15T12:00:00.000Z",
+    ...overrides,
+  };
+}
+
+const ordersPage = (items: Order[]): { data: PaginatedResult<Order> } => ({
+  data: { items, total: items.length, page: 1, pageSize: 3 },
+});
+const NO_ORDERS = () => jsonResponse(ordersPage([]));
+
+/** The Sign in / Create account tab. */
+function tab(wrapper: VueWrapper, name: string) {
+  const match = wrapper.findAll("[role=tab]").find((candidate) => candidate.text() === name);
+  if (!match) throw new Error(`No "${name}" tab`);
+  return match;
+}
+
 async function mountAccount(path = "/account") {
   const wrapper = await mountSuspended(AccountPage, { route: path });
   await flushPromises();
   return wrapper;
 }
 
-/** The input inside the <label> whose text starts with `label`. */
+/** The input the <label> whose text starts with `label` belongs to (inside it, or by `for`). */
 function field(wrapper: VueWrapper, label: string) {
   const match = wrapper.findAll("label").find((candidate) => candidate.text().startsWith(label));
   if (!match) throw new Error(`No field labelled "${label}"`);
-  return match.find("input");
+  const target = match.attributes("for");
+  return target ? wrapper.get(`#${target}`) : match.find("input");
 }
 
 async function submit(wrapper: VueWrapper, email: string, password: string) {
@@ -49,17 +93,47 @@ describe("Account page", () => {
   });
 
   describe("signed out", () => {
-    it("shows a sign-in form, with a switch to create an account", async () => {
+    it("shows a sign-in form, with tabs to switch to creating an account", async () => {
       mockFetchRoutes({ "/auth/me": SIGNED_OUT, "/auth/refresh": NO_REFRESH });
       const wrapper = await mountAccount();
 
       expect(wrapper.find("h1").text()).toBe("Sign in");
+      expect(tab(wrapper, "Sign in").attributes("aria-selected")).toBe("true");
+      expect(tab(wrapper, "Create account").attributes("aria-selected")).toBe("false");
       expect(wrapper.find("button[type=submit]").text()).toBe("Sign in");
 
-      await wrapper.find("button[data-switch-mode]").trigger("click");
+      await tab(wrapper, "Create account").trigger("click");
 
       expect(wrapper.find("h1").text()).toBe("Create an account");
+      expect(tab(wrapper, "Create account").attributes("aria-selected")).toBe("true");
       expect(wrapper.find("button[type=submit]").text()).toBe("Create account");
+    });
+
+    it("says what an account is for", async () => {
+      mockFetchRoutes({ "/auth/me": SIGNED_OUT, "/auth/refresh": NO_REFRESH });
+      const wrapper = await mountAccount();
+
+      const reasons = wrapper.findAll("[data-account-benefits] li").map((item) => item.text());
+      expect(reasons).toEqual([
+        "Track your orders and their delivery",
+        "Keep your wishlist on every device",
+        "Review the products you've bought",
+      ]);
+    });
+
+    it("lets the shopper see the password they're typing", async () => {
+      mockFetchRoutes({ "/auth/me": SIGNED_OUT, "/auth/refresh": NO_REFRESH });
+      const wrapper = await mountAccount();
+      const toggle = wrapper.get("button[aria-controls=account-password]");
+
+      expect(field(wrapper, "Password").attributes("type")).toBe("password");
+      expect(toggle.text()).toBe("Show");
+
+      await toggle.trigger("click");
+
+      expect(field(wrapper, "Password").attributes("type")).toBe("text");
+      expect(toggle.text()).toBe("Hide");
+      expect(toggle.attributes("aria-pressed")).toBe("true");
     });
 
     it("signs in (email normalized) and then shows the account", async () => {
@@ -71,13 +145,14 @@ describe("Account page", () => {
           body = JSON.parse(init?.body as string);
           return jsonResponse({ data: { user: USER } });
         },
+        "/orders": NO_ORDERS,
       });
       const wrapper = await mountAccount();
 
       await submit(wrapper, "  Jane@Example.com ", "correct horse");
 
       expect(body).toEqual({ email: "jane@example.com", password: "correct horse" });
-      expect(wrapper.find("h1").text()).toBe("Your account");
+      expect(wrapper.find("h1").text()).toBe("My account");
       expect(wrapper.text()).toContain("jane@example.com");
     });
 
@@ -122,9 +197,10 @@ describe("Account page", () => {
           body = JSON.parse(init?.body as string);
           return jsonResponse({ data: { user: USER } }, 201);
         },
+        "/orders": NO_ORDERS,
       });
       const wrapper = await mountAccount();
-      await wrapper.find("button[data-switch-mode]").trigger("click");
+      await tab(wrapper, "Create account").trigger("click");
 
       await submit(wrapper, "jane@example.com", "short");
       expect(wrapper.text()).toContain("Password must be at least 8 characters");
@@ -134,7 +210,7 @@ describe("Account page", () => {
 
       await submit(wrapper, "jane@example.com", "correct horse battery");
       expect(body).toEqual({ email: "jane@example.com", password: "correct horse battery" });
-      expect(wrapper.find("h1").text()).toBe("Your account");
+      expect(wrapper.find("h1").text()).toBe("My account");
     });
 
     it("shows the API's message when the email is already registered", async () => {
@@ -148,7 +224,7 @@ describe("Account page", () => {
           ),
       });
       const wrapper = await mountAccount();
-      await wrapper.find("button[data-switch-mode]").trigger("click");
+      await tab(wrapper, "Create account").trigger("click");
 
       await submit(wrapper, "jane@example.com", "correct horse battery");
 
@@ -157,10 +233,11 @@ describe("Account page", () => {
   });
 
   describe("signed in", () => {
-    it("shows the account details, a link to orders, and logs out", async () => {
+    it("shows the account details, and logs out", async () => {
       let loggedOut = false;
       mockFetchRoutes({
         "/auth/me": SIGNED_IN,
+        "/orders": NO_ORDERS,
         "/auth/logout": () => {
           loggedOut = true;
           return jsonResponse({ data: { success: true } });
@@ -168,16 +245,84 @@ describe("Account page", () => {
       });
       const wrapper = await mountAccount();
 
-      expect(wrapper.find("h1").text()).toBe("Your account");
+      expect(wrapper.find("h1").text()).toBe("My account");
       expect(wrapper.text()).toContain("jane@example.com");
       expect(wrapper.text()).toContain("Customer since Jan 15, 2026");
-      expect(wrapper.find("a[href='/orders']").text()).toBe("My orders");
 
       await wrapper.find("button[data-log-out]").trigger("click");
       await flushPromises();
 
       expect(loggedOut).toBe(true);
       expect(wrapper.find("h1").text()).toBe("Sign in");
+    });
+
+    it("lists the three most recent orders, each linking to its details", async () => {
+      const fetchMock = mockFetchRoutes({
+        "/auth/me": SIGNED_IN,
+        "/orders": () =>
+          jsonResponse(
+            ordersPage([
+              order(),
+              order({
+                id: "01a1b2c3-0000-7000-8000-0000000000ff",
+                status: "DELIVERED",
+                total: "4800.00",
+              }),
+            ]),
+          ),
+      });
+
+      const wrapper = await mountAccount();
+
+      const query = requestedUrls(fetchMock, "/orders")[0]?.searchParams;
+      expect(query?.get("page")).toBe("1");
+      expect(query?.get("pageSize")).toBe("3");
+      const rows = wrapper.findAll("[data-recent-order]");
+      expect(rows).toHaveLength(2);
+      expect(rows[0]!.attributes("href")).toBe("/orders/01a1b2c3-0000-7000-8000-00000000abcd");
+      expect(rows[0]!.text()).toContain("#0000ABCD");
+      expect(rows[0]!.text()).toContain("Jan 15, 2026");
+      expect(rows[0]!.text()).toContain("Shipped");
+      expect(rows[0]!.text()).toContain(formatMoney("2150.00", "PKR"));
+      expect(rows[1]!.text()).toContain("Delivered");
+      expect(wrapper.get("a[data-all-orders]").attributes("href")).toBe("/orders");
+    });
+
+    it("invites a shopper with no orders yet to start shopping", async () => {
+      mockFetchRoutes({ "/auth/me": SIGNED_IN, "/orders": NO_ORDERS });
+
+      const wrapper = await mountAccount();
+
+      expect(wrapper.text()).toContain("You haven't placed any orders yet.");
+      expect(wrapper.get("a[data-start-shopping]").attributes("href")).toBe("/products");
+      expect(wrapper.find("[data-recent-order]").exists()).toBe(false);
+    });
+
+    it("says so when recent orders can't be loaded, keeping the rest of the page", async () => {
+      mockFetchRoutes({
+        "/auth/me": SIGNED_IN,
+        "/orders": () => jsonResponse({ error: { code: "INTERNAL", message: "boom" } }, 500),
+      });
+
+      const wrapper = await mountAccount();
+
+      expect(wrapper.find("[role=alert]").text()).toBe("We couldn't load your recent orders.");
+      expect(wrapper.find("h1").text()).toBe("My account");
+    });
+
+    it("links to orders and the wishlist", async () => {
+      mockFetchRoutes({ "/auth/me": SIGNED_IN, "/orders": NO_ORDERS });
+
+      const wrapper = await mountAccount();
+
+      const links = wrapper
+        .findAll("[data-account-links] a")
+        .map((link) => [link.find("[data-link-title]").text(), link.attributes("href")]);
+      expect(links).toEqual([
+        ["My orders", "/orders"],
+        ["Wishlist", "/wishlist"],
+        ["Continue shopping", "/products"],
+      ]);
     });
   });
 
@@ -187,6 +332,7 @@ describe("Account page", () => {
         "/auth/me": SIGNED_OUT,
         "/auth/refresh": NO_REFRESH,
         "/auth/login": () => jsonResponse({ data: { user: USER } }),
+        "/orders": NO_ORDERS,
       });
     }
 
@@ -208,7 +354,7 @@ describe("Account page", () => {
         await submit(wrapper, "jane@example.com", "correct horse");
 
         expect(useRouter().currentRoute.value.path).toBe("/account");
-        expect(wrapper.find("h1").text()).toBe("Your account");
+        expect(wrapper.find("h1").text()).toBe("My account");
       },
     );
   });
