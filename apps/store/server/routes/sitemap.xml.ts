@@ -1,4 +1,4 @@
-import type { Collection, PaginatedResult, Product } from "@kiranabar/types";
+import type { Collection, Product } from "@kiranabar/types";
 
 /** The store's written pages: help, policies and about. */
 const INFO_PAGES = [
@@ -12,9 +12,6 @@ const INFO_PAGES = [
   "/policies/terms",
 ];
 
-/** The API's largest page; the sitemap walks every page of products. */
-const PAGE_SIZE = 100;
-
 /**
  * Every page worth finding in search: the home page, the catalog, the help
  * and policy pages, each collection, and each product on sale (the API only lists ACTIVE products to the public). Built
@@ -24,21 +21,9 @@ export default defineEventHandler(async (event) => {
   const { siteUrl, apiBaseUrl } = useRuntimeConfig(event).public;
   const at = (path: string) => `${siteUrl.replace(/\/+$/, "")}${path}`;
 
-  /** Every item of a public list, walking its pages. */
-  async function all<T>(path: string): Promise<T[]> {
-    const items: T[] = [];
-    for (let page = 1; ; page++) {
-      const { data } = await $fetch<{ data: PaginatedResult<T> }>(`${apiBaseUrl}${path}`, {
-        query: { page, pageSize: PAGE_SIZE },
-      });
-      items.push(...data.items);
-      if (page * PAGE_SIZE >= data.total || data.items.length === 0) return items;
-    }
-  }
-
   const [products, collections] = await Promise.all([
-    all<Product>("/products"),
-    all<Collection>("/collections"),
+    fetchAll<Product>(apiBaseUrl, "/products"),
+    fetchAll<Collection>(apiBaseUrl, "/collections"),
   ]);
 
   setHeader(event, "content-type", "application/xml; charset=utf-8");

@@ -22,6 +22,14 @@ if (import.meta.server && product.value === null) {
   setResponseStatus(useRequestEvent()!, 404);
 }
 
+// The store's delivery fee, for Google's product data (delivery costs in
+// search results). Public, so it's fetched while rendering on the server;
+// without it the data just leaves delivery out.
+const { getCheckoutSettings } = useCheckoutSettings();
+const { data: checkoutSettings } = await useAsyncData("checkout-settings", () =>
+  getCheckoutSettings().catch(() => null),
+);
+
 const { siteUrl: publicSite } = useRuntimeConfig().public;
 const productUrl = computed(() =>
   product.value ? siteUrl(publicSite, `/products/${product.value.slug}`) : undefined,
@@ -40,7 +48,13 @@ useHead({
   meta: () => (product.value ? [{ property: "og:type", content: "product" }] : []),
   script: () =>
     product.value && productUrl.value
-      ? [jsonLdScript(productJsonLd(product.value, productUrl.value))]
+      ? [
+          jsonLdScript(
+            productJsonLd(product.value, productUrl.value, {
+              shippingFee: checkoutSettings.value?.shippingFee ?? null,
+            }),
+          ),
+        ]
       : [],
 });
 

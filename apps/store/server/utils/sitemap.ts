@@ -8,7 +8,7 @@ export interface SitemapEntry {
   lastmod?: string;
 }
 
-function escapeXml(text: string): string {
+export function escapeXml(text: string): string {
   return text
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")

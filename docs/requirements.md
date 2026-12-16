@@ -146,7 +146,10 @@ at endpoints ahead of time.
   Each page has one canonical address (a product found by id redirects to
   its slug), a missing product is a real 404, shoppers' private pages are
   `noindex`, and `/robots.txt` and a live `/sitemap.xml` guide crawlers.
-  `NUXT_PUBLIC_SITE_URL` sets the public address they use.
+  `NUXT_PUBLIC_SITE_URL` sets the public address they use. Product data
+  also carries delivery (the current fee, Pakistan, 3–5 working days) and
+  the 7-day returns policy, and `/merchant-feed.xml` lists every product on
+  sale (variants as grouped items) for Google Merchant Center / Shopping.
 - **Pagination** on every list endpoint (products, orders, customers), using the
   shared `paginationQuerySchema` in `@kiranabar/validation`.
 

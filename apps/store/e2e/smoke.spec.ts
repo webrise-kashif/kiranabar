@@ -528,6 +528,26 @@ test("search engines get a title, description, preview and product data in a pro
         availability: "https://schema.org/InStock",
       },
     });
+    // Delivery at the store's current fee, and the returns policy, for Google's listings.
+    const { data: settings } = (await (
+      await request.get(`${API_URL}/settings/checkout`)
+    ).json()) as { data: { shippingFee: string } };
+    expect(JSON.parse(ld![1]!).offers).toMatchObject({
+      shippingDetails: {
+        shippingRate: { value: settings.shippingFee, currency: "PKR" },
+        shippingDestination: { addressCountry: "PK" },
+      },
+      hasMerchantReturnPolicy: { merchantReturnDays: 7 },
+    });
+
+    // And in the Google Merchant Center feed, for Shopping listings.
+    const feed = await request.get("/merchant-feed.xml");
+    expect(feed.status()).toBe(200);
+    expect(feed.headers()["content-type"]).toContain("xml");
+    const xml = await feed.text();
+    expect(xml).toContain(`<g:id>${listed.sku}</g:id>`);
+    expect(xml).toContain(`<link>${canonical}</link>`);
+    expect(xml).toContain("<g:sale_price>2800.00 PKR</g:sale_price>");
   } finally {
     await admin.delete(`products/${listedId}`);
   }

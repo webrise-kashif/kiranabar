@@ -80,6 +80,14 @@ describe("describeProduct", () => {
     expect(long.startsWith(description.slice(0, -1))).toBe(true);
   });
 
+  it("drops bold and italic markers, which search results would show as they are", () => {
+    expect(
+      describeProduct(
+        product({ description: "Upgrade with our **Steel Shower Set**, a __daily__ *essential*." }),
+      ),
+    ).toBe("Upgrade with our Steel Shower Set, a daily essential.");
+  });
+
   it("writes one when the product has none", () => {
     expect(describeProduct(product({ description: "  " }))).toBe(
       "Buy Kundan Jhumka Earrings online at Kiranabar. Cash on delivery across Pakistan.",
@@ -105,6 +113,7 @@ describe("productJsonLd", () => {
         priceCurrency: "PKR",
         availability: "https://schema.org/InStock",
         itemCondition: "https://schema.org/NewCondition",
+        hasMerchantReturnPolicy: expect.objectContaining({ merchantReturnDays: 7 }),
       },
     });
   });
@@ -144,6 +153,7 @@ describe("productJsonLd", () => {
       priceCurrency: "PKR",
       availability: "https://schema.org/InStock",
       itemCondition: "https://schema.org/NewCondition",
+      hasMerchantReturnPolicy: expect.objectContaining({ merchantReturnDays: 7 }),
     });
   });
 
@@ -159,6 +169,61 @@ describe("productJsonLd", () => {
       bestRating: 5,
       worstRating: 1,
     });
+  });
+});
+
+describe("productJsonLd delivery and returns", () => {
+  const SHIPPING = {
+    "@type": "OfferShippingDetails",
+    shippingRate: { "@type": "MonetaryAmount", value: "300.00", currency: "PKR" },
+    shippingDestination: { "@type": "DefinedRegion", addressCountry: "PK" },
+    deliveryTime: {
+      "@type": "ShippingDeliveryTime",
+      handlingTime: { "@type": "QuantitativeValue", minValue: 0, maxValue: 1, unitCode: "DAY" },
+      transitTime: { "@type": "QuantitativeValue", minValue: 3, maxValue: 5, unitCode: "DAY" },
+    },
+  };
+  const RETURNS = {
+    "@type": "MerchantReturnPolicy",
+    applicableCountry: "PK",
+    returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+    merchantReturnDays: 7,
+    returnMethod: "https://schema.org/ReturnByMail",
+    returnFees: "https://schema.org/ReturnShippingFees",
+  };
+
+  it("tells Google what delivery costs and how long it takes, and the returns policy", () => {
+    const ld = productJsonLd(product(), URL, { shippingFee: "300.00" });
+
+    expect(ld.offers).toMatchObject({
+      shippingDetails: SHIPPING,
+      hasMerchantReturnPolicy: RETURNS,
+    });
+  });
+
+  it("says delivery is free when it costs nothing", () => {
+    const ld = productJsonLd(product(), URL, { shippingFee: "0.00" });
+
+    expect(ld.offers).toMatchObject({
+      shippingDetails: { shippingRate: { value: "0.00", currency: "PKR" } },
+    });
+  });
+
+  it("gives the same details for a product sold in variants", () => {
+    const ld = productJsonLd(product({ variants: [variant({})] }), URL, { shippingFee: "300.00" });
+
+    expect(ld.offers).toMatchObject({
+      "@type": "AggregateOffer",
+      shippingDetails: SHIPPING,
+      hasMerchantReturnPolicy: RETURNS,
+    });
+  });
+
+  it("leaves delivery out when the fee couldn't be loaded, but keeps the returns policy", () => {
+    const ld = productJsonLd(product(), URL, { shippingFee: null });
+
+    expect(ld.offers).not.toHaveProperty("shippingDetails");
+    expect(ld.offers).toMatchObject({ hasMerchantReturnPolicy: RETURNS });
   });
 });
 

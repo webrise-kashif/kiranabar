@@ -1,10 +1,24 @@
 import type { Product } from "@kiranabar/types";
+import { RETURN_DAYS } from "./store-info";
 
 export const SITE_NAME = "Kiranabar";
 
 /** The home page's description, and the fallback for pages without their own. */
 export const SITE_DESCRIPTION =
   "Shop online at Kiranabar — everything you need, all in one place. Cash on delivery across Pakistan.";
+
+/**
+ * Text for search results and feeds: on one line, without the **bold** /
+ * *italic* markers some descriptions are typed with -- Google would show
+ * the asterisks as they are.
+ */
+export function plainText(text: string): string {
+  return text
+    .replace(/(\*\*|__)(.+?)\1/g, "$2")
+    .replace(/(^|[\s(])[*_]([^*_\s][^*_]*?)[*_](?=[\s.,;:!?)]|$)/g, "$1$2")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 /** Search results show about 155–160 characters of a description. */
 const MAX_DESCRIPTION = 160;
@@ -14,7 +28,7 @@ const MAX_DESCRIPTION = 160;
  * word to fit, or a sentence about it when it has none.
  */
 export function describeProduct(product: Product): string {
-  const text = (product.description ?? "").replace(/\s+/g, " ").trim();
+  const text = plainText(product.description ?? "");
   if (!text) {
     return `Buy ${product.name} online at ${SITE_NAME}. Cash on delivery across Pakistan.`;
   }
@@ -47,7 +61,40 @@ function productImages(product: Product): string[] {
  * Prices are compared as numbers only to pick the lowest and highest -- the
  * amounts themselves are passed on exactly as the API sent them.
  */
-export function productJsonLd(product: Product, url: string): Record<string, unknown> {
+/** Delivery within Pakistan: sent within a day, arriving in 3–5 working days. */
+function shippingDetails(fee: string, currency: string) {
+  return {
+    "@type": "OfferShippingDetails",
+    shippingRate: { "@type": "MonetaryAmount", value: fee, currency },
+    shippingDestination: { "@type": "DefinedRegion", addressCountry: "PK" },
+    deliveryTime: {
+      "@type": "ShippingDeliveryTime",
+      handlingTime: { "@type": "QuantitativeValue", minValue: 0, maxValue: 1, unitCode: "DAY" },
+      transitTime: { "@type": "QuantitativeValue", minValue: 3, maxValue: 5, unitCode: "DAY" },
+    },
+  };
+}
+
+/** The returns policy: within RETURN_DAYS, by courier, the customer paying the return delivery. */
+const RETURN_POLICY = {
+  "@type": "MerchantReturnPolicy",
+  applicableCountry: "PK",
+  returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+  merchantReturnDays: RETURN_DAYS,
+  returnMethod: "https://schema.org/ReturnByMail",
+  returnFees: "https://schema.org/ReturnShippingFees",
+};
+
+/**
+ * `store.shippingFee` is the store's current delivery fee (checkout
+ * settings), so Google can show delivery costs; null leaves delivery out
+ * (e.g. the settings couldn't be loaded) -- the returns policy is always there.
+ */
+export function productJsonLd(
+  product: Product,
+  url: string,
+  store: { shippingFee: string | null } = { shippingFee: null },
+): Record<string, unknown> {
   const variants = product.variants.filter((variant) => variant.status === "ACTIVE");
   const priceOf = (item: { price: string; salePrice: string | null }) =>
     item.salePrice ?? item.price;
@@ -86,7 +133,13 @@ export function productJsonLd(product: Product, url: string): Record<string, unk
     url,
     image: productImages(product),
     brand: { "@type": "Brand", name: SITE_NAME },
-    offers,
+    offers: {
+      ...offers,
+      ...(store.shippingFee !== null
+        ? { shippingDetails: shippingDetails(store.shippingFee, product.currency) }
+        : {}),
+      hasMerchantReturnPolicy: RETURN_POLICY,
+    },
     ...(product.rating.count > 0 && product.rating.average !== null
       ? {
           aggregateRating: {
@@ -111,7 +164,7 @@ export function describeCollection(collection: {
   name: string;
   description: string | null;
 }): string {
-  const text = (collection.description ?? "").replace(/\s+/g, " ").trim();
+  const text = plainText(collection.description ?? "");
   return text
     ? fitDescription(text)
     : `Shop ${collection.name} online at ${SITE_NAME}. Cash on delivery across Pakistan.`;
