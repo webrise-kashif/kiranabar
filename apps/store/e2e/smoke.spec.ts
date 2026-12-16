@@ -143,11 +143,13 @@ test("the home page slideshow shows the admin's slides and moves once hydrated",
   page,
 }) => {
   const headings = [`Smoke Slide A ${RUN_ID}`, `Smoke Slide B ${RUN_ID}`];
+  // Typed on two lines in the admin's text box (Enter between them).
+  const text = "Up to 50% off\nThis week only";
   const slideIds: string[] = [];
   try {
     for (const heading of headings) {
       const created = await admin.post("slides", {
-        data: { imageUrl: "https://cdn.example.com/smoke-slide.jpg", heading },
+        data: { imageUrl: "https://cdn.example.com/smoke-slide.jpg", heading, text },
       });
       expect(created.ok(), "create a smoke-test slide").toBe(true);
       slideIds.push(((await created.json()) as { data: { id: string } }).data.id);
@@ -164,6 +166,8 @@ test("the home page slideshow shows the admin's slides and moves once hydrated",
     const position = Number((await first.getAttribute("aria-label"))!.split(" ")[0]);
     await page.getByRole("button", { name: `Go to slide ${position}` }).click();
     await expect(page.getByRole("heading", { name: headings[0] })).toBeVisible();
+    // innerText reports a line break only where the browser actually shows one.
+    expect(await first.locator("p").innerText()).toBe(text);
 
     await page.getByRole("button", { name: "Next slide" }).click();
     await expect(page.getByRole("heading", { name: headings[1] })).toBeVisible();
