@@ -511,6 +511,12 @@ with). The provider is checked at startup like image storage's:
 - **The confirmation is sent after checkout's transaction commits**, and
   without awaiting it: the response doesn't wait on a mail server, and a
   sending failure is logged, never turned into a failed order.
+- **The store hears about every new order too** (`new-order-email.ts`): sent
+  to `ORDER_NOTIFICATION_EMAILS` (default: the store's own address) with
+  Reply-To set to the customer, the number's order history (the same
+  lookup as `GET /orders/:id/customer-history`), and an `ADMIN_URL` link to
+  the order. It's sent independently of the customer's email; a failed
+  history lookup just leaves the history out.
 - **A guest's email carries their access token** in its "View your order"
   link -- the token is otherwise shown only once, in checkout's response, so
   the email is how a guest keeps it.

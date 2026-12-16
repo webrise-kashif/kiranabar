@@ -81,6 +81,20 @@ const envSchema = z
     SMTP_PASS: z.string().min(1).optional(),
     // The store's public address, for links in emails.
     STORE_URL: httpUrl.default("http://localhost:3001"),
+    // The Admin Portal's address, for links in staff emails.
+    ADMIN_URL: httpUrl.default("http://localhost:5173"),
+    // Who's told about each new order: comma-separated staff addresses.
+    // Unset, it goes to the store's own address (email/store-details.ts).
+    ORDER_NOTIFICATION_EMAILS: z
+      .string()
+      .transform((list) =>
+        list
+          .split(",")
+          .map((address) => address.trim())
+          .filter(Boolean),
+      )
+      .pipe(z.array(z.email("Expected comma-separated email addresses")).min(1))
+      .optional(),
   })
   .superRefine((env, ctx) => {
     const require = (keys: readonly (keyof typeof env)[], when: string) => {

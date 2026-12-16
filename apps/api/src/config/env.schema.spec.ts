@@ -121,6 +121,29 @@ describe("validateEnv", () => {
       );
     });
 
+    it("sends new-order emails to the store by default, or to a list of staff", () => {
+      expect(validateEnv(baseEnv).ORDER_NOTIFICATION_EMAILS).toBeUndefined();
+      expect(validateEnv(baseEnv).ADMIN_URL).toBe("http://localhost:5173");
+
+      const result = validateEnv({
+        ...baseEnv,
+        ORDER_NOTIFICATION_EMAILS: " orders@kiranabar.pk, owner@example.com ",
+        ADMIN_URL: "https://admin.kiranabar.pk/",
+      });
+
+      expect(result.ORDER_NOTIFICATION_EMAILS).toEqual([
+        "orders@kiranabar.pk",
+        "owner@example.com",
+      ]);
+      expect(result.ADMIN_URL).toBe("https://admin.kiranabar.pk");
+    });
+
+    it("rejects a staff address that isn't an email", () => {
+      expect(() =>
+        validateEnv({ ...baseEnv, ORDER_NOTIFICATION_EMAILS: "orders@kiranabar.pk, nope" }),
+      ).toThrow(/ORDER_NOTIFICATION_EMAILS/);
+    });
+
     it("rejects an unknown provider", () => {
       expect(() => validateEnv({ ...baseEnv, EMAIL_PROVIDER: "carrier-pigeon" })).toThrow();
     });

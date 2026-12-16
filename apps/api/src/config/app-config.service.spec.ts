@@ -19,6 +19,7 @@ function buildService(overrides: Partial<Env> = {}): AppConfigService {
     SMTP_PORT: 587,
     SMTP_SECURE: false,
     STORE_URL: "http://localhost:3001",
+    ADMIN_URL: "http://localhost:5173",
     ...overrides,
   };
 
@@ -93,6 +94,14 @@ describe("AppConfigService", () => {
 
     expect(service.email).toEqual({ provider: "none" });
     expect(service.storeUrl).toBe("http://localhost:3001");
+  });
+
+  it("sends new-order emails to the store's address unless staff addresses are set", () => {
+    expect(buildService().orderNotificationEmails).toEqual(["kiranabarofficial@gmail.com"]);
+    expect(
+      buildService({ ORDER_NOTIFICATION_EMAILS: ["orders@kiranabar.pk"] }).orderNotificationEmails,
+    ).toEqual(["orders@kiranabar.pk"]);
+    expect(buildService().adminUrl).toBe("http://localhost:5173");
   });
 
   it("exposes log-to-files email, and a complete SMTP configuration", () => {

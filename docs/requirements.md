@@ -109,6 +109,12 @@ at endpoints ahead of time.
   access token) and to track it. Sending never holds up or fails an order.
   `EMAIL_PROVIDER` chooses SMTP (production), HTML files in
   `apps/api/.mail/` (development), or nothing.
+- **New-order email to the store**: each new order is emailed to the staff
+  (`ORDER_NOTIFICATION_EMAILS`, or the store's own address) with what's
+  needed for the confirmation call — tap-to-call and WhatsApp links, how
+  earlier orders to that number went (with a warning after refusals or
+  cancellations) — plus the items with SKUs, cash to collect, addresses, and
+  an "Open in admin" link. Replies go to the customer.
 - **Track your order** (Web Store, `/track-order`): anyone with an order's
   number (#1A2B3C4D) and its mobile number sees its progress (placed →
   confirmed → shipped → delivered, or cancelled/returned), items, total and

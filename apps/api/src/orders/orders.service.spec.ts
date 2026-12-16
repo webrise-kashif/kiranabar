@@ -162,7 +162,7 @@ function buildPrismaMock() {
       count: vi.fn(),
       findUnique: vi.fn(),
       update: vi.fn(),
-      groupBy: vi.fn(),
+      groupBy: vi.fn().mockResolvedValue([]),
     },
     $transaction: vi.fn(async (cb: (txArg: typeof tx) => unknown) => cb(tx)),
   };
@@ -211,7 +211,11 @@ describe("OrdersService", () => {
       cartService as unknown as CartService,
       settings as unknown as CheckoutSettingsService,
       email as unknown as EmailService,
-      { storeUrl: "https://kiranabar.pk" } as AppConfigService,
+      {
+        storeUrl: "https://kiranabar.pk",
+        adminUrl: "https://admin.kiranabar.pk",
+        orderNotificationEmails: ["orders@kiranabar.pk"],
+      } as AppConfigService,
     );
   });
 
@@ -347,16 +351,21 @@ describe("OrdersService", () => {
       });
     });
 
+    /** The emails checkout handed to the mailer, once both have gone out. */
+    async function sentEmails() {
+      await vi.waitFor(() => expect(email.send).toHaveBeenCalledTimes(2));
+      return email.send.mock.calls.map(
+        ([message]) => message as { to: string; subject: string; html: string; replyTo?: string },
+      );
+    }
+
     it("emails the customer their confirmation once the order is placed", async () => {
       readyToCheckOut();
 
       await service.checkout(CUSTOMER, CHECKOUT);
 
-      expect(email.send).toHaveBeenCalledTimes(1);
-      const [message] = email.send.mock.calls[0]! as [
-        { to: string; subject: string; html: string },
-      ];
-      expect(message.to).toBe("ayesha@example.com");
+      const message = (await sentEmails()).find((sent) => sent.to === "ayesha@example.com")!;
+      expect(message).toBeDefined();
       expect(message.subject).toBe("We've received your order #ORDER1");
       expect(message.html).toContain('href="https://kiranabar.pk/orders/order-1"');
     });
@@ -372,9 +381,54 @@ describe("OrdersService", () => {
         { ...CHECKOUT, email: "guest@example.com" },
       );
 
-      const [message] = email.send.mock.calls[0]! as [{ to: string; html: string }];
-      expect(message.to).toBe("guest@example.com");
+      const message = (await sentEmails()).find((sent) => sent.to === "guest@example.com")!;
+      expect(message).toBeDefined();
       expect(message.html).toContain(`/orders/order-1?token=${result.accessToken}`);
+    });
+
+    it("tells the store about the new order, with how the number's earlier orders went", async () => {
+      readyToCheckOut();
+      prisma.order.groupBy.mockResolvedValue([{ status: "RETURNED", _count: { _all: 2 } }]);
+
+      await service.checkout(CUSTOMER, CHECKOUT);
+
+      const staff = (await sentEmails()).find((sent) => sent.to === "orders@kiranabar.pk")!;
+      expect(staff.subject).toBe("New order #ORDER1 — Rs 40 — Ayesha Khan, Lahore");
+      expect(staff.replyTo).toBe("ayesha@example.com");
+      expect(staff.html).toContain("2 earlier orders from this number");
+      expect(staff.html).toContain('href="https://admin.kiranabar.pk/orders/order-1"');
+      expect(prisma.order.groupBy).toHaveBeenCalledWith({
+        by: ["status"],
+        where: { shippingPhone: "+923001234567", id: { not: "order-1" } },
+        _count: { _all: true },
+      });
+    });
+
+    it("still tells the store when the history can't be looked up", async () => {
+      readyToCheckOut();
+      prisma.order.groupBy.mockRejectedValue(new Error("database busy"));
+
+      await service.checkout(CUSTOMER, CHECKOUT);
+
+      const staff = (await sentEmails()).find((sent) => sent.to === "orders@kiranabar.pk")!;
+      expect(staff.html).not.toContain("from this number");
+    });
+
+    it("sends each email whatever happens to the other", async () => {
+      readyToCheckOut();
+      email.send.mockImplementation((message: { to: string }) =>
+        message.to === "ayesha@example.com"
+          ? Promise.reject(new Error("mailbox full"))
+          : Promise.resolve(),
+      );
+
+      await expect(service.checkout(CUSTOMER, CHECKOUT)).resolves.toMatchObject({
+        status: "PLACED",
+      });
+      expect((await sentEmails()).map((sent) => sent.to).sort()).toEqual([
+        "ayesha@example.com",
+        "orders@kiranabar.pk",
+      ]);
     });
 
     it("still places the order when the email can't be sent", async () => {
