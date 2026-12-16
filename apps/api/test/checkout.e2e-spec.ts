@@ -545,6 +545,42 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
       await moveTo(order.id, "RETURNED").expect(409);
     });
 
+    it("emails the customer as their order is confirmed, shipped and delivered -- but not for a refused parcel", async () => {
+      const send = vi.spyOn(app.get(EmailService), "send");
+      try {
+        const order = await guestOrder();
+        const refused = await guestOrder();
+        const reference = `#${order.id.replaceAll("-", "").slice(-8).toUpperCase()}`;
+        // The placement emails (customer + store, for each order) aren't what this is about.
+        await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(4));
+        send.mockClear();
+
+        for (const status of ["CONFIRMED", "SHIPPED", "DELIVERED"]) {
+          await moveTo(order.id, status).expect(200);
+        }
+        for (const status of ["CONFIRMED", "SHIPPED", "RETURNED"]) {
+          await moveTo(refused.id, status).expect(200);
+        }
+
+        await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(5));
+        const sent = send.mock.calls.map(([email]) => email);
+        expect(sent.every((email) => email.to === guestEmail)).toBe(true);
+        expect(
+          sent.filter((email) => email.subject.includes(reference)).map((email) => email.subject),
+        ).toEqual([
+          `Your order ${reference} is confirmed`,
+          `Your order ${reference} is on its way`,
+          `Your order ${reference} has been delivered`,
+        ]);
+        // The refused order: confirmed and shipped emails, but nothing for the return.
+        expect(sent.filter((email) => !email.subject.includes(reference))).toHaveLength(2);
+        // A guest is pointed to tracking -- their private link can't be resent.
+        expect(sent[0]!.html).toContain(`/track-order?order=${encodeURIComponent(reference)}`);
+      } finally {
+        send.mockRestore();
+      }
+    });
+
     it("lets the customer cancel a confirmed order, but not a shipped one", async () => {
       const confirmed = await guestOrder();
       await moveTo(confirmed.id, "CONFIRMED").expect(200);

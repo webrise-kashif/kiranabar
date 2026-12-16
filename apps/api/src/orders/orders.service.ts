@@ -25,6 +25,7 @@ import { EmailService } from "../email/email.service";
 import { CheckoutSettingsService } from "../settings/checkout-settings.service";
 import { newOrderEmail } from "./new-order-email";
 import { orderConfirmationEmail } from "./order-confirmation-email";
+import { orderStatusEmail } from "./order-status-email";
 import { formatRupees } from "./money";
 import { ORDER_INCLUDE, toOrder, toOrderTracking } from "./order.mapper";
 
@@ -255,6 +256,19 @@ export class OrdersService {
     }
   }
 
+  /** Tells the customer their order moved on (confirmed, shipped, delivered, cancelled). */
+  private async sendStatusEmail(order: Order): Promise<void> {
+    const message = orderStatusEmail(order, { storeUrl: this.config.storeUrl });
+    if (!message) return;
+    try {
+      await this.email.send(message);
+    } catch (error) {
+      this.logger.error(
+        `Couldn't send the ${order.status} email for order ${order.id}: ${String(error)}`,
+      );
+    }
+  }
+
   private async sendConfirmation(order: Order, accessToken: string | undefined): Promise<void> {
     try {
       await this.email.send(
@@ -475,7 +489,10 @@ export class OrdersService {
       return moved;
     });
 
-    return toOrder(updated);
+    const moved = toOrder(updated);
+    // Only once the move is saved; a mail problem never undoes it.
+    void this.sendStatusEmail(moved);
+    return moved;
   }
 }
 

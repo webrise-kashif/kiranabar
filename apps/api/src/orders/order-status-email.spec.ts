@@ -1,0 +1,125 @@
+import type { Order, OrderStatus } from "@kiranabar/types";
+import { describe, expect, it } from "vitest";
+import { orderStatusEmail } from "./order-status-email";
+
+const ORDER: Order = {
+  id: "01a1b2c3-0000-7000-8000-00001a2b3c4d",
+  status: "CONFIRMED",
+  paymentMethod: "CASH_ON_DELIVERY",
+  paymentStatus: "UNPAID",
+  items: [
+    {
+      productId: "p1",
+      productName: "Gold Bangle",
+      productSku: "BANGLE-1",
+      variantId: null,
+      variantSku: null,
+      variantAttributes: null,
+      unitPrice: "1200.00",
+      quantity: 2,
+      lineTotal: "2400.00",
+    },
+  ],
+  subtotal: "2400.00",
+  shippingFee: "300.00",
+  total: "2700.00",
+  currency: "PKR",
+  email: "ayesha@example.com",
+  isGuest: false,
+  shippingAddress: {
+    recipientName: "Ayesha Khan",
+    line1: "House 12",
+    line2: null,
+    city: "Lahore",
+    state: "Punjab",
+    postalCode: null,
+    country: "PK",
+    phone: "+923001234567",
+  },
+  billingAddress: null,
+  createdAt: "2026-12-16T10:00:00.000Z",
+  updatedAt: "2026-12-16T10:00:00.000Z",
+};
+
+const STORE = "https://kiranabar.pk";
+const at = (status: OrderStatus, overrides: Partial<Order> = {}) =>
+  orderStatusEmail({ ...ORDER, status, ...overrides }, { storeUrl: STORE });
+
+describe("orderStatusEmail", () => {
+  it("tells the customer their order is confirmed and on the way soon", () => {
+    const email = at("CONFIRMED")!;
+
+    expect(email.to).toBe("ayesha@example.com");
+    expect(email.subject).toBe("Your order #1A2B3C4D is confirmed");
+    for (const body of [email.html, email.text]) {
+      expect(body).toContain("Your order is confirmed, Ayesha Khan");
+      expect(body).toContain("3–5 working days");
+      expect(body).toContain("please have Rs 2,700 ready");
+    }
+  });
+
+  it("tells them it's on its way, and to keep their phone on", () => {
+    const email = at("SHIPPED")!;
+
+    expect(email.subject).toBe("Your order #1A2B3C4D is on its way");
+    expect(email.text).toContain("Your order is on its way");
+    expect(email.text).toContain("keep your phone on — the courier may call");
+    expect(email.text).toContain("please have Rs 2,700 ready");
+  });
+
+  it("thanks them once it's delivered, inviting a review and pointing to returns", () => {
+    const email = at("DELIVERED", { paymentStatus: "PAID" })!;
+
+    expect(email.subject).toBe("Your order #1A2B3C4D has been delivered");
+    expect(email.text).toContain("We hope you love it");
+    expect(email.text).not.toContain("ready");
+    expect(email.html).toContain(`href="${STORE}/products/p1#reviews"`);
+    expect(email.html).toContain(`href="${STORE}/policies/returns"`);
+  });
+
+  it("doesn't invite a guest to review -- reviews need an account", () => {
+    const email = at("DELIVERED", { isGuest: true, paymentStatus: "PAID" })!;
+
+    expect(email.html).not.toContain("#reviews");
+  });
+
+  it("says when it's been cancelled, and how to get in touch", () => {
+    const email = at("CANCELLED")!;
+
+    expect(email.subject).toBe("Your order #1A2B3C4D has been cancelled");
+    expect(email.text).toContain("Your order has been cancelled");
+    expect(email.text).toContain("If you didn't expect this");
+    expect(email.text).not.toContain("ready");
+    expect(email.html).toContain('href="https://wa.me/923344695252"');
+  });
+
+  it("lists the items and the total", () => {
+    const { html, text } = at("SHIPPED")!;
+
+    for (const body of [html, text]) {
+      expect(body).toContain("Gold Bangle × 2");
+      expect(body).toContain("Rs 2,700");
+    }
+  });
+
+  it("links an account's order page, and a guest to tracking (their private link can't be resent)", () => {
+    expect(at("SHIPPED")!.html).toContain(`href="${STORE}/orders/${ORDER.id}"`);
+
+    const guest = at("SHIPPED", { isGuest: true })!;
+    expect(guest.html).toContain(`href="${STORE}/track-order?order=%231A2B3C4D"`);
+    expect(guest.html).not.toContain(`/orders/${ORDER.id}`);
+  });
+
+  it.each(["PLACED", "RETURNED"] as const)("sends nothing for %s", (status) => {
+    expect(at(status)).toBeNull();
+  });
+
+  it("escapes what the customer typed", () => {
+    const email = at("SHIPPED", {
+      shippingAddress: { ...ORDER.shippingAddress, recipientName: "<b>Ayesha</b>" },
+    })!;
+
+    expect(email.html).not.toContain("<b>Ayesha</b>");
+    expect(email.html).toContain("&lt;b&gt;Ayesha&lt;/b&gt;");
+  });
+});

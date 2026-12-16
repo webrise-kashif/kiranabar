@@ -917,6 +917,68 @@ describe("OrdersService", () => {
     });
   });
 
+  describe("status emails", () => {
+    function sentSubjects(): string[] {
+      return email.send.mock.calls.map(([message]) => (message as { subject: string }).subject);
+    }
+
+    it("emails the customer when staff move their order on", async () => {
+      prisma.order.findUnique.mockResolvedValue(buildOrderRow({ status: "CONFIRMED" }));
+      prisma.tx.order.update.mockResolvedValue(buildOrderRow({ status: "SHIPPED" }));
+
+      await service.updateStatus("order-1", "SHIPPED");
+
+      await vi.waitFor(() => expect(email.send).toHaveBeenCalledTimes(1));
+      const [message] = email.send.mock.calls[0]! as [{ to: string; subject: string }];
+      expect(message.to).toBe("ayesha@example.com");
+      expect(message.subject).toBe("Your order #ORDER1 is on its way");
+    });
+
+    it("confirms a customer's own cancellation by email", async () => {
+      prisma.order.findUnique.mockResolvedValue(buildOrderRow());
+      prisma.tx.order.update.mockResolvedValue(buildOrderRow({ status: "CANCELLED" }));
+
+      await service.cancelOrder({ userId: "user-1" }, "order-1");
+
+      await vi.waitFor(() =>
+        expect(sentSubjects()).toEqual(["Your order #ORDER1 has been cancelled"]),
+      );
+    });
+
+    it("sends nothing for a refused parcel", async () => {
+      prisma.order.findUnique.mockResolvedValue(buildOrderRow({ status: "SHIPPED" }));
+      prisma.tx.order.update.mockResolvedValue(buildOrderRow({ status: "RETURNED" }));
+
+      await service.updateStatus("order-1", "RETURNED");
+      await new Promise((resolve) => setTimeout(resolve, 10));
+
+      expect(email.send).not.toHaveBeenCalled();
+    });
+
+    it("still applies the move when the email can't be sent", async () => {
+      prisma.order.findUnique.mockResolvedValue(buildOrderRow({ status: "PLACED" }));
+      prisma.tx.order.update.mockResolvedValue(buildOrderRow({ status: "CONFIRMED" }));
+      email.send.mockRejectedValue(new Error("SMTP down"));
+
+      await expect(service.updateStatus("order-1", "CONFIRMED")).resolves.toMatchObject({
+        status: "CONFIRMED",
+      });
+      await vi.waitFor(() => expect(email.send).toHaveBeenCalledTimes(1));
+    });
+
+    it("sends nothing when the move loses a race and isn't applied", async () => {
+      prisma.order.findUnique.mockResolvedValue(buildOrderRow({ status: "PLACED" }));
+      prisma.tx.order.update.mockRejectedValue(P2025());
+
+      await expect(service.updateStatus("order-1", "CONFIRMED")).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 10));
+
+      expect(email.send).not.toHaveBeenCalled();
+    });
+  });
+
   describe("customerHistory", () => {
     it("counts the other orders sent to the same mobile number, by outcome", async () => {
       prisma.order.findUnique.mockResolvedValue(buildOrderRow());
