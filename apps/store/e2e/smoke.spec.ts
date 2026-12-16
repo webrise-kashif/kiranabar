@@ -302,6 +302,85 @@ test("the product page shows real stock and delivery, and a guest's wishlist sur
   expect(errors).toEqual([]);
 });
 
+test("a buyer reviews a delivered product, and the review is still theirs after a reload", async ({
+  page,
+}) => {
+  const errors = trackBrowserErrors(page);
+  const reviewed = {
+    name: `Smoke Review Ring ${RUN_ID}`,
+    slug: `smoke-review-ring-${RUN_ID}`,
+    sku: `SMOKE-REVIEW-${RUN_ID}`,
+    price: "900.00",
+    status: "ACTIVE",
+    initialQuantity: 3,
+  };
+  const created = await admin.post("products", { data: reviewed });
+  expect(created.ok(), "create the product to review").toBe(true);
+  const reviewedId = ((await created.json()) as { data: { id: string } }).data.id;
+
+  try {
+    // A new shopper (signed in on the browser's own cookies) whose order is
+    // then delivered -- only buyers can review.
+    const shopper = page.request;
+    const registered = await shopper.post(`${API_URL}/auth/register`, {
+      data: { email: `smoke-review-${RUN_ID}@example.com`, password: "dev-password-123" },
+    });
+    expect(registered.ok(), "register the buyer").toBe(true);
+    await shopper.post(`${API_URL}/cart/items`, { data: { productId: reviewedId, quantity: 1 } });
+    const order = await shopper.post(`${API_URL}/orders/checkout`, {
+      data: {
+        shippingAddress: {
+          recipientName: "Sana Malik",
+          line1: "1 Mall Road",
+          city: "Lahore",
+          state: "Punjab",
+          postalCode: "54000",
+          country: "PK",
+        },
+      },
+    });
+    expect(order.ok(), "place the order").toBe(true);
+    const orderId = ((await order.json()) as { data: { id: string } }).data.id;
+    for (const status of ["PAID", "SHIPPED", "DELIVERED"]) {
+      const advanced = await admin.patch(`orders/${orderId}/status`, { data: { status } });
+      expect(advanced.ok(), `mark the order ${status}`).toBe(true);
+    }
+
+    await page.goto(`/products/${reviewed.slug}`);
+    await expectHydrated(page, errors);
+    const reviews = page.locator("section#reviews");
+    await expect(reviews.getByText("No reviews yet.")).toBeVisible();
+
+    // The form appears once the browser knows who's signed in.
+    const form = reviews.locator("form");
+    await expect(form.getByLabel("Name shown with your review")).toHaveValue("Sana M.");
+    // Click the fourth star, as a shopper would (the radio itself is visually hidden).
+    await form
+      .locator("label")
+      .filter({ has: page.getByRole("radio", { name: "4 stars" }) })
+      .click();
+    await expect(form.getByRole("radio", { name: "4 stars" })).toBeChecked();
+    await form.getByLabel("Title").fill("Shines every day");
+    await form.getByRole("button", { name: "Post review" }).click();
+
+    await expect(reviews.getByText("Thanks for your review!")).toBeVisible();
+    await expect(reviews.locator("[data-review]").getByText("Shines every day")).toBeVisible();
+
+    // A full reload: the rating is server-rendered by the title, and the
+    // buyer's own review comes back from their session cookie.
+    await page.reload();
+    await expectHydrated(page, errors);
+    await expect(page.locator("a[data-rating]")).toContainText("4 · 1 review");
+    await expect(reviews.locator("[data-my-review]")).toContainText("Your review");
+    expect(errors).toEqual([]);
+
+    await page.request.delete(`${API_URL}/products/${reviewedId}/reviews/mine`);
+  } finally {
+    // Ordered, so it can't be deleted outright -- archive it instead.
+    await admin.delete(`products/${reviewedId}`);
+  }
+});
+
 test("a shopper signs in from a page that needs it, returns there, and logs out", async ({
   page,
 }) => {

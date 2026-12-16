@@ -31,6 +31,7 @@ import {
   toProductImage,
   toProductVariant,
 } from "./product.mapper";
+import { ratingsByProduct } from "../reviews/ratings";
 
 /** How recently a product must have been added to count as a new arrival. */
 const NEW_ARRIVAL_DAYS = 30;
@@ -147,7 +148,16 @@ export class ProductsService {
       this.prisma.product.count({ where }),
     ]);
 
-    return { items: items.map(toProduct), total, page, pageSize };
+    const ratings = await ratingsByProduct(
+      this.prisma,
+      items.map((item) => item.id),
+    );
+    return {
+      items: items.map((item) => toProduct(item, ratings.get(item.id))),
+      total,
+      page,
+      pageSize,
+    };
   }
 
   async findOne(idOrSlug: string, includeAllStatuses: boolean): Promise<ProductDetail> {
@@ -160,7 +170,11 @@ export class ProductsService {
       throw new NotFoundException("Product not found");
     }
 
-    return { ...toProduct(product), soldLast24Hours: await this.soldLast24Hours(product.id) };
+    const [ratings, soldLast24Hours] = await Promise.all([
+      ratingsByProduct(this.prisma, [product.id]),
+      this.soldLast24Hours(product.id),
+    ]);
+    return { ...toProduct(product, ratings.get(product.id)), soldLast24Hours };
   }
 
   /** Units of this product (any variant) in orders from the last 24 hours, cancelled ones aside. */
@@ -203,7 +217,7 @@ export class ProductsService {
         include: PRODUCT_INCLUDE,
       });
 
-      return toProduct(product);
+      return toProduct(product, (await ratingsByProduct(this.prisma, [id])).get(id));
     } catch (error) {
       this.rethrowWriteError(error);
     }
@@ -219,7 +233,7 @@ export class ProductsService {
       include: PRODUCT_INCLUDE,
     });
 
-    return toProduct(product);
+    return toProduct(product, (await ratingsByProduct(this.prisma, [id])).get(id));
   }
 
   /**

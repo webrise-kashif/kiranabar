@@ -60,6 +60,7 @@ model User {
   cart          Cart?
   wishlist      Wishlist?
   orders        Order[]
+  reviews       Review[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -171,6 +172,7 @@ model Product {
   wishlistItems WishlistItem[]
   orderItems    OrderItem[]
   variants      ProductVariant[]
+  reviews       Review[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -460,4 +462,41 @@ model WishlistItem {
   @@unique([wishlistId, productId])
   @@index([productId])
   @@map("wishlist_items")
+}
+
+enum ReviewStatus {
+  VISIBLE
+  HIDDEN
+}
+
+/// A buyer's review of a product: one per customer per product, written
+/// only after an order containing it was delivered (enforced by the API).
+/// Staff can hide one (HIDDEN reviews are left out of everything shoppers
+/// see, averages included) and reply publicly. See docs/database.md.
+model Review {
+  id String @id @default(uuid(7))
+
+  productId String  @map("product_id")
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId    String  @map("user_id")
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// Whole stars, 1 to 5.
+  rating     Int
+  title      String?
+  body       String?
+  /// The name the buyer chose to show -- never derived from their email.
+  authorName String  @map("author_name")
+
+  status    ReviewStatus @default(VISIBLE)
+  reply     String?
+  repliedAt DateTime?    @map("replied_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([productId, userId])
+  @@index([productId, status, createdAt])
+  @@index([status, createdAt])
+  @@map("reviews")
 }

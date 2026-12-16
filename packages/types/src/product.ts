@@ -1,3 +1,5 @@
+import type { ProductRating } from "./review";
+
 /** Mirrors Prisma's `ProductStatus` and `CollectionStatus` enums (identical values, kept separate -- see docs/database.md). */
 export type ProductStatus = "DRAFT" | "ACTIVE" | "ARCHIVED";
 export type CollectionStatus = "DRAFT" | "ACTIVE" | "ARCHIVED";
@@ -83,6 +85,8 @@ export interface Product {
   inventory: ProductInventory | null;
   /** Always an array, even for a product with no variants. */
   variants: ProductVariant[];
+  /** From the product's visible reviews. */
+  rating: ProductRating;
   createdAt: string;
   updatedAt: string;
 }

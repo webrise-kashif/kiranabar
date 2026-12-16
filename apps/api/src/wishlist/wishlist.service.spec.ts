@@ -29,6 +29,8 @@ function item(product: object, addedAt = "2026-12-15T10:00:00.000Z") {
 
 function buildPrismaMock() {
   return {
+    // Product ratings (see reviews/ratings.ts): no reviews unless a test says so.
+    review: { groupBy: vi.fn().mockResolvedValue([]) },
     product: { findUnique: vi.fn() },
     wishlist: {
       findUnique: vi.fn(),

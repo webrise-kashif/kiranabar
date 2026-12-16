@@ -33,6 +33,7 @@ function product(overrides: Record<string, unknown> = {}) {
     images: [image()],
     inventory: { quantityAvailable: 10, quantityReserved: 0, version: 0 },
     variants: [],
+    rating: { average: null, count: 0 },
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
     ...overrides,
@@ -65,6 +66,58 @@ describe("Product detail page", () => {
     expect(wrapper.text()).toContain("Soft cotton, relaxed fit.");
     expect(wrapper.find("[data-price]").text()).toContain("$19.99");
     expect(wrapper.find("[data-price] s").text()).toBe("$24.99");
+  });
+
+  it("shows the stars and review count by the title, linking down to the reviews", async () => {
+    const fetchMock = mockFetchRoutes({
+      "/products/classic-tee/reviews": () =>
+        jsonResponse({
+          data: {
+            items: [],
+            total: 0,
+            page: 1,
+            pageSize: 10,
+            summary: { average: 4.5, count: 12, breakdown: { 1: 0, 2: 0, 3: 1, 4: 4, 5: 7 } },
+          },
+        }),
+      "/products/classic-tee": () =>
+        jsonResponse({ data: product({ rating: { average: 4.5, count: 12 } }) }),
+    });
+
+    const wrapper = await mountAt("classic-tee");
+
+    const rating = wrapper.get("a[data-rating]");
+    expect(rating.attributes("href")).toBe("#reviews");
+    expect(rating.get("[role='img']").attributes("aria-label")).toBe("Rated 4.5 out of 5");
+    expect(rating.text()).toContain("12 reviews");
+    // The reviews section itself, further down the page.
+    expect(wrapper.find("section#reviews").exists()).toBe(true);
+    expect(
+      fetchMock.mock.calls.some(([input]) =>
+        String(input).includes("/products/classic-tee/reviews"),
+      ),
+    ).toBe(true);
+  });
+
+  it("shows no stars by the title before anyone has reviewed it", async () => {
+    mockFetchRoutes({
+      "/products/classic-tee/reviews": () =>
+        jsonResponse({
+          data: {
+            items: [],
+            total: 0,
+            page: 1,
+            pageSize: 10,
+            summary: { average: null, count: 0, breakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } },
+          },
+        }),
+      "/products/classic-tee": () => jsonResponse({ data: product() }),
+    });
+
+    const wrapper = await mountAt("classic-tee");
+
+    expect(wrapper.find("[data-rating]").exists()).toBe(false);
+    expect(wrapper.get("section#reviews").text()).toContain("No reviews yet.");
   });
 
   it("shows how much a sale saves, and nothing about savings without one", async () => {

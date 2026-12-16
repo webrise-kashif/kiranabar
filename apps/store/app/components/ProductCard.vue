@@ -139,6 +139,17 @@ function onAddClick() {
       <component :is="titleTag" class="mt-1 text-base font-normal text-gray-900">
         <NuxtLink :to="`/products/${product.slug}`">{{ product.name }}</NuxtLink>
       </component>
+      <p
+        v-if="product.rating.count > 0"
+        data-rating
+        class="mt-1 flex items-center gap-1 text-xs text-gray-500"
+      >
+        <StarRating :value="product.rating.average ?? 0" size="sm" />
+        <span data-rating-count aria-hidden="true">({{ product.rating.count }})</span>
+        <span class="sr-only"
+          >{{ product.rating.count }} {{ product.rating.count === 1 ? "review" : "reviews" }}</span
+        >
+      </p>
       <p data-price class="mt-1">
         <PriceTag
           :price="product.price"

@@ -1,4 +1,9 @@
-import type { Product, ProductImage as ProductImageType, ProductVariant } from "@kiranabar/types";
+import type {
+  Product,
+  ProductImage as ProductImageType,
+  ProductRating,
+  ProductVariant,
+} from "@kiranabar/types";
 import type {
   Collection,
   Inventory,
@@ -7,6 +12,7 @@ import type {
   ProductVariant as PrismaProductVariant,
 } from "@prisma/client";
 import { toInventory } from "../inventory/inventory.mapper";
+import { NO_RATING } from "../reviews/ratings";
 
 export const PRODUCT_INCLUDE = {
   collection: { select: { id: true, name: true, slug: true } },
@@ -72,7 +78,14 @@ export function toProductVariant(variant: ProductVariantWithRelations): ProductV
   };
 }
 
-export function toProduct(product: ProductWithRelations): Product {
+/**
+ * `rating` comes from the product's visible reviews (see ratingsByProduct);
+ * callers that never show stars, like the cart, can leave it out.
+ */
+export function toProduct(
+  product: ProductWithRelations,
+  rating: ProductRating = NO_RATING,
+): Product {
   return {
     id: product.id,
     name: product.name,
@@ -95,6 +108,7 @@ export function toProduct(product: ProductWithRelations): Product {
       .map(toProductImage),
     inventory: product.inventory ? toInventory(product.inventory) : null,
     variants: product.variants.map(toProductVariant),
+    rating,
     createdAt: product.createdAt.toISOString(),
     updatedAt: product.updatedAt.toISOString(),
   };
