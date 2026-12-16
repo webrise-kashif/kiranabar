@@ -28,7 +28,17 @@ function line(productId: string, quantity: number): CartItem {
 }
 
 function cart(...items: CartItem[]): { data: Cart } {
-  return { data: { id: "cart1", items, subtotal: "0.00", currency: "PKR" } };
+  return {
+    data: {
+      id: "cart1",
+      items,
+      subtotal: "0.00",
+      shippingFee: "0.00",
+      total: "0.00",
+      freeShippingThreshold: null,
+      currency: "PKR",
+    },
+  };
 }
 
 const USER: PublicUser = {
@@ -146,9 +156,12 @@ describe("CartIconLink", () => {
     expect(badge(wrapper).text()).toBe("2");
 
     await useOrders().placeOrder({
+      paymentMethod: "CASH_ON_DELIVERY",
       shippingAddress: {
         recipientName: "Jane Doe",
+        phone: "+923001234567",
         line1: "123 Main St",
+        line2: undefined,
         city: "Lahore",
         state: "Punjab",
         postalCode: "54000",

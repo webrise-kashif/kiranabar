@@ -146,67 +146,70 @@ message.
 
 ## What exists today
 
-| Method   | Path                                                 | Access                             | Purpose                                                                                                                                                       |
-| -------- | ---------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`    | `/api/v1/health`                                     | Public                             | Liveness check; `{ data: { status: "ok", timestamp } }`                                                                                                       |
-| `POST`   | `/api/v1/auth/register`                              | Public                             | Register a new CUSTOMER account and start a session                                                                                                           |
-| `POST`   | `/api/v1/auth/login`                                 | Public                             | Start a session for an existing account                                                                                                                       |
-| `POST`   | `/api/v1/auth/logout`                                | Public (idempotent)                | Revoke the current session                                                                                                                                    |
-| `GET`    | `/api/v1/auth/me`                                    | Any authenticated user             | The caller's own account                                                                                                                                      |
-| `POST`   | `/api/v1/auth/refresh`                               | Public (refresh token required)    | Rotate to a new access/refresh token pair                                                                                                                     |
-| `GET`    | `/api/v1/users`                                      | `ADMIN`, `SUPER_ADMIN`             | Paginated user list                                                                                                                                           |
-| `PATCH`  | `/api/v1/users/:id/role`                             | `SUPER_ADMIN`                      | Change a user's role                                                                                                                                          |
-| `GET`    | `/api/v1/collections`                                | Public, role-aware                 | Paginated collection list                                                                                                                                     |
-| `GET`    | `/api/v1/collections/:idOrSlug`                      | Public, role-aware                 | One collection with its direct children                                                                                                                       |
-| `POST`   | `/api/v1/collections`                                | `ADMIN`, `SUPER_ADMIN`             | Create a collection                                                                                                                                           |
-| `PATCH`  | `/api/v1/collections/:id`                            | `ADMIN`, `SUPER_ADMIN`             | Update a collection                                                                                                                                           |
-| `DELETE` | `/api/v1/collections/:id`                            | `ADMIN`, `SUPER_ADMIN`             | Archive a collection (soft delete)                                                                                                                            |
-| `DELETE` | `/api/v1/collections/:id/permanent`                  | `ADMIN`, `SUPER_ADMIN`             | Permanently delete an already-archived collection (hard delete)                                                                                               |
-| `POST`   | `/api/v1/uploads/images`                             | `ADMIN`, `SUPER_ADMIN`             | Upload an image (multipart `file`: JPEG/PNG/WebP/GIF, max 5 MB); returns `{ url }`                                                                            |
-| `GET`    | `/api/v1/products`                                   | Public, role-aware                 | Paginated, filterable product list                                                                                                                            |
-| `GET`    | `/api/v1/products/:idOrSlug`                         | Public, role-aware                 | One product, plus `soldLast24Hours` (units in non-cancelled orders)                                                                                           |
-| `POST`   | `/api/v1/products`                                   | `ADMIN`, `SUPER_ADMIN`             | Create a product (with optional initial images/stock)                                                                                                         |
-| `PATCH`  | `/api/v1/products/:id`                               | `ADMIN`, `SUPER_ADMIN`             | Update a product                                                                                                                                              |
-| `DELETE` | `/api/v1/products/:id`                               | `ADMIN`, `SUPER_ADMIN`             | Archive a product (soft delete)                                                                                                                               |
-| `DELETE` | `/api/v1/products/:id/permanent`                     | `ADMIN`, `SUPER_ADMIN`             | Permanently delete an already-archived product (hard delete)                                                                                                  |
-| `POST`   | `/api/v1/products/:id/images`                        | `ADMIN`, `SUPER_ADMIN`             | Add an image                                                                                                                                                  |
-| `PATCH`  | `/api/v1/products/:id/images/:id`                    | `ADMIN`, `SUPER_ADMIN`             | Update an image (position, alt text, primary)                                                                                                                 |
-| `DELETE` | `/api/v1/products/:id/images/:id`                    | `ADMIN`, `SUPER_ADMIN`             | Remove an image                                                                                                                                               |
-| `GET`    | `/api/v1/products/:id/inventory`                     | `ADMIN`, `SUPER_ADMIN`             | Current stock counts                                                                                                                                          |
-| `PATCH`  | `/api/v1/products/:id/inventory`                     | `ADMIN`, `SUPER_ADMIN`             | Adjust stock (optimistic concurrency, see below)                                                                                                              |
-| `POST`   | `/api/v1/products/:id/variants`                      | `ADMIN`, `SUPER_ADMIN`             | Create a variant (own sku/price/attributes/stock) -- see "Product Variant"                                                                                    |
-| `PATCH`  | `/api/v1/products/:id/variants/:variantId`           | `ADMIN`, `SUPER_ADMIN`             | Update a variant                                                                                                                                              |
-| `DELETE` | `/api/v1/products/:id/variants/:variantId`           | `ADMIN`, `SUPER_ADMIN`             | Archive a variant (soft delete)                                                                                                                               |
-| `DELETE` | `/api/v1/products/:id/variants/:variantId/permanent` | `ADMIN`, `SUPER_ADMIN`             | Permanently delete an already-archived variant (hard delete)                                                                                                  |
-| `GET`    | `/api/v1/products/:id/variants/:variantId/inventory` | `ADMIN`, `SUPER_ADMIN`             | The variant's own stock counts, independent of the product's                                                                                                  |
-| `PATCH`  | `/api/v1/products/:id/variants/:variantId/inventory` | `ADMIN`, `SUPER_ADMIN`             | Adjust the variant's own stock                                                                                                                                |
-| `GET`    | `/api/v1/cart`                                       | Public (guest or logged-in)        | The caller's own cart                                                                                                                                         |
-| `POST`   | `/api/v1/cart/items`                                 | Public (guest or logged-in)        | Add an item (optionally pinned to a `variantId`), or increase its quantity                                                                                    |
-| `PATCH`  | `/api/v1/cart/items/:productId`                      | Public (guest or logged-in)        | Set a line item's quantity -- `?variantId=` addresses that variant's line, omitted addresses the no-variant line                                              |
-| `DELETE` | `/api/v1/cart/items/:productId`                      | Public (guest or logged-in)        | Remove a line item -- same `?variantId=` addressing                                                                                                           |
-| `DELETE` | `/api/v1/cart`                                       | Public (idempotent)                | Empty the cart                                                                                                                                                |
-| `GET`    | `/api/v1/wishlist`                                   | Public (guest or logged-in)        | The caller's saved products (ACTIVE only), newest first                                                                                                       |
-| `POST`   | `/api/v1/wishlist/items`                             | Public (guest or logged-in)        | Save `{ productId }` (idempotent; 404 unless ACTIVE)                                                                                                          |
-| `DELETE` | `/api/v1/wishlist/items/:productId`                  | Public (guest or logged-in)        | Remove a saved product                                                                                                                                        |
-| `GET`    | `/api/v1/slides`                                     | Public                             | The live home page slides (switched on, within their dates), in display order -- the same for every caller                                                    |
-| `GET`    | `/api/v1/slides/all`                                 | `ADMIN`, `SUPER_ADMIN`             | Every slide, hidden and scheduled ones included, in display order                                                                                             |
-| `GET`    | `/api/v1/slides/:id`                                 | `ADMIN`, `SUPER_ADMIN`             | One slide                                                                                                                                                     |
-| `POST`   | `/api/v1/slides`                                     | `ADMIN`, `SUPER_ADMIN`             | Add a slide (goes last)                                                                                                                                       |
-| `PATCH`  | `/api/v1/slides/:id`                                 | `ADMIN`, `SUPER_ADMIN`             | Edit a slide (`null` clears an optional field; rules re-checked against the stored slide)                                                                     |
-| `PUT`    | `/api/v1/slides/order`                               | `ADMIN`, `SUPER_ADMIN`             | Reorder: `{ ids }` must list every slide exactly once (400 otherwise)                                                                                         |
-| `DELETE` | `/api/v1/slides/:id`                                 | `ADMIN`, `SUPER_ADMIN`             | Delete a slide (hard delete; there's no history to keep)                                                                                                      |
-| `GET`    | `/api/v1/products/:idOrSlug/reviews`                 | Public                             | Visible reviews, a page at a time (`page`, `pageSize` ≤ 50, default 10; `sort` `newest`/`highest`/`lowest`), plus `summary` (`average`, `count`, `breakdown`) |
-| `GET`    | `/api/v1/products/:idOrSlug/reviews/mine`            | Authenticated                      | The caller's review (with its `status`), `canReview` (an order with the product was delivered), and a `suggestedName`                                         |
-| `PUT`    | `/api/v1/products/:idOrSlug/reviews/mine`            | Authenticated                      | Write or rewrite the caller's review (a rewrite replaces it whole; a hidden one stays hidden); `403` without a delivered order of the product                 |
-| `DELETE` | `/api/v1/products/:idOrSlug/reviews/mine`            | Authenticated                      | Delete the caller's review (`404` if they have none)                                                                                                          |
-| `GET`    | `/api/v1/reviews`                                    | `ADMIN`, `SUPER_ADMIN`             | Every review, newest first, with its product and the reviewer's email; filter by `status`, `rating`, `productId`                                              |
-| `PATCH`  | `/api/v1/reviews/:id`                                | `ADMIN`, `SUPER_ADMIN`             | Hide/show (`status`) and/or set or clear (`null`) the public `reply`                                                                                          |
-| `DELETE` | `/api/v1/reviews/:id`                                | `ADMIN`, `SUPER_ADMIN`             | Delete a review                                                                                                                                               |
-| `POST`   | `/api/v1/orders/checkout`                            | Any authenticated user             | Convert the caller's cart into an order                                                                                                                       |
-| `GET`    | `/api/v1/orders`                                     | Any authenticated user, role-aware | Own orders (`CUSTOMER`) or every order, optionally filtered by `userId` (`ADMIN`/`SUPER_ADMIN`)                                                               |
-| `GET`    | `/api/v1/orders/:id`                                 | Any authenticated user, role-aware | One order -- own only (`CUSTOMER`) or any (`ADMIN`/`SUPER_ADMIN`)                                                                                             |
-| `PATCH`  | `/api/v1/orders/:id/cancel`                          | Any authenticated user (owner)     | Cancel one of the caller's own orders, only while `PLACED`                                                                                                    |
-| `PATCH`  | `/api/v1/orders/:id/status`                          | `ADMIN`, `SUPER_ADMIN`             | Advance an order one stage: `PLACED`→`PAID`→`SHIPPED`→`DELIVERED`                                                                                             |
+| Method   | Path                                                 | Access                              | Purpose                                                                                                                                                       |
+| -------- | ---------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/v1/health`                                     | Public                              | Liveness check; `{ data: { status: "ok", timestamp } }`                                                                                                       |
+| `POST`   | `/api/v1/auth/register`                              | Public                              | Register a new CUSTOMER account and start a session                                                                                                           |
+| `POST`   | `/api/v1/auth/login`                                 | Public                              | Start a session for an existing account                                                                                                                       |
+| `POST`   | `/api/v1/auth/logout`                                | Public (idempotent)                 | Revoke the current session                                                                                                                                    |
+| `GET`    | `/api/v1/auth/me`                                    | Any authenticated user              | The caller's own account                                                                                                                                      |
+| `POST`   | `/api/v1/auth/refresh`                               | Public (refresh token required)     | Rotate to a new access/refresh token pair                                                                                                                     |
+| `GET`    | `/api/v1/users`                                      | `ADMIN`, `SUPER_ADMIN`              | Paginated user list                                                                                                                                           |
+| `PATCH`  | `/api/v1/users/:id/role`                             | `SUPER_ADMIN`                       | Change a user's role                                                                                                                                          |
+| `GET`    | `/api/v1/collections`                                | Public, role-aware                  | Paginated collection list                                                                                                                                     |
+| `GET`    | `/api/v1/collections/:idOrSlug`                      | Public, role-aware                  | One collection with its direct children                                                                                                                       |
+| `POST`   | `/api/v1/collections`                                | `ADMIN`, `SUPER_ADMIN`              | Create a collection                                                                                                                                           |
+| `PATCH`  | `/api/v1/collections/:id`                            | `ADMIN`, `SUPER_ADMIN`              | Update a collection                                                                                                                                           |
+| `DELETE` | `/api/v1/collections/:id`                            | `ADMIN`, `SUPER_ADMIN`              | Archive a collection (soft delete)                                                                                                                            |
+| `DELETE` | `/api/v1/collections/:id/permanent`                  | `ADMIN`, `SUPER_ADMIN`              | Permanently delete an already-archived collection (hard delete)                                                                                               |
+| `POST`   | `/api/v1/uploads/images`                             | `ADMIN`, `SUPER_ADMIN`              | Upload an image (multipart `file`: JPEG/PNG/WebP/GIF, max 5 MB); returns `{ url }`                                                                            |
+| `GET`    | `/api/v1/products`                                   | Public, role-aware                  | Paginated, filterable product list                                                                                                                            |
+| `GET`    | `/api/v1/products/:idOrSlug`                         | Public, role-aware                  | One product, plus `soldLast24Hours` (units in non-cancelled orders)                                                                                           |
+| `POST`   | `/api/v1/products`                                   | `ADMIN`, `SUPER_ADMIN`              | Create a product (with optional initial images/stock)                                                                                                         |
+| `PATCH`  | `/api/v1/products/:id`                               | `ADMIN`, `SUPER_ADMIN`              | Update a product                                                                                                                                              |
+| `DELETE` | `/api/v1/products/:id`                               | `ADMIN`, `SUPER_ADMIN`              | Archive a product (soft delete)                                                                                                                               |
+| `DELETE` | `/api/v1/products/:id/permanent`                     | `ADMIN`, `SUPER_ADMIN`              | Permanently delete an already-archived product (hard delete)                                                                                                  |
+| `POST`   | `/api/v1/products/:id/images`                        | `ADMIN`, `SUPER_ADMIN`              | Add an image                                                                                                                                                  |
+| `PATCH`  | `/api/v1/products/:id/images/:id`                    | `ADMIN`, `SUPER_ADMIN`              | Update an image (position, alt text, primary)                                                                                                                 |
+| `DELETE` | `/api/v1/products/:id/images/:id`                    | `ADMIN`, `SUPER_ADMIN`              | Remove an image                                                                                                                                               |
+| `GET`    | `/api/v1/products/:id/inventory`                     | `ADMIN`, `SUPER_ADMIN`              | Current stock counts                                                                                                                                          |
+| `PATCH`  | `/api/v1/products/:id/inventory`                     | `ADMIN`, `SUPER_ADMIN`              | Adjust stock (optimistic concurrency, see below)                                                                                                              |
+| `POST`   | `/api/v1/products/:id/variants`                      | `ADMIN`, `SUPER_ADMIN`              | Create a variant (own sku/price/attributes/stock) -- see "Product Variant"                                                                                    |
+| `PATCH`  | `/api/v1/products/:id/variants/:variantId`           | `ADMIN`, `SUPER_ADMIN`              | Update a variant                                                                                                                                              |
+| `DELETE` | `/api/v1/products/:id/variants/:variantId`           | `ADMIN`, `SUPER_ADMIN`              | Archive a variant (soft delete)                                                                                                                               |
+| `DELETE` | `/api/v1/products/:id/variants/:variantId/permanent` | `ADMIN`, `SUPER_ADMIN`              | Permanently delete an already-archived variant (hard delete)                                                                                                  |
+| `GET`    | `/api/v1/products/:id/variants/:variantId/inventory` | `ADMIN`, `SUPER_ADMIN`              | The variant's own stock counts, independent of the product's                                                                                                  |
+| `PATCH`  | `/api/v1/products/:id/variants/:variantId/inventory` | `ADMIN`, `SUPER_ADMIN`              | Adjust the variant's own stock                                                                                                                                |
+| `GET`    | `/api/v1/cart`                                       | Public (guest or logged-in)         | The caller's own cart                                                                                                                                         |
+| `POST`   | `/api/v1/cart/items`                                 | Public (guest or logged-in)         | Add an item (optionally pinned to a `variantId`), or increase its quantity                                                                                    |
+| `PATCH`  | `/api/v1/cart/items/:productId`                      | Public (guest or logged-in)         | Set a line item's quantity -- `?variantId=` addresses that variant's line, omitted addresses the no-variant line                                              |
+| `DELETE` | `/api/v1/cart/items/:productId`                      | Public (guest or logged-in)         | Remove a line item -- same `?variantId=` addressing                                                                                                           |
+| `DELETE` | `/api/v1/cart`                                       | Public (idempotent)                 | Empty the cart                                                                                                                                                |
+| `GET`    | `/api/v1/wishlist`                                   | Public (guest or logged-in)         | The caller's saved products (ACTIVE only), newest first                                                                                                       |
+| `POST`   | `/api/v1/wishlist/items`                             | Public (guest or logged-in)         | Save `{ productId }` (idempotent; 404 unless ACTIVE)                                                                                                          |
+| `DELETE` | `/api/v1/wishlist/items/:productId`                  | Public (guest or logged-in)         | Remove a saved product                                                                                                                                        |
+| `GET`    | `/api/v1/slides`                                     | Public                              | The live home page slides (switched on, within their dates), in display order -- the same for every caller                                                    |
+| `GET`    | `/api/v1/slides/all`                                 | `ADMIN`, `SUPER_ADMIN`              | Every slide, hidden and scheduled ones included, in display order                                                                                             |
+| `GET`    | `/api/v1/slides/:id`                                 | `ADMIN`, `SUPER_ADMIN`              | One slide                                                                                                                                                     |
+| `POST`   | `/api/v1/slides`                                     | `ADMIN`, `SUPER_ADMIN`              | Add a slide (goes last)                                                                                                                                       |
+| `PATCH`  | `/api/v1/slides/:id`                                 | `ADMIN`, `SUPER_ADMIN`              | Edit a slide (`null` clears an optional field; rules re-checked against the stored slide)                                                                     |
+| `PUT`    | `/api/v1/slides/order`                               | `ADMIN`, `SUPER_ADMIN`              | Reorder: `{ ids }` must list every slide exactly once (400 otherwise)                                                                                         |
+| `DELETE` | `/api/v1/slides/:id`                                 | `ADMIN`, `SUPER_ADMIN`              | Delete a slide (hard delete; there's no history to keep)                                                                                                      |
+| `GET`    | `/api/v1/products/:idOrSlug/reviews`                 | Public                              | Visible reviews, a page at a time (`page`, `pageSize` ≤ 50, default 10; `sort` `newest`/`highest`/`lowest`), plus `summary` (`average`, `count`, `breakdown`) |
+| `GET`    | `/api/v1/products/:idOrSlug/reviews/mine`            | Authenticated                       | The caller's review (with its `status`), `canReview` (an order with the product was delivered), and a `suggestedName`                                         |
+| `PUT`    | `/api/v1/products/:idOrSlug/reviews/mine`            | Authenticated                       | Write or rewrite the caller's review (a rewrite replaces it whole; a hidden one stays hidden); `403` without a delivered order of the product                 |
+| `DELETE` | `/api/v1/products/:idOrSlug/reviews/mine`            | Authenticated                       | Delete the caller's review (`404` if they have none)                                                                                                          |
+| `GET`    | `/api/v1/reviews`                                    | `ADMIN`, `SUPER_ADMIN`              | Every review, newest first, with its product and the reviewer's email; filter by `status`, `rating`, `productId`                                              |
+| `PATCH`  | `/api/v1/reviews/:id`                                | `ADMIN`, `SUPER_ADMIN`              | Hide/show (`status`) and/or set or clear (`null`) the public `reply`                                                                                          |
+| `DELETE` | `/api/v1/reviews/:id`                                | `ADMIN`, `SUPER_ADMIN`              | Delete a review                                                                                                                                               |
+| `POST`   | `/api/v1/orders/checkout`                            | Public (guest or logged-in)         | Turn the caller's cart (account's, or the guest cart token's) into a cash-on-delivery order; a guest must give `email` and gets a one-time `accessToken`      |
+| `GET`    | `/api/v1/orders`                                     | Any authenticated user, role-aware  | Own orders (`CUSTOMER`) or every order, optionally filtered by `userId` (`ADMIN`/`SUPER_ADMIN`); anyone may filter by `status`                                |
+| `GET`    | `/api/v1/orders/:id`                                 | Logged-in (role-aware) or `?token=` | One order -- own only (`CUSTOMER`), any (`ADMIN`/`SUPER_ADMIN`), or the guest order the token belongs to; `401` with neither                                  |
+| `PATCH`  | `/api/v1/orders/:id/cancel`                          | Owner, or `?token=`                 | Cancel an order until it ships (`PLACED` or `CONFIRMED`); restores stock                                                                                      |
+| `PATCH`  | `/api/v1/orders/:id/status`                          | `ADMIN`, `SUPER_ADMIN`              | Move an order: `PLACED`→`CONFIRMED`→`SHIPPED`→`DELIVERED`, or `CANCELLED` before shipping / `RETURNED` after (both restock)                                   |
+| `GET`    | `/api/v1/orders/:id/customer-history`                | `ADMIN`, `SUPER_ADMIN`              | How the other orders to the same mobile number went: `{ phone, orders, delivered, cancelled, returned }`                                                      |
+| `GET`    | `/api/v1/settings/checkout`                          | Public                              | `{ shippingFee, freeShippingThreshold, cashOnDeliveryLimit }` (the last two `null` when off)                                                                  |
+| `PUT`    | `/api/v1/settings/checkout`                          | `ADMIN`, `SUPER_ADMIN`              | Replace the checkout settings (blank or `null` switches an optional amount off)                                                                               |
 
 Full request/response contracts for the `auth`/`users` rows are in
 `docs/authentication.md`'s "API endpoints" section. The catalog contracts
@@ -399,13 +402,21 @@ The guest token's transport follows the same per-platform split as auth
       }
     ],
     "subtotal": "53.98",
+    "shippingFee": "250.00",
+    "total": "303.98",
+    "freeShippingThreshold": "5000.00",
     "currency": "PKR"
   }
 }
 
 // GET /api/v1/cart with no cart yet (no cookie, or a cookie matching nothing)
-{ "data": { "id": null, "items": [], "subtotal": "0.00", "currency": "PKR" } }
+{ "data": { "id": null, "items": [], "subtotal": "0.00", "shippingFee": "0.00",
+            "total": "0.00", "freeShippingThreshold": "5000.00", "currency": "PKR" } }
 ```
+
+`shippingFee`/`total` are what checkout would charge right now, from the
+checkout settings: the delivery fee below `freeShippingThreshold` (always,
+when that's `null`), nothing at or above it, and nothing on an empty cart.
 
 `unitPrice` is `variant?.salePrice ?? variant?.price ?? product.salePrice
 ?? product.price` **at read time** — a cart always reflects the current
@@ -428,19 +439,33 @@ caller only ever sees their own orders (a mismatched owner on `:id`
 returns `404`, not `403`, to avoid confirming the order exists); an
 `ADMIN`/`SUPER_ADMIN` caller sees every order, and may pass `?userId=...`
 to scope the list to one customer (viewing a customer's order history).
-Checkout and cancellation remain customer-only, scoped to the caller.
 Status updates are a separate, admin-only route. See
 `docs/architecture.md`'s "Orders: checkout, price snapshots, and the one
 intentional exception" for the full design, including why checkout is one
-database transaction and why status transitions are forward-only.
+database transaction.
+
+**Guests.** Checkout needs no account: a guest's cart comes from their
+guest cart token (cookie, or `X-Guest-Cart-Token` on mobile) and they must
+send `email`. The response then carries `accessToken` — the only way back
+to that order, sent as `?token=` on `GET /orders/:id` and
+`PATCH /orders/:id/cancel`. Only its SHA-256 is stored, so it can't be
+shown again. A wrong token is a `404`; no session and no token is a `401`.
+A signed-in customer's order uses the account's email (any `email` in the
+body is ignored) and never gets a token.
 
 ```json
-// POST /api/v1/orders/checkout  (requires an account -- no guest checkout)
+// POST /api/v1/orders/checkout  (with or without a session)
 {
+  "email": "ayesha@example.com",            // guests only
+  "paymentMethod": "CASH_ON_DELIVERY",       // optional; the only method today
   "shippingAddress": {
-    "recipientName": "Jane Doe", "line1": "123 Main St", "line2": null,
-    "city": "Springfield", "state": "IL", "postalCode": "62704",
-    "country": "US", "phone": null
+    "recipientName": "Ayesha Khan", "phone": "300 1234567",
+    "line1": "House 12, Street 4, Gulberg III", "line2": "Near Liberty Market",
+    "city": "Lahore", "state": "Punjab", "postalCode": "54000"
+  },
+  "billingAddress": {                        // optional; left out = same as delivery
+    "recipientName": "Khan Traders", "line1": "Office 5, Blue Area",
+    "city": "Islamabad", "state": "Islamabad Capital Territory", "postalCode": "44000"
   }
 }
 
@@ -448,62 +473,111 @@ database transaction and why status transitions are forward-only.
 {
   "data": {
     "id": "...", "status": "PLACED",
+    "paymentMethod": "CASH_ON_DELIVERY", "paymentStatus": "UNPAID",
     "items": [
       { "productId": "01a0...", "productName": "Classic Tee", "productSku": "TSHIRT-001",
         "variantId": "01a1...", "variantSku": "TSHIRT-001-RED-M",
         "variantAttributes": { "color": "Red", "size": "M" },
         "unitPrice": "26.99", "quantity": 2, "lineTotal": "53.98" }
     ],
-    "subtotal": "39.98", "currency": "PKR",
-    "shippingAddress": { "recipientName": "Jane Doe", "line1": "123 Main St", "line2": null,
-                          "city": "Springfield", "state": "IL", "postalCode": "62704",
-                          "country": "US", "phone": null },
-    "createdAt": "...", "updatedAt": "..."
+    "subtotal": "53.98", "shippingFee": "250.00", "total": "303.98", "currency": "PKR",
+    "email": "ayesha@example.com", "isGuest": true,
+    "shippingAddress": { "recipientName": "Ayesha Khan", "line1": "House 12, Street 4, Gulberg III",
+                          "line2": "Near Liberty Market", "city": "Lahore", "state": "Punjab",
+                          "postalCode": "54000", "country": "PK", "phone": "+923001234567" },
+    "billingAddress": { "recipientName": "Khan Traders", "line1": "Office 5, Blue Area",
+                         "line2": null, "city": "Islamabad",
+                         "state": "Islamabad Capital Territory", "postalCode": "44000",
+                         "country": "PK", "phone": null },   // null when billing goes to the delivery address
+    "createdAt": "...", "updatedAt": "...",
+    "accessToken": "9f2c..."                 // guests only, this response only
   }
 }
 
-// PATCH /api/v1/orders/:id/cancel  (only while status is "PLACED")
-// 200 -- same shape as above, with "status": "CANCELLED" and stock restored
+// PATCH /api/v1/orders/:id/cancel[?token=...]  (while PLACED or CONFIRMED)
+// 200 -- same shape, "status": "CANCELLED", stock restored
+// 403 once shipped
+{ "error": { "message": "Only an order that hasn't shipped yet can be cancelled" } }
 
 // PATCH /api/v1/orders/:id/status  (ADMIN/SUPER_ADMIN)
-{ "status": "PAID" }
+{ "status": "CONFIRMED" }
 
-// 200 -- same shape as above, with the new status
-// 409 if `status` isn't the immediate next stage for this order's current status
-{ "error": { "message": "Cannot move order from \"PLACED\" to \"SHIPPED\" -- the next status must be \"PAID\"" } }
+// 200 -- same shape, with the new status
+// 409 for a move that isn't allowed from the current status
+{ "error": { "message": "Can't move an order from \"PLACED\" to \"SHIPPED\" -- it can go to \"CONFIRMED\" or \"CANCELLED\"" } }
 ```
 
-`country` is a 2-letter ISO code (uppercased server-side); `line2` and
-`phone` are optional and `null` when omitted. `unitPrice`/`lineTotal`/
-`subtotal` are snapshotted at checkout — unlike cart's live-computed
-prices, they never change after the order is placed, even if the
-product's (or variant's) price changes later. `variantId`/`variantSku`/
-`variantAttributes` are `null` for a line that wasn't pinned to a variant;
-when present, they're a snapshot too, same principle as
-`productName`/`productSku`. `400` for an empty cart or a cart item whose
-product (or selected variant) is no longer `ACTIVE`/in stock; `409` if
-another request changed the relevant inventory row between the cart read
-and the checkout transaction (the same optimistic-concurrency conflict
-`PATCH /products/:id/inventory` or `.../variants/:variantId/inventory`
-can return, now reachable from checkout too); `403` cancelling an order
-that's no longer `PLACED`; `404` for a missing order, or one owned by a
-different caller when the requester isn't staff.
+**Address.** Delivery is within Pakistan only. `phone` is required and must
+be a Pakistani mobile number in any common spelling (`300 1234567` — what
+the store's checkout sends after its fixed `+92` — `0300 1234567`,
+`+92 300 1234567`, `0092-300-1234567`); it's stored internationally, as
+`+923001234567`.
+`state` is one of the provinces/territories in `PAKISTAN_PROVINCES`
+(`@kiranabar/validation`). `postalCode` is optional (5 digits when given),
+`line2` optional, and `country` defaults to — and must be — `"PK"`.
+`billingAddress` follows the same rules, except `phone` is optional (blank
+is dropped; the order then has `"phone": null`); leave it out when
+the bill goes to the delivery address (the order then has
+`"billingAddress": null`). Orders
+placed before these rules may still have another country or a `null`
+phone.
+
+**Money.** `unitPrice`/`lineTotal`/`subtotal`/`shippingFee`/`total` are
+snapshotted at checkout — unlike cart's live-computed prices, they never
+change after the order is placed, even if the product's price or the
+delivery fee changes later. `variantId`/`variantSku`/`variantAttributes`
+are `null` for a line that wasn't pinned to a variant; when present, they're
+a snapshot too, same principle as `productName`/`productSku`.
+
+**Errors.** `400` for an empty cart, a guest without `email`, a cart item
+whose product (or selected variant) is no longer `ACTIVE`/in stock, or a
+`total` above the cash-on-delivery limit (`"Cash on delivery is available
+on orders up to Rs 50,000. Please remove some items."` — the cart and stock
+are left untouched); `409` if another request changed the relevant
+inventory row between the cart read and the checkout transaction (the same
+optimistic-concurrency conflict `PATCH /products/:id/inventory` or
+`.../variants/:variantId/inventory` can return); `403` cancelling an order
+that has shipped; `404` for a missing order, one owned by a different
+caller when the requester isn't staff, or a wrong token.
 
 `GET /api/v1/orders` accepts `page`/`pageSize` like any other list
-endpoint, plus an admin-only `userId` (ignored for a non-staff caller —
-their own id is always forced), and returns `PaginatedResult<Order>`,
-newest first.
+endpoint, an optional `status`, plus an admin-only `userId` (ignored for a
+non-staff caller — their own id is always forced), and returns
+`PaginatedResult<Order>`, newest first.
 
-`PATCH /orders/:id/status` only accepts `"PAID"`, `"SHIPPED"`, or
-`"DELIVERED"` as the target — `PLACED` is the automatic starting state and
-isn't settable, and cancellation stays `PATCH /orders/:id/cancel`, not a
-status update. Every transition must be the order's immediate next stage
-(`PLACED`→`PAID`→`SHIPPED`→`DELIVERED`); skipping a stage, moving
-backward, or updating a `CANCELLED`/already-`DELIVERED` order all return
-`409`.
-A status update that races another change to the same order (a concurrent
-cancel, or another admin advancing it first) also returns `409` — refetch
-the order and retry — rather than overwriting the newer status.
+**Status and payment.** Delivery status and payment status are separate,
+because a cash-on-delivery order ships before it's paid:
+
+| From        | Staff may move it to     | Notes                                                       |
+| ----------- | ------------------------ | ----------------------------------------------------------- |
+| `PLACED`    | `CONFIRMED`, `CANCELLED` | Confirm usually means "phoned the customer"                 |
+| `CONFIRMED` | `SHIPPED`, `CANCELLED`   |                                                             |
+| `SHIPPED`   | `DELIVERED`, `RETURNED`  | `DELIVERED` sets `paymentStatus` to `PAID` (cash collected) |
+| `DELIVERED` | —                        |                                                             |
+| `CANCELLED` | —                        | Stock was put back                                          |
+| `RETURNED`  | —                        | Refused or sent back; stock was put back, still `UNPAID`    |
+
+`PLACED` is never a target. A status update that races another change to
+the same order (a concurrent cancel, or another admin's update) returns
+`409` — refetch the order and retry — rather than overwriting the newer
+status or restocking twice.
+
+### Checkout settings
+
+```json
+// GET /api/v1/settings/checkout  (public)
+{ "data": { "shippingFee": "250.00", "freeShippingThreshold": "5000.00",
+            "cashOnDeliveryLimit": null } }
+
+// PUT /api/v1/settings/checkout  (ADMIN/SUPER_ADMIN) -- all three fields
+{ "shippingFee": "250", "freeShippingThreshold": "5000", "cashOnDeliveryLimit": "" }
+```
+
+Amounts are decimal strings in the store currency. A blank or `null`
+`freeShippingThreshold` means delivery is never free; a blank or `null`
+`cashOnDeliveryLimit` means no limit (a limit of `0` is rejected — it would
+refuse every order). Until staff save them, delivery is a Rs 300 flat
+rate on every order (no free-delivery amount) and there's no limit.
 
 Every future entry in this table must trace back to an item in
 `docs/requirements.md`. Do not add a row here to describe a hoped-for or assumed

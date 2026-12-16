@@ -3,6 +3,7 @@ import type { Product } from "@kiranabar/types";
 import { Prisma } from "@prisma/client";
 import type { PrismaService } from "../prisma/prisma.service";
 import type { ProductsService } from "../products/products.service";
+import type { CheckoutSettingsService } from "../settings/checkout-settings.service";
 import { CartService } from "./cart.service";
 
 const PRODUCT: Product = {
@@ -77,6 +78,22 @@ function buildProductsServiceMock() {
   return { findOne: vi.fn() };
 }
 
+/** Delivery costs 250 below a 5000 subtotal -- free on an empty cart. */
+function buildSettingsMock() {
+  return {
+    quote: vi.fn((subtotal: Prisma.Decimal) => {
+      const free = subtotal.isZero() || subtotal.greaterThanOrEqualTo(5000);
+      const shippingFee = new Prisma.Decimal(free ? 0 : 250);
+      return Promise.resolve({
+        shippingFee,
+        total: subtotal.plus(shippingFee),
+        freeShippingThreshold: new Prisma.Decimal(5000),
+        cashOnDeliveryLimit: null,
+      });
+    }),
+  };
+}
+
 describe("CartService", () => {
   let prisma: ReturnType<typeof buildPrismaMock>;
   let productsService: ReturnType<typeof buildProductsServiceMock>;
@@ -88,6 +105,7 @@ describe("CartService", () => {
     service = new CartService(
       prisma as unknown as PrismaService,
       productsService as unknown as ProductsService,
+      buildSettingsMock() as unknown as CheckoutSettingsService,
     );
   });
 
@@ -95,8 +113,61 @@ describe("CartService", () => {
     it("returns an empty cart for an owner with neither userId nor guestToken", async () => {
       const result = await service.getCart({});
 
-      expect(result).toEqual({ id: null, items: [], subtotal: "0.00", currency: "PKR" });
+      expect(result).toEqual({
+        id: null,
+        items: [],
+        subtotal: "0.00",
+        shippingFee: "0.00",
+        total: "0.00",
+        freeShippingThreshold: "5000.00",
+        currency: "PKR",
+      });
       expect(prisma.cart.findUnique).not.toHaveBeenCalled();
+    });
+
+    it("adds the delivery fee to the subtotal, from the store's settings", async () => {
+      prisma.cart.findUnique.mockResolvedValue({
+        ...CART_ROW,
+        items: [
+          {
+            id: "item-1",
+            cartId: "cart-1",
+            productId: "prod-1",
+            variantId: null,
+            variant: null,
+            quantity: 2,
+            product: {
+              id: "prod-1",
+              name: "Classic Tee",
+              slug: "classic-tee",
+              description: null,
+              sku: "TSHIRT-001",
+              price: new Prisma.Decimal("1200"),
+              salePrice: null,
+              currency: "PKR",
+              status: "ACTIVE",
+              collectionId: null,
+              collection: null,
+              images: [],
+              inventory: null,
+              variants: [],
+              createdAt: new Date(),
+              updatedAt: new Date(),
+            },
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          },
+        ],
+      });
+
+      const result = await service.getCart({ guestToken: "guest-token-abc" });
+
+      expect(result).toMatchObject({
+        subtotal: "2400.00",
+        shippingFee: "250.00",
+        total: "2650.00",
+        freeShippingThreshold: "5000.00",
+      });
     });
 
     it("returns an empty cart when no row exists yet for a guest token", async () => {

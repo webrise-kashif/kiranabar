@@ -1,29 +1,61 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from "@nestjs/common";
-import type { Order, PaginatedResult, PublicUser } from "@kiranabar/types";
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UnauthorizedException,
+  UseGuards,
+} from "@nestjs/common";
+import type {
+  CustomerOrderHistory,
+  Order,
+  PaginatedResult,
+  PlacedOrder,
+  PublicUser,
+} from "@kiranabar/types";
+import type { Request } from "express";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
+import { OptionalUser } from "../auth/decorators/optional-user.decorator";
+import { Public } from "../auth/decorators/public.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
+import { OptionalJwtAuthGuard } from "../auth/guards/optional-jwt-auth.guard";
 import { isStaff } from "../auth/is-staff.util";
+import { readGuestCartToken } from "../cart/guest-cart-cookie.util";
 import { CheckoutDto } from "./dto/checkout.dto";
+import { OrderAccessQueryDto } from "./dto/order-access-query.dto";
 import { OrderQueryDto } from "./dto/order-query.dto";
 import { UpdateOrderStatusDto } from "./dto/update-order-status.dto";
-import { OrdersService } from "./orders.service";
+import { OrdersService, type OrderViewer } from "./orders.service";
 
 /**
- * Checkout and cancellation are customer-only, scoped to the caller via
- * @CurrentUser() -- checkout requires an account (per
- * docs/requirements.md), so neither is @Public(); the default global
- * JwtAuthGuard applies unmodified. Listing/reading a single order is
- * role-aware (an ADMIN/SUPER_ADMIN caller sees every order, a CUSTOMER
- * only their own), the same pattern ProductsController uses for catalog
- * visibility. Updating status is admin-only via @Roles(...).
+ * Checkout works with or without an account: a signed-in customer's cart
+ * and email come from their session; a guest's cart from their guest cart
+ * token (cookie or `X-Guest-Cart-Token`), and the response carries a
+ * one-time `accessToken` for their order. Reading or cancelling one order
+ * takes either a session or that token (`?token=`). Listing orders needs a
+ * session and is role-aware (staff see every order, a CUSTOMER only their
+ * own); status updates and customer history are staff-only.
  */
 @Controller("orders")
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
+  @Public()
+  @UseGuards(OptionalJwtAuthGuard)
   @Post("checkout")
-  checkout(@CurrentUser() user: PublicUser, @Body() dto: CheckoutDto): Promise<Order> {
-    return this.ordersService.checkout(user.id, dto);
+  checkout(
+    @OptionalUser() user: PublicUser | undefined,
+    @Req() req: Request,
+    @Body() dto: CheckoutDto,
+  ): Promise<PlacedOrder> {
+    return this.ordersService.checkout(
+      user ? { userId: user.id, email: user.email } : { guestToken: readGuestCartToken(req) },
+      dto,
+    );
   }
 
   @Get()
@@ -31,23 +63,57 @@ export class OrdersController {
     @CurrentUser() user: PublicUser,
     @Query() query: OrderQueryDto,
   ): Promise<PaginatedResult<Order>> {
-    return this.ordersService.findOrders(user.id, isStaff(user), query, query.userId);
+    return this.ordersService.findOrders(user.id, isStaff(user), query);
   }
 
+  @Public()
+  @UseGuards(OptionalJwtAuthGuard)
   @Get(":id")
-  findOrder(@CurrentUser() user: PublicUser, @Param("id") id: string): Promise<Order> {
-    return this.ordersService.findOrder(user.id, isStaff(user), id);
+  findOrder(
+    @OptionalUser() user: PublicUser | undefined,
+    @Query() query: OrderAccessQueryDto,
+    @Param("id") id: string,
+  ): Promise<Order> {
+    return this.ordersService.findOrder(viewerOf(user, query), id);
   }
 
+  @Public()
+  @UseGuards(OptionalJwtAuthGuard)
   @Patch(":id/cancel")
-  cancelMyOrder(@CurrentUser() user: PublicUser, @Param("id") id: string): Promise<Order> {
-    return this.ordersService.cancelMyOrder(user.id, id);
+  cancelOrder(
+    @OptionalUser() user: PublicUser | undefined,
+    @Query() query: OrderAccessQueryDto,
+    @Param("id") id: string,
+  ): Promise<Order> {
+    return this.ordersService.cancelOrder(
+      query.token ? { token: query.token } : { userId: viewerId(user) },
+      id,
+    );
   }
 
-  /** Forward-only, one stage at a time -- PLACED -> PAID -> SHIPPED -> DELIVERED. */
+  /** PLACED -> CONFIRMED -> SHIPPED -> DELIVERED, or CANCELLED before shipping / RETURNED after. */
   @Roles("ADMIN", "SUPER_ADMIN")
   @Patch(":id/status")
   updateStatus(@Param("id") id: string, @Body() dto: UpdateOrderStatusDto): Promise<Order> {
     return this.ordersService.updateStatus(id, dto.status);
   }
+
+  /** How the other orders to this order's mobile number went -- to spot repeat refusals. */
+  @Roles("ADMIN", "SUPER_ADMIN")
+  @Get(":id/customer-history")
+  customerHistory(@Param("id") id: string): Promise<CustomerOrderHistory> {
+    return this.ordersService.customerHistory(id);
+  }
+}
+
+/** A token wins over a session: it names exactly one guest order. */
+function viewerOf(user: PublicUser | undefined, query: OrderAccessQueryDto): OrderViewer {
+  if (query.token) return { token: query.token };
+  return { userId: viewerId(user), isStaff: isStaff(user!) };
+}
+
+/** Neither a session nor a token: the caller has to sign in (or use their order link). */
+function viewerId(user: PublicUser | undefined): string {
+  if (!user) throw new UnauthorizedException("Sign in, or use the link from your order");
+  return user.id;
 }

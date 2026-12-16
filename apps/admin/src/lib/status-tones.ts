@@ -11,13 +11,15 @@ export function orderStatusTone(status: OrderStatus): BadgeTone {
   switch (status) {
     case "PLACED":
       return "blue";
-    case "PAID":
+    case "CONFIRMED":
       return "indigo";
     case "SHIPPED":
       return "purple";
     case "DELIVERED":
       return "green";
     case "CANCELLED":
+      return "gray";
+    case "RETURNED":
       return "red";
   }
 }

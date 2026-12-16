@@ -5,7 +5,7 @@ import { slugSchema } from "./collection";
 export const productStatusSchema = z.enum(["DRAFT", "ACTIVE", "ARCHIVED"]);
 
 /** Decimal amounts travel as strings end-to-end -- never a JS number -- to avoid floating-point money. */
-const decimalStringSchema = z
+export const decimalStringSchema = z
   .string()
   .regex(/^\d+(\.\d{1,2})?$/, "Must be a decimal amount with up to 2 decimal places");
 

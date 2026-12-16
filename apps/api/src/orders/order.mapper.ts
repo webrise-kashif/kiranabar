@@ -25,9 +25,15 @@ export function toOrder(order: OrderWithItems): OrderType {
   return {
     id: order.id,
     status: order.status,
+    paymentMethod: order.paymentMethod,
+    paymentStatus: order.paymentStatus,
     items: order.items.map(toOrderItem),
     subtotal: order.subtotal.toFixed(2),
+    shippingFee: order.shippingFee.toFixed(2),
+    total: order.total.toFixed(2),
     currency: order.currency,
+    email: order.email,
+    isGuest: order.userId === null,
     shippingAddress: {
       recipientName: order.shippingRecipientName,
       line1: order.shippingLine1,
@@ -38,6 +44,20 @@ export function toOrder(order: OrderWithItems): OrderType {
       country: order.shippingCountry,
       phone: order.shippingPhone,
     },
+    // Written together at checkout, so a name means the whole address is there.
+    billingAddress:
+      order.billingName === null
+        ? null
+        : {
+            recipientName: order.billingName,
+            line1: order.billingLine1 ?? "",
+            line2: order.billingLine2,
+            city: order.billingCity ?? "",
+            state: order.billingState ?? "",
+            postalCode: order.billingPostalCode,
+            country: order.billingCountry ?? "PK",
+            phone: order.billingPhone,
+          },
     createdAt: order.createdAt.toISOString(),
     updatedAt: order.updatedAt.toISOString(),
   };

@@ -1,3 +1,4 @@
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import {
   BadRequestException,
   ConflictException,
@@ -5,20 +6,43 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import type { Order, OrderStatus, PaginatedResult } from "@kiranabar/types";
-import type { CheckoutInput, PaginationQuery } from "@kiranabar/validation";
+import type {
+  CustomerOrderHistory,
+  Order,
+  OrderStatus,
+  PaginatedResult,
+  PlacedOrder,
+} from "@kiranabar/types";
+import type { CheckoutInput, OrderQuery } from "@kiranabar/validation";
 import { Prisma } from "@prisma/client";
+import type { CartOwner } from "../cart/cart-owner";
 import { CartService } from "../cart/cart.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { CheckoutSettingsService } from "../settings/checkout-settings.service";
 import { ORDER_INCLUDE, toOrder } from "./order.mapper";
 
+/** Who is checking out: a signed-in customer, or a guest identified by their cart's token. */
+export type Shopper = { userId: string; email: string } | { guestToken?: string };
+
+/** Who may see or cancel an order: its account, staff, or a guest holding its access token. */
+export type OrderViewer = { userId: string; isStaff: boolean } | { token: string };
+
+/** Who may cancel an order: its account, or a guest holding its access token. */
+export type OrderCanceller = { userId: string } | { token: string };
+
 /**
- * Order flow for both customers and staff. Checkout and cancellation stay
- * customer-only (see `checkout`/`cancelMyOrder`); `findOrders`/`findOrder`
- * are role-aware the same way `ProductsService.findMany`/`findOne` are
- * (an ADMIN/SUPER_ADMIN caller sees every order, a CUSTOMER only their
- * own); `updateStatus` is admin-only, enforced by `@Roles(...)` on the
+ * Order flow for customers, guests and staff. Checkout works with or
+ * without an account (a guest gets a one-time access token for their
+ * order); `findOrders`/`findOrder` are role-aware the same way
+ * `ProductsService.findMany`/`findOne` are (an ADMIN/SUPER_ADMIN caller
+ * sees every order, a CUSTOMER only their own); `updateStatus` and
+ * `customerHistory` are admin-only, enforced by `@Roles(...)` on the
  * controller, not here.
+ *
+ * Payment is cash on delivery: an order is PLACED, CONFIRMED by staff
+ * (usually by phoning the customer), SHIPPED, then DELIVERED -- which is
+ * when the courier collects the cash, so it's also when the order becomes
+ * PAID.
  *
  * `checkout` is the one place in this codebase that reaches into another
  * domain's Prisma tables (Product, Inventory) directly rather than going
@@ -33,14 +57,31 @@ export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly cartService: CartService,
+    private readonly checkoutSettings: CheckoutSettingsService,
   ) {}
 
-  async checkout(userId: string, input: CheckoutInput): Promise<Order> {
-    const cart = await this.cartService.getCart({ userId });
+  async checkout(shopper: Shopper, input: CheckoutInput): Promise<PlacedOrder> {
+    const owner: CartOwner =
+      "userId" in shopper ? { userId: shopper.userId } : { guestToken: shopper.guestToken };
+    const cart = await this.cartService.getCart(owner);
 
     if (cart.items.length === 0) {
       throw new BadRequestException("Cart is empty");
     }
+
+    // A guest's email is the only way to reach them about the order; an
+    // account's email comes from the account, whatever the body says.
+    const email = "userId" in shopper ? shopper.email : input.email;
+    if (!email) {
+      throw new BadRequestException("Enter your email so we can send you order updates");
+    }
+
+    // Quoted on the cart's current prices; the items are re-priced inside
+    // the transaction below, and the fee re-quoted on that subtotal.
+    const cartQuote = await this.checkoutSettings.quote(new Prisma.Decimal(cart.subtotal));
+    assertWithinCashOnDeliveryLimit(cartQuote.total, cartQuote.cashOnDeliveryLimit);
+
+    const accessToken = "userId" in shopper ? undefined : randomBytes(32).toString("hex");
 
     const order = await this.prisma.$transaction(async (tx) => {
       const orderItemsData: Prisma.OrderItemCreateManyOrderInput[] = [];
@@ -116,12 +157,21 @@ export class OrdersService {
         (sum, item) => sum.plus(item.lineTotal as Prisma.Decimal),
         new Prisma.Decimal(0),
       );
+      const quote = subtotal.equals(cart.subtotal)
+        ? cartQuote
+        : await this.checkoutSettings.quote(subtotal);
+      assertWithinCashOnDeliveryLimit(quote.total, quote.cashOnDeliveryLimit);
 
       const createdOrder = await tx.order.create({
         data: {
-          userId,
+          userId: "userId" in shopper ? shopper.userId : undefined,
+          email,
+          guestAccessTokenHash: accessToken ? sha256(accessToken) : undefined,
           status: "PLACED",
+          paymentMethod: input.paymentMethod,
           subtotal,
+          shippingFee: quote.shippingFee,
+          total: quote.total,
           currency: cart.currency,
           shippingRecipientName: input.shippingAddress.recipientName,
           shippingLine1: input.shippingAddress.line1,
@@ -131,6 +181,14 @@ export class OrdersService {
           shippingPostalCode: input.shippingAddress.postalCode,
           shippingCountry: input.shippingAddress.country,
           shippingPhone: input.shippingAddress.phone,
+          billingName: input.billingAddress?.recipientName,
+          billingLine1: input.billingAddress?.line1,
+          billingLine2: input.billingAddress?.line2,
+          billingCity: input.billingAddress?.city,
+          billingState: input.billingAddress?.state,
+          billingPostalCode: input.billingAddress?.postalCode,
+          billingCountry: input.billingAddress?.country,
+          billingPhone: input.billingAddress?.phone,
           items: { create: orderItemsData },
         },
         include: ORDER_INCLUDE,
@@ -138,34 +196,36 @@ export class OrdersService {
 
       // The cart is now consumed into the order -- clear it directly
       // within the same transaction rather than via CartService.clear(),
-      // for the same atomicity reason noted above.
-      await tx.cart.deleteMany({ where: { userId } });
+      // for the same atomicity reason noted above. Branch explicitly: an
+      // undefined field in a where clause would match every cart.
+      await tx.cart.deleteMany({
+        where: "userId" in shopper ? { userId: shopper.userId } : { guestToken: owner.guestToken },
+      });
 
       return createdOrder;
     });
 
-    return toOrder(order);
+    return accessToken ? { ...toOrder(order), accessToken } : toOrder(order);
   }
 
   /**
    * A CUSTOMER caller is always forced to their own orders regardless of
-   * `filterUserId` -- the same "query param isn't trusted for
+   * `query.userId` -- the same "query param isn't trusted for
    * authorization" rule `ProductsService.findMany`'s `status` filter
    * follows. Only an ADMIN/SUPER_ADMIN caller may see every order or scope
-   * to a specific customer via `filterUserId`.
+   * to a specific customer. Anyone may narrow to one status.
    */
   async findOrders(
     callerId: string,
     callerIsStaff: boolean,
-    pagination: PaginationQuery,
-    filterUserId?: string,
+    query: OrderQuery,
   ): Promise<PaginatedResult<Order>> {
-    const { page, pageSize } = pagination;
-    const where: Prisma.OrderWhereInput = callerIsStaff
-      ? filterUserId
-        ? { userId: filterUserId }
-        : {}
-      : { userId: callerId };
+    const { page, pageSize, status } = query;
+    const userId = callerIsStaff ? query.userId : callerId;
+    const where: Prisma.OrderWhereInput = {
+      ...(userId ? { userId } : {}),
+      ...(status ? { status } : {}),
+    };
 
     const [items, total] = await Promise.all([
       this.prisma.order.findMany({
@@ -181,108 +241,158 @@ export class OrdersService {
     return { items: items.map(toOrder), total, page, pageSize };
   }
 
-  /** An ADMIN/SUPER_ADMIN caller may look up any order; a CUSTOMER only their own. */
-  async findOrder(callerId: string, callerIsStaff: boolean, orderId: string): Promise<Order> {
+  /**
+   * Staff may look up any order, a customer only their own, and a guest
+   * only the order their token was issued for. Every miss is a 404, so an
+   * order's existence isn't revealed to someone who can't see it.
+   */
+  async findOrder(viewer: OrderViewer, orderId: string): Promise<Order> {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
       include: ORDER_INCLUDE,
     });
 
-    if (!order || (!callerIsStaff && order.userId !== callerId)) {
+    if (!order || !canAccess(viewer, order)) {
       throw new NotFoundException("Order not found");
     }
 
     return toOrder(order);
   }
 
-  /** Customer self-service, only while still PLACED (before payment). Restores stock. */
-  async cancelMyOrder(userId: string, orderId: string): Promise<Order> {
+  /** Staff-only: how the other orders sent to this order's mobile number turned out. */
+  async customerHistory(orderId: string): Promise<CustomerOrderHistory> {
+    const order = await this.prisma.order.findUnique({ where: { id: orderId } });
+    if (!order) {
+      throw new NotFoundException("Order not found");
+    }
+
+    const history: CustomerOrderHistory = {
+      phone: order.shippingPhone,
+      orders: 0,
+      delivered: 0,
+      cancelled: 0,
+      returned: 0,
+    };
+    if (!order.shippingPhone) {
+      return history;
+    }
+
+    const groups = await this.prisma.order.groupBy({
+      by: ["status"],
+      where: { shippingPhone: order.shippingPhone, id: { not: orderId } },
+      _count: { _all: true },
+    });
+    for (const group of groups) {
+      const count = group._count._all;
+      history.orders += count;
+      if (group.status === "DELIVERED") history.delivered += count;
+      if (group.status === "CANCELLED") history.cancelled += count;
+      if (group.status === "RETURNED") history.returned += count;
+    }
+    return history;
+  }
+
+  /**
+   * The customer's (or guest's) own cancel, allowed until the order ships.
+   * Restores stock.
+   */
+  async cancelOrder(canceller: OrderCanceller, orderId: string): Promise<Order> {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
       include: ORDER_INCLUDE,
     });
 
-    if (!order || order.userId !== userId) {
+    const viewer: OrderViewer =
+      "token" in canceller ? canceller : { userId: canceller.userId, isStaff: false };
+    if (!order || !canAccess(viewer, order)) {
       throw new NotFoundException("Order not found");
     }
 
-    if (order.status !== "PLACED") {
+    if (!CUSTOMER_CANCELLABLE.includes(order.status)) {
       throw new NotCancellableException();
     }
 
-    const cancelled = await this.prisma.$transaction(async (tx) => {
-      // The status check above is only a fast path -- the real guard is
-      // this conditional update. It runs first so it takes the order row's
-      // lock: of two concurrent cancels, the second waits, then matches no
-      // row (status is no longer PLACED) and throws P2025 before restoring
-      // any stock, so stock is restored exactly once.
-      const updated = await tx.order
-        .update({
-          where: { id: orderId, status: "PLACED" },
-          data: { status: "CANCELLED" },
-          include: ORDER_INCLUDE,
-        })
-        .catch(whenNoRowMatched(() => new NotCancellableException()));
-
-      // No version guard needed here -- unlike a decrement, restoring
-      // stock is commutative: it's always safe to apply regardless of
-      // what else has happened to the row in the meantime.
-      for (const item of order.items) {
-        await tx.inventory.updateMany({
-          where: item.variantId ? { variantId: item.variantId } : { productId: item.productId },
-          data: { quantityAvailable: { increment: item.quantity }, version: { increment: 1 } },
-        });
-      }
-
-      return updated;
-    });
-
-    return toOrder(cancelled);
+    return this.applyMove(order, "CANCELLED", () => new NotCancellableException());
   }
 
   /**
    * Admin-only (enforced by `@Roles(...)` on the controller): moves an
-   * order to the next stage of `PLACED -> PAID -> SHIPPED -> DELIVERED`,
-   * one stage at a time -- stage-skipping and backward transitions are
-   * both rejected, and so is updating a `CANCELLED` (or already
-   * `DELIVERED`) order, which has no next stage. Cancellation is not
-   * reachable through this method; see `cancelMyOrder`.
+   * order along ALLOWED_MOVES -- confirm, ship, deliver, or take it off the
+   * road by cancelling (before shipping) or recording a return (after).
+   * Cancelling and returning put the stock back; delivering a
+   * cash-on-delivery order marks it paid.
    */
   async updateStatus(orderId: string, targetStatus: OrderStatus): Promise<Order> {
-    const order = await this.prisma.order.findUnique({ where: { id: orderId } });
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: ORDER_INCLUDE,
+    });
 
     if (!order) {
       throw new NotFoundException("Order not found");
     }
 
-    const expectedNext = NEXT_STATUS[order.status];
-    if (expectedNext !== targetStatus) {
+    const allowed = ALLOWED_MOVES[order.status];
+    if (!allowed.includes(targetStatus)) {
       throw new ConflictException(
-        expectedNext
-          ? `Cannot move order from "${order.status}" to "${targetStatus}" -- the next status must be "${expectedNext}"`
-          : `Order is "${order.status}", which has no further status to move to`,
+        allowed.length > 0
+          ? `Can't move an order from "${order.status}" to "${targetStatus}" -- it can go to ${allowed.map((status) => `"${status}"`).join(" or ")}`
+          : `The order is "${order.status}", which has no further status to move to`,
       );
     }
 
-    // Guarded on the status just read, so the transition validated above is
-    // the one actually applied. If the order moved in between (a concurrent
-    // cancel, or another admin's identical update), this matches no row and
-    // throws P2025 instead of silently overwriting -- e.g. turning a
-    // CANCELLED order, whose stock was already restored, into PAID.
-    const updated = await this.prisma.order
-      .update({
-        where: { id: orderId, status: order.status },
-        data: { status: targetStatus },
-        include: ORDER_INCLUDE,
-      })
-      .catch(
-        whenNoRowMatched(
-          () =>
-            new ConflictException(
-              "Order changed while you were updating it -- refetch and try again",
-            ),
-        ),
-      );
+    return this.applyMove(
+      order,
+      targetStatus,
+      () =>
+        new ConflictException("Order changed while you were updating it -- refetch and try again"),
+    );
+  }
+
+  /**
+   * Applies an already-validated move, guarded on the status just read: if
+   * the order moved in between (a concurrent cancel, or another admin's
+   * identical update), the update matches no row and `onRaced`'s exception
+   * is thrown instead of silently overwriting -- e.g. turning a CANCELLED
+   * order, whose stock was already restored, into CONFIRMED.
+   *
+   * The conditional update runs first so it takes the order row's lock: of
+   * two concurrent cancels, the second waits, then matches no row and
+   * throws before restoring any stock, so stock is restored exactly once.
+   */
+  private async applyMove(
+    order: Prisma.OrderGetPayload<{ include: typeof ORDER_INCLUDE }>,
+    targetStatus: OrderStatus,
+    onRaced: () => Error,
+  ): Promise<Order> {
+    const data: Prisma.OrderUpdateInput = { status: targetStatus };
+    if (targetStatus === "DELIVERED" && order.paymentMethod === "CASH_ON_DELIVERY") {
+      data.paymentStatus = "PAID";
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const moved = await tx.order
+        .update({
+          where: { id: order.id, status: order.status },
+          data,
+          include: ORDER_INCLUDE,
+        })
+        .catch(whenNoRowMatched(onRaced));
+
+      if (RESTOCKS.includes(targetStatus)) {
+        // No version guard needed here -- unlike a decrement, restoring
+        // stock is commutative: it's always safe to apply regardless of
+        // what else has happened to the row in the meantime.
+        for (const item of order.items) {
+          await tx.inventory.updateMany({
+            where: item.variantId ? { variantId: item.variantId } : { productId: item.productId },
+            data: { quantityAvailable: { increment: item.quantity }, version: { increment: 1 } },
+          });
+        }
+      }
+
+      return moved;
+    });
 
     return toOrder(updated);
   }
@@ -304,14 +414,62 @@ function whenNoRowMatched(toException: () => Error): (error: unknown) => never {
 
 class NotCancellableException extends ForbiddenException {
   constructor() {
-    super("Only an order that hasn't been paid yet can be cancelled");
+    super("Only an order that hasn't shipped yet can be cancelled");
   }
 }
 
-const NEXT_STATUS: Record<OrderStatus, OrderStatus | null> = {
-  PLACED: "PAID",
-  PAID: "SHIPPED",
-  SHIPPED: "DELIVERED",
-  DELIVERED: null,
-  CANCELLED: null,
+/** Where staff may move an order from each status. PLACED is only ever the starting point. */
+const ALLOWED_MOVES: Record<OrderStatus, OrderStatus[]> = {
+  PLACED: ["CONFIRMED", "CANCELLED"],
+  CONFIRMED: ["SHIPPED", "CANCELLED"],
+  SHIPPED: ["DELIVERED", "RETURNED"],
+  DELIVERED: [],
+  CANCELLED: [],
+  RETURNED: [],
 };
+
+/** Customers (and guests) may cancel until the parcel leaves. */
+const CUSTOMER_CANCELLABLE: OrderStatus[] = ["PLACED", "CONFIRMED"];
+
+/** Moves that bring the goods back into stock. */
+const RESTOCKS: OrderStatus[] = ["CANCELLED", "RETURNED"];
+
+function sha256(value: string): string {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+function canAccess(
+  viewer: OrderViewer,
+  order: { userId: string | null; guestAccessTokenHash: string | null },
+): boolean {
+  if ("token" in viewer) {
+    if (!order.guestAccessTokenHash) return false;
+    const given = Buffer.from(sha256(viewer.token), "hex");
+    return timingSafeEqual(given, Buffer.from(order.guestAccessTokenHash, "hex"));
+  }
+  return viewer.isStaff || order.userId === viewer.userId;
+}
+
+/** "Rs 1,500" -- the way the store shows prices. */
+function formatRupees(amount: Prisma.Decimal): string {
+  const value = amount.toNumber();
+  return new Intl.NumberFormat("en-PK", {
+    style: "currency",
+    currency: "PKR",
+    minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+    maximumFractionDigits: 2,
+  })
+    .format(value)
+    .replace(/\u00a0/g, " "); // Intl puts a no-break space after "Rs"; messages are plain text.
+}
+
+function assertWithinCashOnDeliveryLimit(
+  total: Prisma.Decimal,
+  limit: Prisma.Decimal | null,
+): void {
+  if (limit !== null && total.greaterThan(limit)) {
+    throw new BadRequestException(
+      `Cash on delivery is available on orders up to ${formatRupees(limit)}. Please remove some items.`,
+    );
+  }
+}

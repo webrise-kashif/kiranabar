@@ -12,6 +12,7 @@ import { OrderDetailPage } from "./orders/OrderDetailPage";
 import { OrdersListPage } from "./orders/OrdersListPage";
 import { ProductFormPage } from "./products/ProductFormPage";
 import { ProductsListPage } from "./products/ProductsListPage";
+import { CheckoutSettingsPage } from "./settings/CheckoutSettingsPage";
 import { ReviewsListPage } from "./reviews/ReviewsListPage";
 import { SlideFormPage } from "./slides/SlideFormPage";
 import { SlidesListPage } from "./slides/SlidesListPage";
@@ -86,6 +87,7 @@ export function App() {
           <Route path="/orders" element={<OrdersListPage />} />
           <Route path="/orders/:id" element={<OrderDetailPage />} />
           <Route path="/users" element={<UsersListPage />} />
+          <Route path="/settings" element={<CheckoutSettingsPage />} />
         </Route>
       </Routes>
     </BrowserRouter>

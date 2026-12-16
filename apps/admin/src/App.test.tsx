@@ -97,6 +97,24 @@ describe("App", () => {
     expect(await screen.findByRole("heading", { name: "Reviews" })).toBeInTheDocument();
   });
 
+  it("opens the checkout settings from the sidebar", async () => {
+    mockFetchRoutes({
+      "/auth/me": () => jsonResponse({ data: { user: ADMIN_USER } }),
+      "/settings/checkout": () =>
+        jsonResponse({
+          data: { shippingFee: "0.00", freeShippingThreshold: null, cashOnDeliveryLimit: null },
+        }),
+    });
+
+    renderApp();
+
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    const link = within(nav).getByRole("link", { name: "Settings" });
+    expect(link).toHaveAttribute("href", "/settings");
+    await userEvent.setup().click(link);
+    expect(await screen.findByRole("heading", { name: "Delivery & payment" })).toBeInTheDocument();
+  });
+
   it("shows the Kiranabar logo in the signed-in sidebar", async () => {
     mockFetchRoutes({
       "/auth/me": () => jsonResponse({ data: { user: ADMIN_USER } }),

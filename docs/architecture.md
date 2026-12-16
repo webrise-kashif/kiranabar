@@ -346,18 +346,41 @@ account until checkout," which drove every decision here:
 ## Orders: checkout, price snapshots, and the one intentional exception
 
 **Implemented** — full request/response contracts in `docs/api-contract.md`;
-schema in `docs/database.md`. Checkout and cancellation are customer-only,
-from the caller's own cart/orders. Listing and reading a single order are
-role-aware (customers see their own; staff see every order). Admin status
-transitions (`PLACED`→`PAID`→`SHIPPED`→`DELIVERED`) are implemented too —
-see "Admin order management" below. Payment integration is still stubbed
-pending a provider decision, per `docs/requirements.md`'s build order.
+schema in `docs/database.md`. Checkout works with or without an account;
+listing and reading a single order are role-aware (customers see their own;
+staff see every order), and a guest reaches their one order with its
+access token. Payment is cash on delivery; admin status moves are below in
+"Admin order management".
 
-- **Checkout requires an account — no guest checkout.** Unlike cart, which
-  is deliberately usable anonymously, `POST /orders/checkout` sits behind
-  the default global `JwtAuthGuard` like any other route (no `@Public()`),
-  and every order row has a required `userId`. This is a product decision
-  from `docs/requirements.md`, not a technical constraint.
+- **Guest checkout, with a one-time access token.** `POST /orders/checkout`
+  is `@Public()` behind `OptionalJwtAuthGuard`, like the cart. A signed-in
+  caller's cart and email come from the session; a guest's cart comes from
+  the guest cart token (cookie or `X-Guest-Cart-Token`), the same identity
+  the cart already uses, and the guest must send an `email`.
+  `Order.userId` is then `null`. The guest gets back `accessToken` (32
+  random bytes, hex) once; only its SHA-256 is stored
+  (`guestAccessTokenHash`), compared in constant time. `GET /orders/:id`
+  and `PATCH /orders/:id/cancel` accept it as `?token=` — a token, not a
+  session, because a guest has no session, and a link the store can show
+  (and the mobile app can keep) is all a guest needs to check on or cancel
+  an order. A token never opens an account's order. Linking guest orders
+  to an account created later isn't built.
+- **Cash on delivery: delivery status and payment status are separate.**
+  `Order.status` is where the parcel is (`PLACED` → `CONFIRMED` →
+  `SHIPPED` → `DELIVERED`, or `CANCELLED` / `RETURNED`); `paymentStatus`
+  is `UNPAID` or `PAID`. With cash on delivery the order ships unpaid, and
+  delivering it marks it paid (the courier collected the cash). When an
+  online method (JazzCash, Easypaisa, a gateway) is added, it becomes a new
+  `PaymentMethod` whose orders turn `PAID` when the provider confirms,
+  before shipping — the delivery statuses don't change.
+- **Delivery fee and cash-on-delivery limit come from one settings row.**
+  `CheckoutSettingsService.quote(subtotal)` is the single delivery-fee
+  rule: the fee below `freeShippingThreshold`, nothing at or above it, and
+  nothing on an empty cart. `CartService` uses it to show the fee and total
+  before checkout; `OrdersService.checkout` uses it to charge them, and
+  snapshots `shippingFee`/`total` on the order. Checkout refuses (`400`) a
+  total above `cashOnDeliveryLimit` before touching stock — once on the
+  cart, and again on the re-priced subtotal inside the transaction.
 - **Every order line snapshots price, name, and SKU at checkout time.**
   This is the requirement `docs/database.md`'s "Future order history and
   price snapshots" flagged before `Order` existed: `OrderItem.unitPrice`/
@@ -401,8 +424,8 @@ pending a provider decision, per `docs/requirements.md`'s build order.
   exercised for the first time by a real caller (checkout) instead of just
   a direct admin adjustment. A stale version aborts the whole transaction
   with `409`, and the customer is expected to refresh their cart and retry.
-- **Cancelling an order restores stock, without the same version guard.**
-  `cancelMyOrder()` increments `quantityAvailable` back for each line, but
+- **Cancelling or returning an order restores stock, without the same version guard.**
+  `cancelOrder()` and staff's `CANCELLED`/`RETURNED` moves increment `quantityAvailable` back for each line, but
   doesn't condition it on a matching `version` the way checkout's decrement
   does. This is deliberate, not an oversight: an increment is commutative
   and safe to apply no matter what else has happened to the row in the
@@ -410,24 +433,22 @@ pending a provider decision, per `docs/requirements.md`'s build order.
   racing" case optimistic concurrency exists to protect against.
   What _does_ need guarding is that the restock happens **once**: the
   transaction first moves the order to `CANCELLED` with a conditional
-  update (`where: { id, status: "PLACED" }`), which takes the order row's
-  lock. A concurrent second cancel waits on that lock, then matches no row
-  and gets `403` before restoring anything. (The pre-transaction status
+  update guarded on the status it was read with (`where: { id, status }`),
+  which takes the order row's lock. A concurrent second cancel waits on that lock, then matches no row
+  and gets `403` (or `409` for staff) before restoring anything. (The pre-transaction status
   check is only a fast path; on its own it let concurrent cancels each
   restore the stock.)
-- **Cancellation is customer self-service, and only from `PLACED`.**
-  `PATCH /api/v1/orders/:id/cancel` is rejected with `403` once an order
-  has moved to `PAID` or beyond — cancelling after payment is a refund
-  concern (and, once shipped, a returns concern), neither of which is
-  built. Cancellation stays this one customer-initiated route; it is
-  deliberately not folded into the admin status-update endpoint below (see
-  "Admin order management").
-- **The shipping address is captured, not selected.** `POST
-/orders/checkout` takes a full `shippingAddress` object in the request
-  body and copies its fields directly onto the new `Order` row — there is
-  no saved-address book to choose from (see `docs/database.md`'s "Order &
-  OrderItem" for why that's a deliberately deferred model, not an
-  oversight).
+- **Customers (and guests) can cancel until the order ships.**
+  `PATCH /api/v1/orders/:id/cancel` works from `PLACED` or `CONFIRMED`
+  and is rejected with `403` once the order has shipped. Nothing has been
+  paid by then (cash on delivery), so there's nothing to refund.
+- **The shipping address is captured, not selected, and it's Pakistani.**
+  `POST /orders/checkout` takes a full `shippingAddress` and copies it
+  onto the new `Order` row — there is no saved-address book to choose from
+  (see `docs/database.md`'s "Order & OrderItem"). The shared schema only
+  accepts Pakistan: a required mobile number normalized to `+923001234567`
+  (so a courier can call it, and staff can match a customer's orders by
+  it), a province from `PAKISTAN_PROVINCES`, an optional postal code.
 
 ### Admin order management
 
@@ -457,28 +478,24 @@ history":
   (`@Roles("ADMIN", "SUPER_ADMIN")`, not role-aware on an existing path),
   because unlike a read, this is a capability a `CUSTOMER` should never
   have at all, on any order, so there's no shared contract to unify with a
-  customer route the way listing is. It accepts `"PAID"`, `"SHIPPED"`, or
-  `"DELIVERED"` as the target — never `"PLACED"` (the automatic starting
-  state) or `"CANCELLED"` (that stays `PATCH /orders/:id/cancel`,
-  customer-only, per an explicit scoping decision for this phase: an
-  admin-initiated cancel-after-payment is really a refund workflow, which
-  isn't built).
-- **Transitions are forward-only, one stage at a time.** `OrdersService`
-  keeps a small `PLACED → PAID → SHIPPED → DELIVERED` next-status map;
-  `updateStatus()` rejects any target that isn't the order's immediate
-  next stage — skipping a stage (`PLACED` straight to `SHIPPED`), moving
-  backward, or updating a `CANCELLED` or already-`DELIVERED` order (both
-  terminal, with no next stage) all return `409`, the same status code
-  used for every other "the resource's current state doesn't allow this
-  operation" case in this API (a stale inventory `version`, a duplicate
-  slug). The write is guarded on the status that was just validated
-  (`where: { id, status }`), so a concurrent cancel or a second admin
-  advancing the same order makes it match no row and `409` — without the
-  guard, it could silently turn a `CANCELLED` order (stock already
-  restored) into `PAID`. This was a deliberate scope decision for this phase, not a
-  technical constraint — a looser "any forward status" rule was considered
-  and rejected in favor of matching a real fulfillment pipeline's
-  guardrails.
+  customer route the way listing is.
+- **Moves follow a small map, `ALLOWED_MOVES`.** `PLACED` → `CONFIRMED` or
+  `CANCELLED`; `CONFIRMED` → `SHIPPED` or `CANCELLED`; `SHIPPED` →
+  `DELIVERED` or `RETURNED`; the last three are terminal. `CONFIRMED` is
+  the fake-order guard: staff phone the customer before anything ships.
+  Staff can cancel (a fake or unreachable order) and record a return (a
+  parcel refused at the door), and both put the stock back. Anything else
+  is `409`, the same status code used for every other "the resource's
+  current state doesn't allow this operation" case in this API. The write
+  is guarded on the status that was just read (`where: { id, status }`),
+  so a concurrent cancel or a second admin's move makes it match no row
+  and `409` — without the guard, it could silently turn a `CANCELLED`
+  order (stock already restored) into `CONFIRMED`, or restock twice.
+- **Customer history by phone.** `GET /orders/:id/customer-history`
+  counts the other orders to the same normalized mobile number by outcome
+  (delivered / returned / cancelled), so staff can spot someone who keeps
+  refusing cash-on-delivery parcels. It groups by phone, not by account,
+  because guests have no account; `shippingPhone` is indexed for it.
 
 ## Shared packages
 
@@ -573,11 +590,9 @@ them now would mean inventing requirements:
   snapshots, and the one intentional exception" above; product variants,
   size/color, are also implemented now — see "Product catalog: visibility
   and concurrency" above and `docs/database.md`'s "Product variants").
-- An admin-initiated cancel/refund path (e.g. cancelling a `PAID` order
-  before it ships) — cancellation stays customer-only and `PLACED`-only;
-  see "Admin order management" above. Real payment integration (beyond a
-  stub) is the bigger blocker here anyway: cancelling after payment
-  without a way to actually reverse the charge isn't a complete feature.
+- Online payment (JazzCash, Easypaisa, or a gateway offering both) and a
+  refund path to go with it — blocked on a merchant account. The separate
+  `paymentStatus` and `PaymentMethod` enum are where it plugs in.
 - Login rate limiting — a real gap before production, deliberately not
   added yet; see `docs/authentication.md`'s "Deliberately out of scope."
 - Whether `products`/`collections`/`inventory` end up staying three NestJS

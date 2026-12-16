@@ -41,18 +41,25 @@ function order(overrides: Partial<Order> = {}): Order {
         lineTotal: "15.00",
       },
     ],
+    paymentMethod: "CASH_ON_DELIVERY",
+    paymentStatus: "UNPAID",
     subtotal: "64.98",
+    shippingFee: "250.00",
+    total: "314.98",
     currency: "USD",
+    email: "jane@example.com",
+    isGuest: false,
     shippingAddress: {
       recipientName: "Jane Doe",
-      line1: "123 Main St",
+      line1: "12 Mall Road",
       line2: null,
-      city: "Springfield",
-      state: "IL",
-      postalCode: "62704",
-      country: "US",
-      phone: null,
+      city: "Lahore",
+      state: "Punjab",
+      postalCode: null,
+      country: "PK",
+      phone: "+923001234567",
     },
+    billingAddress: null,
     // Midday UTC, so the displayed date is the same in any test timezone.
     createdAt: "2026-01-15T12:00:00.000Z",
     updatedAt: "2026-01-15T12:00:00.000Z",
@@ -112,7 +119,8 @@ describe("Order history page", () => {
     expect(rows[0]!.text()).toContain("#0000ABCD");
     expect(rows[0]!.text()).toContain("Placed");
     expect(rows[0]!.text()).toContain("3 items");
-    expect(rows[0]!.text()).toContain("$64.98");
+    // What the customer pays, delivery included.
+    expect(rows[0]!.text()).toContain("$314.98");
     expect(rows[0]!.find("a").attributes("href")).toBe(
       "/orders/01a1b2c3-0000-7000-8000-00000000abcd",
     );

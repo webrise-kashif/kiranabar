@@ -39,6 +39,12 @@ export interface Cart {
   id: string | null;
   items: CartItem[];
   subtotal: string;
+  /** The delivery charge checkout would add right now: "0.00" when delivery is free. */
+  shippingFee: string;
+  /** subtotal + shippingFee. */
+  total: string;
+  /** Orders with a subtotal at least this ship free; null when there's no free delivery. */
+  freeShippingThreshold: string | null;
   currency: string;
   /**
    * Only for a guest on a mobile client (`X-Client-Platform: mobile`), which
