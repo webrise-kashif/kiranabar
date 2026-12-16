@@ -18,6 +18,11 @@ export function describeProduct(product: Product): string {
   if (!text) {
     return `Buy ${product.name} online at ${SITE_NAME}. Cash on delivery across Pakistan.`;
   }
+  return fitDescription(text);
+}
+
+/** Cuts text at a word to fit a search result, marking the cut with "…". */
+function fitDescription(text: string): string {
   if (text.length <= MAX_DESCRIPTION) return text;
   const cut = text.slice(0, MAX_DESCRIPTION - 1);
   const atWord = cut.slice(0, cut.lastIndexOf(" ")).trimEnd();
@@ -99,4 +104,37 @@ export function productJsonLd(product: Product, url: string): Record<string, unk
 /** `path` on the site's public address, e.g. "https://kiranabar.pk/products/x". */
 export function siteUrl(base: string, path: string): string {
   return `${base.replace(/\/+$/, "")}${path}`;
+}
+
+/** A collection's search-result description: its own text, or a sentence about it. */
+export function describeCollection(collection: {
+  name: string;
+  description: string | null;
+}): string {
+  const text = (collection.description ?? "").replace(/\s+/g, " ").trim();
+  return text
+    ? fitDescription(text)
+    : `Shop ${collection.name} online at ${SITE_NAME}. Cash on delivery across Pakistan.`;
+}
+
+/** schema.org BreadcrumbList: the trail from the home page to this one, for Google. */
+export function breadcrumbJsonLd(trail: { name: string; url: string }[]): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: trail.map((crumb, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: crumb.name,
+      item: crumb.url,
+    })),
+  };
+}
+
+/** JSON-LD for a <script> tag: "<" escaped so text in it can never close the tag. */
+export function jsonLdScript(data: Record<string, unknown>) {
+  return {
+    type: "application/ld+json" as const,
+    innerHTML: JSON.stringify(data).replace(/</g, "\\u003c"),
+  };
 }

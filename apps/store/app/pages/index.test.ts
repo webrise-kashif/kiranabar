@@ -130,7 +130,7 @@ describe("Landing page", () => {
     expect(wrapper.find("[data-hero] h1").exists()).toBe(true);
   });
 
-  it("shows a tile per top-level collection, each opening the filtered catalog", async () => {
+  it("shows a tile per top-level collection, each opening its own page", async () => {
     mockFetchRoutes({
       "/collections": () =>
         jsonResponse(
@@ -148,8 +148,8 @@ describe("Landing page", () => {
     const tiles = wrapper.findAll("[data-collection-tile]");
     expect(tiles.map((tile) => tile.text())).toEqual(["Shirts", "Snacks"]);
     expect(tiles.map((tile) => tile.attributes("href"))).toEqual([
-      "/products?collection=c1",
-      "/products?collection=c2",
+      "/collections/shirts",
+      "/collections/snacks",
     ]);
   });
 

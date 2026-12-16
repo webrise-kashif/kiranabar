@@ -102,6 +102,12 @@ at endpoints ahead of time.
 - **Authentication** for both customer and admin roles, per the transport design
   in `docs/architecture.md` (httpOnly cookies for both web clients today, bearer
   tokens for the future mobile client) — one auth system, role-based access.
+- **Collection pages** (Web Store): each collection has its own page at
+  `/collections/:slug` — name, description, breadcrumb, subcollections and
+  its products, paged with plain `?page=` links — linked from collection
+  tiles and product cards, and listed in the sitemap. The filtered
+  `/products?collection=` and `?filter=` views stay for browsing but are
+  `noindex, follow`.
 - **Help and policy pages** (Web Store): Contact us, FAQ, About us,
   Shipping & delivery, Returns & exchange policy (7 days; unused, tagged,
   original packaging, proof of purchase; request first; buyer pays return

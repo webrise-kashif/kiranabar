@@ -32,6 +32,17 @@ export function useCatalog() {
         throw error;
       }
     },
+    /** `null` when there's no such (visible) collection -- the API answers 404. */
+    fetchCollection: async (slug: string): Promise<Collection | null> => {
+      try {
+        return await apiClient.get<Collection>(`/collections/${encodeURIComponent(slug)}`);
+      } catch (error) {
+        if (error instanceof ApiClientError && error.status === 404) {
+          return null;
+        }
+        throw error;
+      }
+    },
     // 100 is the API's pageSize maximum -- enough for a filter dropdown.
     fetchCollections: () =>
       apiClient.get<PaginatedResult<Collection>>("/collections", { query: { pageSize: 100 } }),

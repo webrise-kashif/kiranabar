@@ -245,20 +245,17 @@ test("a product listing adds to the cart from its quick view and from the card i
   expect(errors).toEqual([]);
 });
 
-test("a product card links its title to the product and its collection to the filtered catalog", async ({
+test("a product card links its title to the product and its collection to the collection's page", async ({
   page,
 }) => {
   const errors = trackBrowserErrors(page);
   const card = () => page.locator("article").filter({ hasText: PRODUCT.name });
 
-  // From the catalog itself: the same page, a new ?collection=.
   await page.goto("/products");
   await expectHydrated(page, errors);
   await card().getByRole("link", { name: COLLECTION.name }).click();
-  await expect(page).toHaveURL(
-    (url) => url.pathname === "/products" && url.searchParams.get("collection") === collectionId,
-  );
-  await expect(page.getByLabel("Collection")).toHaveValue(collectionId);
+  await expect(page).toHaveURL((url) => url.pathname === `/collections/${COLLECTION.slug}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(COLLECTION.name);
   await expect(page.locator("article")).toHaveCount(1);
 
   const title = card().getByRole("link", { name: PRODUCT.name });
@@ -568,6 +565,63 @@ test("the home page is titled and described, private pages stay out of search, a
   for (const path of ["/contact", "/faq", "/about", "/policies/shipping", "/policies/returns"]) {
     expect(xml).toContain(`<loc>${STORE_URL}${path}</loc>`);
   }
+});
+
+test("a collection's page is complete in the page source, with its products and trail", async ({
+  request,
+}) => {
+  const res = await request.get(`/collections/${COLLECTION.slug}`);
+  expect(res.status()).toBe(200);
+  const html = await res.text();
+  const canonical = `${STORE_URL}/collections/${COLLECTION.slug}`;
+
+  expect(html).toContain(`<title>${COLLECTION.name} | Kiranabar</title>`);
+  expect(html).toContain(`<link rel="canonical" href="${canonical}">`);
+  expect(html).toMatch(new RegExp(`<h1[^>]*>${COLLECTION.name}</h1>`));
+  expect(html).toContain(PRODUCT.name);
+
+  const ld = /<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/s.exec(html);
+  expect(ld, "breadcrumb data for Google").not.toBeNull();
+  expect(JSON.parse(ld![1]!)).toMatchObject({
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { position: 1, name: "Home" },
+      { position: 2, name: "Collections" },
+      { position: 3, name: COLLECTION.name, item: canonical },
+    ],
+  });
+});
+
+test("a collection's id address moves to its name address, and a missing one is a real 404", async ({
+  request,
+}) => {
+  const byId = await request.get(`/collections/${collectionId}`, { maxRedirects: 0 });
+  expect(byId.status()).toBe(301);
+  expect(byId.headers().location).toBe(`/collections/${COLLECTION.slug}`);
+
+  const missing = await request.get("/collections/no-such-collection-anywhere");
+  expect(missing.status()).toBe(404);
+  const html = await missing.text();
+  expect(html).toContain("Collection not found");
+  expect(html).toContain('<meta name="robots" content="noindex">');
+});
+
+test("filtered product lists stay out of search; the full list and collection pages don't", async ({
+  request,
+}) => {
+  for (const path of [
+    "/products?filter=sale",
+    "/products?filter=new",
+    `/products?collection=${collectionId}`,
+  ]) {
+    const html = await (await request.get(path)).text();
+    expect(html, path).toContain('<meta name="robots" content="noindex, follow">');
+  }
+  const all = await (await request.get("/products")).text();
+  expect(all).not.toContain('name="robots"');
+
+  const xml = await (await request.get("/sitemap.xml")).text();
+  expect(xml).toContain(`<loc>${STORE_URL}/collections/${COLLECTION.slug}</loc>`);
 });
 
 test("the help and policy pages are complete in the page source, with the real delivery charge", async ({

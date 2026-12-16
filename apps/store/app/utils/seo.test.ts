@@ -1,6 +1,6 @@
 import type { Product, ProductVariant } from "@kiranabar/types";
 import { describe, expect, it } from "vitest";
-import { describeProduct, productJsonLd } from "./seo";
+import { breadcrumbJsonLd, describeCollection, describeProduct, productJsonLd } from "./seo";
 
 function product(overrides: Partial<Product> = {}): Product {
   return {
@@ -158,6 +158,47 @@ describe("productJsonLd", () => {
       reviewCount: 12,
       bestRating: 5,
       worstRating: 1,
+    });
+  });
+});
+
+describe("describeCollection", () => {
+  it("uses the collection's own description, or writes one", () => {
+    expect(describeCollection({ name: "Kitchen", description: "Pots,\n pans and more." })).toBe(
+      "Pots, pans and more.",
+    );
+    expect(describeCollection({ name: "Kitchen", description: null })).toBe(
+      "Shop Kitchen online at Kiranabar. Cash on delivery across Pakistan.",
+    );
+  });
+});
+
+describe("breadcrumbJsonLd", () => {
+  it("lists the trail for Google, in order", () => {
+    expect(
+      breadcrumbJsonLd([
+        { name: "Home", url: "https://kiranabar.pk/" },
+        { name: "Collections", url: "https://kiranabar.pk/collections" },
+        { name: "Kitchen", url: "https://kiranabar.pk/collections/kitchen" },
+      ]),
+    ).toEqual({
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: "https://kiranabar.pk/" },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: "Collections",
+          item: "https://kiranabar.pk/collections",
+        },
+        {
+          "@type": "ListItem",
+          position: 3,
+          name: "Kitchen",
+          item: "https://kiranabar.pk/collections/kitchen",
+        },
+      ],
     });
   });
 });
