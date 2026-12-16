@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import type { Order, PaginatedResult } from "@kiranabar/types";
 
+// A shopper's own page: nothing for search engines (robots.txt says so too).
+useSeoMeta({ title: "My orders", robots: "noindex" });
+
 const route = useRoute();
 const { user, fetchCurrentUser } = useAuth();
 const { listOrders } = useOrders();

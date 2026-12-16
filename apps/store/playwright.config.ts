@@ -1,7 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
 export const API_URL = "http://localhost:3000/api/v1";
-const STORE_URL = "http://localhost:3001";
+export const STORE_URL = "http://localhost:3001";
 
 /**
  * Real-browser smoke tests for the Web Store (`pnpm --filter @kiranabar/store

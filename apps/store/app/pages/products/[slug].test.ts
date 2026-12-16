@@ -124,7 +124,12 @@ describe("Product detail page", () => {
     mockFetchRoutes({
       "/products/flower-bracelet": () =>
         jsonResponse({
-          data: product({ price: "3999.00", salePrice: "1619.10", currency: "PKR" }),
+          data: product({
+            slug: "flower-bracelet",
+            price: "3999.00",
+            salePrice: "1619.10",
+            currency: "PKR",
+          }),
         }),
     });
     const wrapper = await mountAt("flower-bracelet");

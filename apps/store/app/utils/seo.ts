@@ -1,0 +1,102 @@
+import type { Product } from "@kiranabar/types";
+
+export const SITE_NAME = "Kiranabar";
+
+/** The home page's description, and the fallback for pages without their own. */
+export const SITE_DESCRIPTION =
+  "Shop online at Kiranabar — everything you need, all in one place. Cash on delivery across Pakistan.";
+
+/** Search results show about 155–160 characters of a description. */
+const MAX_DESCRIPTION = 160;
+
+/**
+ * A product's search-result description: its own text on one line, cut at a
+ * word to fit, or a sentence about it when it has none.
+ */
+export function describeProduct(product: Product): string {
+  const text = (product.description ?? "").replace(/\s+/g, " ").trim();
+  if (!text) {
+    return `Buy ${product.name} online at ${SITE_NAME}. Cash on delivery across Pakistan.`;
+  }
+  if (text.length <= MAX_DESCRIPTION) return text;
+  const cut = text.slice(0, MAX_DESCRIPTION - 1);
+  const atWord = cut.slice(0, cut.lastIndexOf(" ")).trimEnd();
+  return `${atWord || cut}…`;
+}
+
+const IN_STOCK = "https://schema.org/InStock";
+const OUT_OF_STOCK = "https://schema.org/OutOfStock";
+const NEW_CONDITION = "https://schema.org/NewCondition";
+
+/** Photos for the product as a whole (not one variant's), main one first. */
+function productImages(product: Product): string[] {
+  return product.images
+    .filter((image) => image.variantId === null)
+    .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || a.position - b.position)
+    .map((image) => image.url);
+}
+
+/**
+ * schema.org Product data for Google: price (a range across the variants on
+ * sale, when there are any), stock, and the star rating from reviews.
+ * Prices are compared as numbers only to pick the lowest and highest -- the
+ * amounts themselves are passed on exactly as the API sent them.
+ */
+export function productJsonLd(product: Product, url: string): Record<string, unknown> {
+  const variants = product.variants.filter((variant) => variant.status === "ACTIVE");
+  const priceOf = (item: { price: string; salePrice: string | null }) =>
+    item.salePrice ?? item.price;
+
+  let offers: Record<string, unknown>;
+  if (variants.length > 0) {
+    const prices = variants.map(priceOf).sort((a, b) => Number(a) - Number(b));
+    const inStock = variants.some((variant) => (variant.inventory?.quantityAvailable ?? 0) > 0);
+    offers = {
+      "@type": "AggregateOffer",
+      url,
+      lowPrice: prices[0],
+      highPrice: prices[prices.length - 1],
+      offerCount: variants.length,
+      priceCurrency: product.currency,
+      availability: inStock ? IN_STOCK : OUT_OF_STOCK,
+      itemCondition: NEW_CONDITION,
+    };
+  } else {
+    offers = {
+      "@type": "Offer",
+      url,
+      price: priceOf(product),
+      priceCurrency: product.currency,
+      availability: (product.inventory?.quantityAvailable ?? 0) > 0 ? IN_STOCK : OUT_OF_STOCK,
+      itemCondition: NEW_CONDITION,
+    };
+  }
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    description: describeProduct(product),
+    sku: product.sku,
+    url,
+    image: productImages(product),
+    brand: { "@type": "Brand", name: SITE_NAME },
+    offers,
+    ...(product.rating.count > 0 && product.rating.average !== null
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: product.rating.average,
+            reviewCount: product.rating.count,
+            bestRating: 5,
+            worstRating: 1,
+          },
+        }
+      : {}),
+  };
+}
+
+/** `path` on the site's public address, e.g. "https://kiranabar.pk/products/x". */
+export function siteUrl(base: string, path: string): string {
+  return `${base.replace(/\/+$/, "")}${path}`;
+}

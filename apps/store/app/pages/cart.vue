@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import type { CartItem } from "@kiranabar/types";
 
+// A shopper's own page: nothing for search engines (robots.txt says so too).
+useSeoMeta({ title: "Your cart", robots: "noindex" });
+
 const { getCart, updateItem, removeItem } = useCart();
 
 // Browser-only (server: false): the cart is identified by the browser's

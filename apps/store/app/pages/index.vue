@@ -2,6 +2,9 @@
 const { fetchProducts, fetchCollections } = useCatalog();
 const { fetchSlides } = useSlides();
 
+// The home page is the store itself: its own full title, not "… | Kiranabar".
+useHead({ title: `${SITE_NAME} — Everything you need, all in one place`, titleTemplate: "%s" });
+
 // Public catalog data: server-rendered (no session involved), and each
 // section fails on its own so one bad request doesn't blank the page.
 const { data: slides } = await useAsyncData("landing-slides", fetchSlides);

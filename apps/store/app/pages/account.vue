@@ -21,6 +21,13 @@ const password = ref("");
 const fieldErrors = ref<Partial<Record<Field, string>>>({});
 const formError = ref<string | null>(null);
 const submitting = ref(false);
+
+// A shopper's own page: nothing for search engines (robots.txt says so too).
+useSeoMeta({
+  title: () =>
+    user.value ? "My account" : mode.value === "login" ? "Sign in" : "Create an account",
+  robots: "noindex",
+});
 const showPassword = ref(false);
 
 // The signed-in page shows the latest few orders. Loaded whenever someone

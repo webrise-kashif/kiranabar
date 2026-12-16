@@ -11,6 +11,48 @@ const { data: product, error } = await useAsyncData(
   () => fetchProduct(slug.value),
 );
 
+// The API finds a product by id too (e.g. links from an order); send those
+// to the one address search engines should know it by.
+if (product.value && slug.value !== product.value.slug) {
+  await navigateTo(`/products/${product.value.slug}`, { redirectCode: 301, replace: true });
+}
+
+// A missing product is a real 404 to crawlers, not a page that looks fine.
+if (import.meta.server && product.value === null) {
+  setResponseStatus(useRequestEvent()!, 404);
+}
+
+const { siteUrl: publicSite } = useRuntimeConfig().public;
+const productUrl = computed(() =>
+  product.value ? siteUrl(publicSite, `/products/${product.value.slug}`) : undefined,
+);
+useSeoMeta({
+  title: () =>
+    product.value ? product.value.name : product.value === null ? "Product not found" : "",
+  description: () => (product.value ? describeProduct(product.value) : undefined),
+  robots: () => (product.value === null ? "noindex" : undefined),
+  ogTitle: () => product.value?.name,
+  ogDescription: () => (product.value ? describeProduct(product.value) : undefined),
+  ogImage: () => (product.value ? ordered(product.value.images)[0]?.url : undefined),
+});
+useHead({
+  // Not in useSeoMeta's list of types, but what link previews expect for a product.
+  meta: () => (product.value ? [{ property: "og:type", content: "product" }] : []),
+  script: () =>
+    product.value && productUrl.value
+      ? [
+          {
+            type: "application/ld+json",
+            // "<" escaped so text in the data can never close the script tag.
+            innerHTML: JSON.stringify(productJsonLd(product.value, productUrl.value)).replace(
+              /</g,
+              "\\u003c",
+            ),
+          },
+        ]
+      : [],
+});
+
 /** Primary first, then display order. */
 function ordered(images: ProductImage[]): ProductImage[] {
   return [...images].sort(
