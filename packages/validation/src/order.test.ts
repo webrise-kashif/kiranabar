@@ -6,6 +6,7 @@ import {
   PAKISTAN_PROVINCES,
   pakistanMobileSchema,
   shippingAddressSchema,
+  trackOrderSchema,
   updateOrderStatusSchema,
 } from "./order";
 
@@ -219,5 +220,29 @@ describe("updateOrderStatusSchema", () => {
 
   it.each(["PLACED", "PAID", "REFUNDED"])("rejects %s", (status) => {
     expect(() => updateOrderStatusSchema.parse({ status })).toThrow();
+  });
+});
+
+describe("trackOrderSchema", () => {
+  it.each(["#1A2B3C4D", "1a2b3c4d", " #1a2b3c4d ", "# 1A2B 3C4D"])(
+    "reads the order number %s as the id's last 8 hex digits",
+    (reference) => {
+      expect(trackOrderSchema.parse({ reference, phone: "300 1234567" })).toEqual({
+        reference: "1a2b3c4d",
+        phone: "+923001234567",
+      });
+    },
+  );
+
+  it.each(["", "#1A2B3C", "#1A2B3C4D5", "#ZZZZZZZZ"])(
+    "rejects the order number %s",
+    (reference) => {
+      const result = trackOrderSchema.safeParse({ reference, phone: "300 1234567" });
+      expect(result.error?.issues[0]?.message).toBe("Enter your order number, e.g. #1A2B3C4D");
+    },
+  );
+
+  it("needs the order's mobile number", () => {
+    expect(trackOrderSchema.safeParse({ reference: "#1A2B3C4D", phone: "12" }).success).toBe(false);
   });
 });

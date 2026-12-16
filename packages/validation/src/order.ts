@@ -129,3 +129,17 @@ export const updateOrderStatusSchema = z.object({
   status: orderStatusSchema.exclude(["PLACED"]),
 });
 export type UpdateOrderStatusInput = z.infer<typeof updateOrderStatusSchema>;
+
+/**
+ * "Track your order": the order number a shopper sees ("#1A2B3C4D" -- the
+ * last 8 hex digits of the order's id) and the mobile number on the order.
+ * Both must match, so an order number alone reveals nothing.
+ */
+export const trackOrderSchema = z.object({
+  reference: z
+    .string()
+    .transform((value) => value.replace(/[\s#]/g, "").toLowerCase())
+    .refine((value) => /^[0-9a-f]{8}$/.test(value), "Enter your order number, e.g. #1A2B3C4D"),
+  phone: pakistanMobileSchema,
+});
+export type TrackOrderInput = z.infer<typeof trackOrderSchema>;

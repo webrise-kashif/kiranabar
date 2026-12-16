@@ -443,6 +443,19 @@ test("a guest checks out with cash on delivery, their order link survives a relo
     await page.getByRole("button", { name: "Cancel order" }).click();
     await expect(page.getByRole("status")).toHaveText("Your order has been cancelled.");
 
+    // Anyone with the order number and mobile number can track it -- no link, no account.
+    const orderId = new URL(page.url()).pathname.split("/").pop()!;
+    const reference = `#${orderId.replaceAll("-", "").slice(-8).toUpperCase()}`;
+    await page.goto("/track-order");
+    await expectHydrated(page, errors);
+    await page.getByLabel("Order number").fill(reference);
+    await page.getByLabel("Mobile number").fill("321 7654321");
+    await page.getByRole("button", { name: "Track order" }).click();
+    const tracking = page.locator("[data-tracking]");
+    await expect(tracking.getByRole("heading", { name: `Order ${reference}` })).toBeVisible();
+    await expect(tracking).toContainText("This order was cancelled.");
+    await expect(tracking).toContainText("Delivering to Karachi");
+
     // Shopping again on this device: checkout is already filled in.
     await page.request.post(`${API_URL}/cart/items`, {
       data: { productId: boughtId, quantity: 1 },
@@ -562,7 +575,14 @@ test("the home page is titled and described, private pages stay out of search, a
   expect(xml).toContain(`<loc>${STORE_URL}/collections</loc>`);
   expect(xml).toContain(`<loc>${STORE_URL}/products/${PRODUCT.slug}</loc>`);
   expect(xml).not.toContain("/cart");
-  for (const path of ["/contact", "/faq", "/about", "/policies/shipping", "/policies/returns"]) {
+  for (const path of [
+    "/track-order",
+    "/contact",
+    "/faq",
+    "/about",
+    "/policies/shipping",
+    "/policies/returns",
+  ]) {
     expect(xml).toContain(`<loc>${STORE_URL}${path}</loc>`);
   }
 });
@@ -633,6 +653,10 @@ test("the help and policy pages are complete in the page source, with the real d
   expect(html).toContain("<title>Shipping &amp; delivery | Kiranabar</title>");
   // Read from the store's settings while rendering on the server.
   expect(html).toMatch(/Delivery is (a flat Rs[^<]+ per order|free), anywhere in\s+Pakistan\./);
+
+  const tracking = await (await request.get("/track-order")).text();
+  expect(tracking).toContain("<title>Track your order | Kiranabar</title>");
+  expect(tracking).not.toContain('name="robots"');
 
   const returns = await (await request.get("/policies/returns")).text();
   expect(returns).toContain("<title>Returns &amp; exchange policy | Kiranabar</title>");

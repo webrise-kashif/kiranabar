@@ -89,3 +89,27 @@ export interface CustomerOrderHistory {
   cancelled: number;
   returned: number;
 }
+
+/**
+ * `POST /orders/track`: what "Track your order" shows to someone who knows
+ * an order's number and mobile number -- its progress and contents, but no
+ * address, email or phone, so a guessed number reveals nothing personal.
+ */
+export interface OrderTracking {
+  /** "#1A2B3C4D". */
+  reference: string;
+  status: OrderStatus;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  items: {
+    productName: string;
+    variantAttributes: Record<string, string> | null;
+    quantity: number;
+  }[];
+  total: string;
+  currency: string;
+  /** Where it's going, at city level only. */
+  city: string;
+  createdAt: string;
+  updatedAt: string;
+}

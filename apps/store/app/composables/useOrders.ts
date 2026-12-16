@@ -1,5 +1,5 @@
-import type { Order, PaginatedResult, PlacedOrder } from "@kiranabar/types";
-import type { CheckoutInput } from "@kiranabar/validation";
+import type { Order, OrderTracking, PaginatedResult, PlacedOrder } from "@kiranabar/types";
+import type { CheckoutInput, TrackOrderInput } from "@kiranabar/validation";
 
 /**
  * Order calls for the shopper. Checkout works signed in or as a guest; a
@@ -17,6 +17,8 @@ export function useOrders() {
       return order;
     },
     /** `token` opens a guest's order; without it the signed-in session is used. */
+    /** "Track your order": no account needed -- the order number and its mobile number. */
+    trackOrder: (input: TrackOrderInput) => apiClient.post<OrderTracking>("/orders/track", input),
     getOrder: (id: string, token?: string) =>
       apiClient.get<Order>(`/orders/${encodeURIComponent(id)}`, {
         query: token ? { token } : undefined,

@@ -10,16 +10,17 @@ import type {
   CustomerOrderHistory,
   Order,
   OrderStatus,
+  OrderTracking,
   PaginatedResult,
   PlacedOrder,
 } from "@kiranabar/types";
-import type { CheckoutInput, OrderQuery } from "@kiranabar/validation";
+import type { CheckoutInput, OrderQuery, TrackOrderInput } from "@kiranabar/validation";
 import { Prisma } from "@prisma/client";
 import type { CartOwner } from "../cart/cart-owner";
 import { CartService } from "../cart/cart.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { CheckoutSettingsService } from "../settings/checkout-settings.service";
-import { ORDER_INCLUDE, toOrder } from "./order.mapper";
+import { ORDER_INCLUDE, toOrder, toOrderTracking } from "./order.mapper";
 
 /** Who is checking out: a signed-in customer, or a guest identified by their cart's token. */
 export type Shopper = { userId: string; email: string } | { guestToken?: string };
@@ -257,6 +258,25 @@ export class OrdersService {
     }
 
     return toOrder(order);
+  }
+
+  /**
+   * "Track your order", open to anyone: matched on the mobile number (an
+   * indexed column) and the last 8 hex digits of the id, which is the order
+   * number shoppers see. Both must match, and every miss gets the same
+   * answer. Returns progress and contents only -- nothing personal.
+   */
+  async trackOrder(input: TrackOrderInput): Promise<OrderTracking> {
+    const order = await this.prisma.order.findFirst({
+      where: { shippingPhone: input.phone, id: { endsWith: input.reference } },
+      include: ORDER_INCLUDE,
+    });
+
+    if (!order) {
+      throw new NotFoundException("We couldn't find an order with that number and mobile number.");
+    }
+
+    return toOrderTracking(order);
   }
 
   /** Staff-only: how the other orders sent to this order's mobile number turned out. */

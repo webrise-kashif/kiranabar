@@ -208,6 +208,7 @@ message.
 | `PATCH`  | `/api/v1/orders/:id/cancel`                          | Owner, or `?token=`                 | Cancel an order until it ships (`PLACED` or `CONFIRMED`); restores stock                                                                                      |
 | `PATCH`  | `/api/v1/orders/:id/status`                          | `ADMIN`, `SUPER_ADMIN`              | Move an order: `PLACED`→`CONFIRMED`→`SHIPPED`→`DELIVERED`, or `CANCELLED` before shipping / `RETURNED` after (both restock)                                   |
 | `GET`    | `/api/v1/orders/:id/customer-history`                | `ADMIN`, `SUPER_ADMIN`              | How the other orders to the same mobile number went: `{ phone, orders, delivered, cancelled, returned }`                                                      |
+| `POST`   | `/api/v1/orders/track`                               | Public                              | "Track your order": `{ reference, phone }` must both match; returns progress and contents only (`OrderTracking`), `404` otherwise                             |
 | `GET`    | `/api/v1/settings/checkout`                          | Public                              | `{ shippingFee, freeShippingThreshold, cashOnDeliveryLimit }` (the last two `null` when off)                                                                  |
 | `PUT`    | `/api/v1/settings/checkout`                          | `ADMIN`, `SUPER_ADMIN`              | Replace the checkout settings (blank or `null` switches an optional amount off)                                                                               |
 
@@ -561,6 +562,34 @@ because a cash-on-delivery order ships before it's paid:
 the same order (a concurrent cancel, or another admin's update) returns
 `409` — refetch the order and retry — rather than overwriting the newer
 status or restocking twice.
+
+### Tracking an order
+
+```json
+// POST /api/v1/orders/track  (public -- no account, no link needed)
+{ "reference": "#1A2B3C4D", "phone": "0300 1234567" }
+
+// 200
+{
+  "data": {
+    "reference": "#1A2B3C4D", "status": "SHIPPED",
+    "paymentMethod": "CASH_ON_DELIVERY", "paymentStatus": "UNPAID",
+    "items": [{ "productName": "Steel Pot", "variantAttributes": null, "quantity": 2 }],
+    "total": "4150.00", "currency": "PKR", "city": "Lahore",
+    "createdAt": "...", "updatedAt": "..."
+  }
+}
+
+// 404 -- the same answer whether the number or the mobile doesn't match
+{ "error": { "message": "We couldn't find an order with that number and mobile number." } }
+```
+
+`reference` is the order number shoppers see: the last 8 hex digits of the
+order's id, in any case, with or without `#` or spaces. `phone` is any
+spelling of the order's mobile number (normalized like checkout's). Both
+must match. The response deliberately leaves out the address, email and
+phone, so knowing an order number reveals nothing personal. It's a `POST`
+so the phone number never appears in a URL or access log.
 
 ### Checkout settings
 

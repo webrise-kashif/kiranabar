@@ -61,9 +61,9 @@ useSeoMeta({
 
     <h2>Tracking your order</h2>
     <p>
-      See your order's status any time in <NuxtLink to="/orders">My orders</NuxtLink>. If you
-      ordered without an account, use the link on your order confirmation page — bookmark it to come
-      back later.
+      Check on your order any time with
+      <NuxtLink to="/track-order">Track your order</NuxtLink> — just your order number and mobile
+      number. Signed in, it's also in <NuxtLink to="/orders">My orders</NuxtLink>.
     </p>
 
     <h2>Cancelling, and refused parcels</h2>

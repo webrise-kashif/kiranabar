@@ -440,6 +440,52 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
     });
   });
 
+  describe("tracking an order", () => {
+    const track = (body: Record<string, unknown>) => api().post("/api/v1/orders/track").send(body);
+    let reference: string;
+
+    beforeAll(async () => {
+      const order = await guestOrder(2);
+      reference = `#${order.id.replaceAll("-", "").slice(-8).toUpperCase()}`;
+    });
+
+    it("shows an order's progress to anyone with its number and mobile number, and nothing personal", async () => {
+      const res = await track({ reference, phone: `0${phone.slice(3)}` }).expect(200);
+
+      expect(res.body.data).toEqual({
+        reference,
+        status: "PLACED",
+        paymentMethod: "CASH_ON_DELIVERY",
+        paymentStatus: "UNPAID",
+        items: [{ productName: `Checkout Spec ${RUN_ID}`, variantAttributes: null, quantity: 2 }],
+        total: expect.any(String),
+        currency: "PKR",
+        city: "Lahore",
+        createdAt: expect.any(String),
+        updatedAt: expect.any(String),
+      });
+    });
+
+    it("accepts the order number however it's typed", async () => {
+      await track({ reference: reference.slice(1).toLowerCase(), phone }).expect(200);
+    });
+
+    it("finds nothing unless both the number and the mobile match -- with the same answer either way", async () => {
+      const wrongPhone = await track({ reference, phone: "0300 0000000" }).expect(404);
+      const wrongNumber = await track({ reference: "#00000000", phone }).expect(404);
+
+      expect(wrongPhone.body.error.message).toBe(
+        "We couldn't find an order with that number and mobile number.",
+      );
+      expect(wrongNumber.body.error.message).toBe(wrongPhone.body.error.message);
+    });
+
+    it("rejects an order number or mobile number that can't be right", async () => {
+      await track({ reference: "nope", phone }).expect(400);
+      await track({ reference, phone: "12" }).expect(400);
+    });
+  });
+
   describe("signed-in checkout", () => {
     it("uses the account's email, ignoring any in the body, and gives no access token", async () => {
       await api()
