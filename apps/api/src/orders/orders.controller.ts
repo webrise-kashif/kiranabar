@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -13,6 +14,7 @@ import {
 import type {
   CustomerOrderHistory,
   Order,
+  OrderTracking,
   PaginatedResult,
   PlacedOrder,
   PublicUser,
@@ -28,6 +30,7 @@ import { readGuestCartToken } from "../cart/guest-cart-cookie.util";
 import { CheckoutDto } from "./dto/checkout.dto";
 import { OrderAccessQueryDto } from "./dto/order-access-query.dto";
 import { OrderQueryDto } from "./dto/order-query.dto";
+import { TrackOrderDto } from "./dto/track-order.dto";
 import { UpdateOrderStatusDto } from "./dto/update-order-status.dto";
 import { OrdersService, type OrderViewer } from "./orders.service";
 
@@ -56,6 +59,14 @@ export class OrdersController {
       user ? { userId: user.id, email: user.email } : { guestToken: readGuestCartToken(req) },
       dto,
     );
+  }
+
+  /** "Track your order": the order number and mobile number, both required to match. */
+  @Public()
+  @Post("track")
+  @HttpCode(200)
+  trackOrder(@Body() dto: TrackOrderDto): Promise<OrderTracking> {
+    return this.ordersService.trackOrder(dto);
   }
 
   @Get()

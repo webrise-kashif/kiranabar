@@ -25,7 +25,13 @@ describe("FAQ page", () => {
 
     const hrefs = wrapper.findAll("details a").map((link) => link.attributes("href"));
     expect(hrefs).toEqual(
-      expect.arrayContaining(["/policies/shipping", "/policies/returns", "/contact", "/orders"]),
+      expect.arrayContaining([
+        "/policies/shipping",
+        "/policies/returns",
+        "/contact",
+        "/orders",
+        "/track-order",
+      ]),
     );
     expect(wrapper.text()).toContain("within 7 days of receiving it");
   });

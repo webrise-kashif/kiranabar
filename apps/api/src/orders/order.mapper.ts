@@ -1,4 +1,8 @@
-import type { Order as OrderType, OrderItem as OrderItemType } from "@kiranabar/types";
+import type {
+  Order as OrderType,
+  OrderItem as OrderItemType,
+  OrderTracking,
+} from "@kiranabar/types";
 import type { Order as PrismaOrder, OrderItem as PrismaOrderItem } from "@prisma/client";
 
 export const ORDER_INCLUDE = { items: true } as const;
@@ -58,6 +62,31 @@ export function toOrder(order: OrderWithItems): OrderType {
             country: order.billingCountry ?? "PK",
             phone: order.billingPhone,
           },
+    createdAt: order.createdAt.toISOString(),
+    updatedAt: order.updatedAt.toISOString(),
+  };
+}
+
+/** "#1A2B3C4D": the order number shoppers see -- the id's last 8 hex digits. */
+export function orderReference(id: string): string {
+  return `#${id.replaceAll("-", "").slice(-8).toUpperCase()}`;
+}
+
+/** What "Track your order" may show: progress and contents, nothing personal. */
+export function toOrderTracking(order: OrderWithItems): OrderTracking {
+  return {
+    reference: orderReference(order.id),
+    status: order.status,
+    paymentMethod: order.paymentMethod,
+    paymentStatus: order.paymentStatus,
+    items: order.items.map((item) => ({
+      productName: item.productName,
+      variantAttributes: item.variantAttributes as Record<string, string> | null,
+      quantity: item.quantity,
+    })),
+    total: order.total.toFixed(2),
+    currency: order.currency,
+    city: order.shippingCity,
     createdAt: order.createdAt.toISOString(),
     updatedAt: order.updatedAt.toISOString(),
   };

@@ -206,6 +206,9 @@ onMounted(async () => {
         <nav aria-label="Help" class="text-sm">
           <p class="font-semibold text-gray-900">Help</p>
           <ul class="mt-3 space-y-2 text-gray-600">
+            <li>
+              <NuxtLink to="/track-order" class="hover:text-primary">Track your order</NuxtLink>
+            </li>
             <li><NuxtLink to="/contact" class="hover:text-primary">Contact us</NuxtLink></li>
             <li><NuxtLink to="/faq" class="hover:text-primary">FAQ</NuxtLink></li>
             <li>

@@ -47,8 +47,9 @@ useSeoMeta({
       <details class="group py-4">
         <summary class="cursor-pointer font-medium text-gray-900">How do I track my order?</summary>
         <p>
-          Signed in, see <NuxtLink to="/orders">My orders</NuxtLink>. As a guest, use the link on
-          your order confirmation page.
+          Use <NuxtLink to="/track-order">Track your order</NuxtLink> with your order number and
+          mobile number — no account needed. Signed in, you'll also find every order in
+          <NuxtLink to="/orders">My orders</NuxtLink>.
         </p>
       </details>
       <details class="group py-4">

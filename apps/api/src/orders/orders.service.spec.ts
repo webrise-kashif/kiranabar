@@ -155,6 +155,7 @@ function buildPrismaMock() {
   return {
     tx,
     order: {
+      findFirst: vi.fn(),
       findMany: vi.fn(),
       count: vi.fn(),
       findUnique: vi.fn(),
@@ -853,6 +854,40 @@ describe("OrdersService", () => {
       prisma.order.findUnique.mockResolvedValue(null);
 
       await expect(service.customerHistory("missing")).rejects.toThrow("Order not found");
+    });
+  });
+  describe("trackOrder", () => {
+    it("finds the order by its mobile number and the end of its id, showing nothing personal", async () => {
+      prisma.order.findFirst.mockResolvedValue(
+        buildOrderRow({ id: "01a1b2c3-0000-7000-8000-00001a2b3c4d" }),
+      );
+
+      const result = await service.trackOrder({ reference: "1a2b3c4d", phone: "+923001234567" });
+
+      expect(prisma.order.findFirst).toHaveBeenCalledWith({
+        where: { shippingPhone: "+923001234567", id: { endsWith: "1a2b3c4d" } },
+        include: { items: true },
+      });
+      expect(result).toEqual({
+        reference: "#1A2B3C4D",
+        status: "PLACED",
+        paymentMethod: "CASH_ON_DELIVERY",
+        paymentStatus: "UNPAID",
+        items: [{ productName: "Classic Tee", variantAttributes: null, quantity: 2 }],
+        total: "40.00",
+        currency: "PKR",
+        city: "Lahore",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      });
+    });
+
+    it("404s when nothing matches both", async () => {
+      prisma.order.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.trackOrder({ reference: "1a2b3c4d", phone: "+923001234567" }),
+      ).rejects.toThrow("We couldn't find an order with that number and mobile number.");
     });
   });
 });

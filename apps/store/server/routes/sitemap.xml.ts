@@ -2,6 +2,7 @@ import type { Collection, PaginatedResult, Product } from "@kiranabar/types";
 
 /** The store's written pages: help, policies and about. */
 const INFO_PAGES = [
+  "/track-order",
   "/contact",
   "/faq",
   "/about",

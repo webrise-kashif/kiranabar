@@ -128,6 +128,7 @@ describe("App", () => {
       ["kiranabarofficial@gmail.com", "mailto:kiranabarofficial@gmail.com"],
       ["All products", "/products"],
       ["Cart", "/cart"],
+      ["Track your order", "/track-order"],
       ["Contact us", "/contact"],
       ["FAQ", "/faq"],
       ["Shipping & delivery", "/policies/shipping"],
