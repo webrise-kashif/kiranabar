@@ -259,6 +259,31 @@ describe("OrderDetailPage", () => {
     expect(await screen.findByText("Returned")).toBeInTheDocument();
   });
 
+  it.each([
+    ["PLACED", "Confirming or cancelling emails the customer."],
+    ["CONFIRMED", "Shipping or cancelling emails the customer."],
+    ["SHIPPED", "Marking as delivered emails the customer. Marking as returned doesn't."],
+  ] as const)("says which of the %s order's actions email the customer", async (status, note) => {
+    mockOrder({ ...PLACED_ORDER, status });
+
+    renderAt("/orders/o1");
+
+    const summary = await screen.findByRole("region", { name: "Summary" });
+    expect(within(summary).getByText(note)).toBeInTheDocument();
+  });
+
+  it.each(["DELIVERED", "CANCELLED", "RETURNED"] as const)(
+    "has no email note once a %s order has nothing left to do",
+    async (status) => {
+      mockOrder({ ...PLACED_ORDER, status });
+
+      renderAt("/orders/o1");
+
+      await screen.findByText("Gold Bangle");
+      expect(screen.queryByText(/emails the customer/)).not.toBeInTheDocument();
+    },
+  );
+
   it("shows a delivered order as paid, with nothing left to do", async () => {
     mockOrder({ ...PLACED_ORDER, status: "DELIVERED", paymentStatus: "PAID" });
 
