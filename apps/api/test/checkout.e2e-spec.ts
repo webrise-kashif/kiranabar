@@ -407,18 +407,27 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
         .expect(400);
     });
 
-    it("emails the guest a confirmation carrying their private order link", async () => {
+    it("emails the guest their private order link, and the store a heads-up to call them", async () => {
       const send = vi.spyOn(app.get(EmailService), "send");
       try {
         const order = await guestOrder(1);
         const reference = `#${order.id.replaceAll("-", "").slice(-8).toUpperCase()}`;
 
-        await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
-        const [message] = send.mock.calls[0]!;
-        expect(message.to).toBe(guestEmail);
+        await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+        const sent = send.mock.calls.map(([email]) => email);
+        const message = sent.find((email) => email.to === guestEmail)!;
+        expect(message, "the guest's confirmation").toBeDefined();
         expect(message.subject).toBe(`We've received your order ${reference}`);
         expect(message.html).toContain(`/orders/${order.id}?token=${order.accessToken}`);
         expect(message.text).toContain("Cash on delivery");
+
+        // No ORDER_NOTIFICATION_EMAILS in the test environment: the store's own address.
+        const staff = sent.find((email) => email.to === "kiranabarofficial@gmail.com")!;
+        expect(staff, "the store's new-order email").toBeDefined();
+        expect(staff.subject).toMatch(new RegExp(`^New order ${reference} — Rs `));
+        expect(staff.replyTo).toBe(guestEmail);
+        expect(staff.html).toContain(`/orders/${order.id}`);
+        expect(staff.text).toContain(`Call to confirm: +92 ${phone.slice(3, 6)} ${phone.slice(6)}`);
       } finally {
         send.mockRestore();
       }

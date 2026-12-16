@@ -11,6 +11,8 @@ export interface EmailMessage {
   html: string;
   /** The plain-text version, for mail apps that don't show HTML. */
   text: string;
+  /** Where a reply goes, when not back to the sender (e.g. the customer, for staff emails). */
+  replyTo?: string;
 }
 
 /** Where "log" mode saves emails; overridable for tests. */

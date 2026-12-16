@@ -23,6 +23,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { AppConfigService } from "../config/app-config.service";
 import { EmailService } from "../email/email.service";
 import { CheckoutSettingsService } from "../settings/checkout-settings.service";
+import { newOrderEmail } from "./new-order-email";
 import { orderConfirmationEmail } from "./order-confirmation-email";
 import { formatRupees } from "./money";
 import { ORDER_INCLUDE, toOrder, toOrderTracking } from "./order.mapper";
@@ -219,8 +220,39 @@ export class OrdersService {
     // Sent once the order is safely saved, without holding up the response;
     // a mail problem is logged, never turned into a failed order.
     void this.sendConfirmation(placed, accessToken);
+    void this.notifyStore(placed);
 
     return accessToken ? { ...placed, accessToken } : placed;
+  }
+
+  /**
+   * Tells the staff about a new order, with how earlier orders to the same
+   * number went. Independent of the customer's email; if the history can't
+   * be looked up, the email still goes, just without it.
+   */
+  private async notifyStore(order: Order): Promise<void> {
+    let history: CustomerOrderHistory | null = null;
+    const phone = order.shippingAddress.phone;
+    if (phone) {
+      try {
+        history = await this.historyFor(phone, order.id);
+      } catch (error) {
+        this.logger.warn(`Couldn't look up the history for order ${order.id}: ${String(error)}`);
+      }
+    }
+    try {
+      await this.email.send(
+        newOrderEmail(order, {
+          to: this.config.orderNotificationEmails,
+          adminUrl: this.config.adminUrl,
+          history,
+        }),
+      );
+    } catch (error) {
+      this.logger.error(
+        `Couldn't send the new-order email for order ${order.id}: ${String(error)}`,
+      );
+    }
   }
 
   private async sendConfirmation(order: Order, accessToken: string | undefined): Promise<void> {
@@ -312,20 +344,23 @@ export class OrdersService {
       throw new NotFoundException("Order not found");
     }
 
+    return order.shippingPhone
+      ? this.historyFor(order.shippingPhone, orderId)
+      : { phone: null, orders: 0, delivered: 0, cancelled: 0, returned: 0 };
+  }
+
+  /** How the orders to `phone`, other than `excludeOrderId`, turned out. */
+  private async historyFor(phone: string, excludeOrderId: string): Promise<CustomerOrderHistory> {
     const history: CustomerOrderHistory = {
-      phone: order.shippingPhone,
+      phone,
       orders: 0,
       delivered: 0,
       cancelled: 0,
       returned: 0,
     };
-    if (!order.shippingPhone) {
-      return history;
-    }
-
     const groups = await this.prisma.order.groupBy({
       by: ["status"],
-      where: { shippingPhone: order.shippingPhone, id: { not: orderId } },
+      where: { shippingPhone: phone, id: { not: excludeOrderId } },
       _count: { _all: true },
     });
     for (const group of groups) {

@@ -1,33 +1,10 @@
-import type { BillingAddress, Order, ShippingAddress } from "@kiranabar/types";
+import type { Order } from "@kiranabar/types";
 import type { EmailMessage } from "../email/email.service";
 import { escapeHtml } from "../email/escape-html";
 import { STORE_DETAILS } from "../email/store-details";
+import { addressLines, describeVariant, formatPhone } from "./email-format";
 import { orderReference } from "./order.mapper";
 import { formatRupees } from "./money";
-
-/** "+923001234567" -> "+92 300 1234567". */
-function formatPhone(phone: string): string {
-  return /^\+923\d{9}$/.test(phone)
-    ? `${phone.slice(0, 3)} ${phone.slice(3, 6)} ${phone.slice(6)}`
-    : phone;
-}
-
-/** { color: "Red", size: "M" } -> "Color: Red · Size: M", as the store shows it. */
-function describeVariant(attributes: Record<string, string>): string {
-  return Object.entries(attributes)
-    .map(([key, value]) => `${key.charAt(0).toUpperCase()}${key.slice(1)}: ${value}`)
-    .join(" · ");
-}
-
-function addressLines(address: ShippingAddress | BillingAddress): string[] {
-  return [
-    address.recipientName,
-    address.line1,
-    address.line2,
-    [`${address.city}, ${address.state}`, address.postalCode].filter(Boolean).join(" "),
-    address.phone ? formatPhone(address.phone) : null,
-  ].filter((line): line is string => Boolean(line));
-}
 
 /**
  * The email a customer gets as soon as they place an order: what they

@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { StringValue } from "ms";
+import { STORE_DETAILS } from "../email/store-details";
 import type { Env } from "./env.schema";
 
 export type StorageConfig =
@@ -118,6 +119,18 @@ export class AppConfigService {
       user: get("SMTP_USER"),
       pass: get("SMTP_PASS"),
     };
+  }
+
+  /** The Admin Portal's address (no trailing slash), for links in staff emails. */
+  get adminUrl(): string {
+    return this.configService.get("ADMIN_URL", { infer: true });
+  }
+
+  /** Who's emailed about each new order: the configured staff, or the store's own address. */
+  get orderNotificationEmails(): string[] {
+    return (
+      this.configService.get("ORDER_NOTIFICATION_EMAILS", { infer: true }) ?? [STORE_DETAILS.email]
+    );
   }
 
   /** The store's public address (no trailing slash), for links in emails. */

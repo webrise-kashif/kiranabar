@@ -82,6 +82,22 @@ describe("EmailService", () => {
     });
   });
 
+  it("passes on a Reply-To, so a reply goes to the customer", async () => {
+    await service({
+      provider: "smtp",
+      from: "shop@example.com",
+      host: "smtp.example.com",
+      port: 587,
+      secure: false,
+      user: "u",
+      pass: "p",
+    }).send({ ...MESSAGE, replyTo: "customer@example.com" });
+
+    expect(sendMail).toHaveBeenCalledWith(
+      expect.objectContaining({ replyTo: "customer@example.com" }),
+    );
+  });
+
   it("connects without a login when the server needs none", async () => {
     await service({
       provider: "smtp",
