@@ -124,7 +124,10 @@ const isInternal = (url: string) => url.startsWith("/");
             >
               {{ slide.heading }}
             </h2>
-            <p v-if="slide.text" class="mt-3 max-w-xl text-base text-white/90 sm:text-lg">
+            <p
+              v-if="slide.text"
+              class="mt-3 max-w-xl text-base whitespace-pre-line text-white/90 sm:text-lg"
+            >
               {{ slide.text }}
             </p>
             <template v-if="slide.buttonLabel && slide.buttonUrl">
