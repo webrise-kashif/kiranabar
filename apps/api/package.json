@@ -17,6 +17,7 @@
     "prisma:seed": "prisma db seed",
     "storage:dev": "mkdir -p .storage && versitygw --access kiranabar --secret kiranabar-dev-secret --port :7070 posix .storage",
     "storage:setup": "tsx scripts/storage-setup.ts",
+    "db:clean-test-data": "tsx scripts/clean-test-data.ts",
     "test:e2e:watch": "vitest -c vitest.config.e2e.ts"
   },
   "dependencies": {

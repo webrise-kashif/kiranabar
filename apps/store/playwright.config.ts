@@ -14,6 +14,8 @@ export const STORE_URL = "http://localhost:3001";
  */
 export default defineConfig({
   testDir: "./e2e",
+  // Removes the archived test products and orders the tests leave behind.
+  globalTeardown: "./e2e/global-teardown.ts",
   // One API + database underneath: run serially.
   workers: 1,
   forbidOnly: !!process.env.CI,

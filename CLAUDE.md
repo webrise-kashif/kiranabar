@@ -162,7 +162,11 @@ Vitest everywhere, plus the library that fits each surface:
     server rendering (no browser cookies there). They drive the installed
     Google Chrome, start the API and the store's dev server if they aren't
     running (needs a built API and a migrated, seeded database), and create
-    and delete their own test data. When a store change could behave
+    and delete their own test data. A product with orders can only be
+    archived, so those leftovers are removed after each local run by
+    `pnpm --filter @kiranabar/api db:clean-test-data` (archived `smoke-`/
+    `preview-` products, their orders, and `smoke-`/`preview-` shoppers;
+    never production). When a store change could behave
     differently in a browser — hydration, cookies, client-only data — extend
     these, and prove a new smoke test fails against the bug it guards.
 - New business logic (once implemented) needs tests before it's considered done —
