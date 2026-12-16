@@ -82,6 +82,21 @@ describe("App", () => {
     expect(within(nav).getByRole("link", { name: "Slideshow" })).toHaveAttribute("href", "/slides");
   });
 
+  it("opens the reviews from the sidebar", async () => {
+    mockFetchRoutes({
+      "/auth/me": () => jsonResponse({ data: { user: ADMIN_USER } }),
+      "/reviews": () => jsonResponse({ data: { items: [], total: 0, page: 1, pageSize: 20 } }),
+    });
+
+    renderApp();
+
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    const link = within(nav).getByRole("link", { name: "Reviews" });
+    expect(link).toHaveAttribute("href", "/reviews");
+    await userEvent.setup().click(link);
+    expect(await screen.findByRole("heading", { name: "Reviews" })).toBeInTheDocument();
+  });
+
   it("shows the Kiranabar logo in the signed-in sidebar", async () => {
     mockFetchRoutes({
       "/auth/me": () => jsonResponse({ data: { user: ADMIN_USER } }),

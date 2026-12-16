@@ -7,6 +7,7 @@ const NAV_LINKS = [
   { to: "/collections", label: "Collections" },
   { to: "/slides", label: "Slideshow" },
   { to: "/orders", label: "Orders" },
+  { to: "/reviews", label: "Reviews" },
   { to: "/users", label: "Users" },
 ];
 

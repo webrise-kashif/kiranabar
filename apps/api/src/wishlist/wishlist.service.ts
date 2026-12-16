@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from "@nestjs/common";
 import type { Wishlist } from "@kiranabar/types";
 import type { CartOwner } from "../cart/cart-owner";
 import { PUBLIC_PRODUCT_INCLUDE, toProduct } from "../products/product.mapper";
+import { ratingsByProduct } from "../reviews/ratings";
 import { PrismaService } from "../prisma/prisma.service";
 
 const WISHLIST_INCLUDE = {
@@ -24,11 +25,18 @@ export class WishlistService {
     }
 
     const wishlist = await this.prisma.wishlist.findUnique({ where, include: WISHLIST_INCLUDE });
-    const items = (wishlist?.items ?? [])
+    const saved = (wishlist?.items ?? [])
       // Archived or drafted since it was saved: no longer something to buy.
       .filter((item) => item.product.status === "ACTIVE")
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-      .map((item) => ({ product: toProduct(item.product), addedAt: item.createdAt.toISOString() }));
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    const ratings = await ratingsByProduct(
+      this.prisma,
+      saved.map((item) => item.productId),
+    );
+    const items = saved.map((item) => ({
+      product: toProduct(item.product, ratings.get(item.productId)),
+      addedAt: item.createdAt.toISOString(),
+    }));
     return { items };
   }
 

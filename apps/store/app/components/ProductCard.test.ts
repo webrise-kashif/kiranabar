@@ -21,6 +21,7 @@ function product(overrides: Partial<Product> = {}): Product {
     images: [],
     inventory: { quantityAvailable: 10, quantityReserved: 0, version: 0 },
     variants: [],
+    rating: { average: null, count: 0 },
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
     ...overrides,
@@ -106,6 +107,25 @@ describe("ProductCard", () => {
 
     expect(wrapper.find("a [data-price]").exists()).toBe(false);
     expect(wrapper.find("[data-price]").text()).toBe("$24.99");
+  });
+
+  it("shows the star rating and how many reviews it's from", async () => {
+    const wrapper = await mountSuspended(ProductCard, {
+      props: { product: product({ rating: { average: 4.5, count: 12 } }) },
+    });
+
+    const rating = wrapper.get("[data-rating]");
+    expect(rating.get("[role='img']").attributes("aria-label")).toBe("Rated 4.5 out of 5");
+    // Shown as "(12)", but read out in words.
+    expect(rating.get("[data-rating-count]").text()).toBe("(12)");
+    expect(rating.get("[data-rating-count]").attributes("aria-hidden")).toBe("true");
+    expect(rating.get(".sr-only").text()).toBe("12 reviews");
+  });
+
+  it("shows no stars before anyone has reviewed it", async () => {
+    const wrapper = await mountSuspended(ProductCard, { props: { product: product() } });
+
+    expect(wrapper.find("[data-rating]").exists()).toBe(false);
   });
 
   it("marks a product on sale and shows the struck-through original before the sale price", async () => {

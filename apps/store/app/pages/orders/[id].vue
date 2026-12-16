@@ -137,6 +137,13 @@ function addressLines(address: ShippingAddress): string[] {
                 >({{ describeVariant(item.variantAttributes) }})</template
               >
               × {{ item.quantity }}
+              <!-- The product page's reviews take it from here (only buyers of delivered orders can review). -->
+              <NuxtLink
+                v-if="order.status === 'DELIVERED'"
+                :to="`/products/${item.productId}#reviews`"
+                class="ml-2 font-medium whitespace-nowrap text-primary hover:text-primary-dark"
+                >Write a review</NuxtLink
+              >
             </span>
             <span class="font-medium text-gray-900">{{
               formatMoney(item.lineTotal, order.currency)

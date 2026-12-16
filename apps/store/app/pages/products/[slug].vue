@@ -154,6 +154,19 @@ const mainImage = computed(
       <div>
         <p v-if="product.collection" class="text-sm text-gray-500">{{ product.collection.name }}</p>
         <h1 class="mt-1 text-3xl font-bold tracking-tight text-gray-900">{{ product.name }}</h1>
+        <a
+          v-if="product.rating.count > 0"
+          href="#reviews"
+          data-rating
+          class="mt-2 inline-flex items-center gap-2 text-sm text-gray-600 hover:text-primary"
+        >
+          <StarRating :value="product.rating.average ?? 0" />
+          <span
+            >{{ product.rating.average }} ·
+            {{ product.rating.count }}
+            {{ product.rating.count === 1 ? "review" : "reviews" }}</span
+          >
+        </a>
 
         <p data-price class="mt-4">
           <PriceTag
@@ -330,5 +343,12 @@ const mainImage = computed(
         <p v-if="product.description" class="mt-6 text-gray-700">{{ product.description }}</p>
       </div>
     </div>
+
+    <ProductReviews
+      v-if="!error && product"
+      :key="product.slug"
+      :product="product.slug"
+      class="mt-16"
+    />
   </main>
 </template>

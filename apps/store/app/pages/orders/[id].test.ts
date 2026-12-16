@@ -86,6 +86,32 @@ describe("Order confirmation page", () => {
     ]);
   });
 
+  it("invites a review of each item once the order has been delivered", async () => {
+    mockFetchRoutes({
+      [`/orders/${ORDER.id}`]: () => jsonResponse({ data: { ...ORDER, status: "DELIVERED" } }),
+    });
+
+    const wrapper = await mountOrder(ORDER.id);
+
+    const links = wrapper
+      .findAll("[data-order-line] a")
+      .map((link) => [link.text(), link.attributes("href")]);
+    expect(links).toEqual([
+      ["Write a review", "/products/p1#reviews"],
+      ["Write a review", "/products/p2#reviews"],
+    ]);
+  });
+
+  it("doesn't invite reviews before delivery", async () => {
+    mockFetchRoutes({
+      [`/orders/${ORDER.id}`]: () => jsonResponse({ data: { ...ORDER, status: "SHIPPED" } }),
+    });
+
+    const wrapper = await mountOrder(ORDER.id);
+
+    expect(wrapper.findAll("[data-order-line] a")).toHaveLength(0);
+  });
+
   it("says the order wasn't found for an unknown (or someone else's) order", async () => {
     mockFetchRoutes({
       "/orders/nope": () =>

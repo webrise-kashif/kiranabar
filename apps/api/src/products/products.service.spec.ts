@@ -52,6 +52,8 @@ const DB_VARIANT = {
 
 function buildPrismaMock() {
   return {
+    // Product ratings (see reviews/ratings.ts): no reviews unless a test says so.
+    review: { groupBy: vi.fn().mockResolvedValue([]) },
     product: {
       create: vi.fn(),
       findUnique: vi.fn(),

@@ -35,6 +35,14 @@ at endpoints ahead of time.
   arrows, dots, and swipe; paused on hover/focus and still for visitors who
   ask for reduced motion. Falls back to the standard banner when no slide
   is live.
+- **Reviews from verified buyers**: once an order containing a product has
+  been delivered, its buyer can rate it 1–5 stars with an optional title
+  and text, under a name they choose (suggested as first name and last
+  initial); one review per product each, which they can edit or delete.
+  Reviews publish straight away. The product page shows the average,
+  count, breakdown by stars, and the reviews (newest, highest, or lowest
+  first, a page at a time); product cards show the stars and count; a
+  delivered order links each item to its review form.
 - **Wishlist**: save products to buy later, with or without an account
   (a guest's wishlist joins the account on sign-in, like the cart).
 - **Enquiry**: a WhatsApp chat link about the product, to the store's
@@ -54,6 +62,9 @@ at endpoints ahead of time.
   variants like size/color), collections, and stock levels.
 - **Slideshow**: add, edit, delete, and reorder the home page slides;
   switch each on/off and optionally schedule it (show from / until).
+- **Reviews**: every review, filterable by status and stars; hide or show
+  one (hidden reviews disappear from the store and its ratings), reply
+  publicly, or delete it.
 - **Images**: upload image files (JPEG, PNG, WebP, GIF; up to 5 MB) for
   products and collections, stored in an S3-compatible bucket. A product's
   photo can still be added by URL. Collection images show on the store's
@@ -77,7 +88,6 @@ at endpoints ahead of time.
 - Multi-currency or multi-region pricing/tax. The store sells in one
   currency, Pakistani rupees (PKR, shown as "Rs 1,500"); `STORE_CURRENCY`
   in `packages/validation` is the single place it's set.
-- Product reviews/ratings.
 - Inventory across multiple warehouses.
 - Admin roles beyond a single "admin" role (no granular permission tiers yet).
 - The React Native app itself — only the backend's readiness for it.

@@ -19,22 +19,23 @@ and `docs/authentication.md` for the auth design this schema supports.
 
 ## Entities
 
-| Model            | Table              | Purpose                                                                       |
-| ---------------- | ------------------ | ----------------------------------------------------------------------------- |
-| `User`           | `users`            | An account with a single role and a hashed password.                          |
-| `RefreshToken`   | `refresh_tokens`   | One row per issued refresh token (hash only, never the raw value).            |
-| `Collection`     | `collections`      | A catalog collection, optionally nested under a parent, and its image URL.    |
-| `Product`        | `products`         | A sellable item's structural/catalog data, and its own price/sku/stock.       |
-| `ProductVariant` | `product_variants` | Optional, additive: one specific variant (color/size/...) of a product.       |
-| `ProductImage`   | `product_images`   | An ordered image reference (URL only) for a product or one of its variants.   |
-| `Inventory`      | `inventories`      | Stock counts for a product _or_ a variant, kept separate from either.         |
-| `Cart`           | `carts`            | One cart per identity -- a `User` or an anonymous guest, never both.          |
-| `CartItem`       | `cart_items`       | A product (+ optional variant) and quantity in a cart. No price -- see below. |
-| `Wishlist`       | `wishlists`        | Saved products for a `User` or a guest (the cart's guest token), never both.  |
-| `WishlistItem`   | `wishlist_items`   | One saved product (no variant) in a wishlist, at most once per wishlist.      |
-| `Slide`          | `slides`           | A home page slide: images, optional text/button, order, on/off, schedule.     |
-| `Order`          | `orders`           | A placed order: status, subtotal, and a snapshotted shipping address.         |
-| `OrderItem`      | `order_items`      | A line item with its price/name/SKU (+ optional variant) frozen at checkout.  |
+| Model            | Table              | Purpose                                                                                                             |
+| ---------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `User`           | `users`            | An account with a single role and a hashed password.                                                                |
+| `RefreshToken`   | `refresh_tokens`   | One row per issued refresh token (hash only, never the raw value).                                                  |
+| `Collection`     | `collections`      | A catalog collection, optionally nested under a parent, and its image URL.                                          |
+| `Product`        | `products`         | A sellable item's structural/catalog data, and its own price/sku/stock.                                             |
+| `ProductVariant` | `product_variants` | Optional, additive: one specific variant (color/size/...) of a product.                                             |
+| `ProductImage`   | `product_images`   | An ordered image reference (URL only) for a product or one of its variants.                                         |
+| `Inventory`      | `inventories`      | Stock counts for a product _or_ a variant, kept separate from either.                                               |
+| `Cart`           | `carts`            | One cart per identity -- a `User` or an anonymous guest, never both.                                                |
+| `CartItem`       | `cart_items`       | A product (+ optional variant) and quantity in a cart. No price -- see below.                                       |
+| `Wishlist`       | `wishlists`        | Saved products for a `User` or a guest (the cart's guest token), never both.                                        |
+| `WishlistItem`   | `wishlist_items`   | One saved product (no variant) in a wishlist, at most once per wishlist.                                            |
+| `Slide`          | `slides`           | A home page slide: images, optional text/button, order, on/off, schedule.                                           |
+| `Review`         | `reviews`          | A buyer's product review: stars, optional title/text, shown name, reply, status. One per user per product (unique). |
+| `Order`          | `orders`           | A placed order: status, subtotal, and a snapshotted shipping address.                                               |
+| `OrderItem`      | `order_items`      | A line item with its price/name/SKU (+ optional variant) frozen at checkout.                                        |
 
 Four enums back these: `Role` (`CUSTOMER` / `ADMIN` / `SUPER_ADMIN`),
 `ProductStatus`, `CollectionStatus` (both `DRAFT` / `ACTIVE` / `ARCHIVED`),

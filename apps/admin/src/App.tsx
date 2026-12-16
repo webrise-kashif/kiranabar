@@ -12,6 +12,7 @@ import { OrderDetailPage } from "./orders/OrderDetailPage";
 import { OrdersListPage } from "./orders/OrdersListPage";
 import { ProductFormPage } from "./products/ProductFormPage";
 import { ProductsListPage } from "./products/ProductsListPage";
+import { ReviewsListPage } from "./reviews/ReviewsListPage";
 import { SlideFormPage } from "./slides/SlideFormPage";
 import { SlidesListPage } from "./slides/SlidesListPage";
 import { UsersListPage } from "./users/UsersListPage";
@@ -78,6 +79,7 @@ export function App() {
           <Route path="/collections" element={<CollectionsListPage />} />
           <Route path="/collections/new" element={<CollectionFormPage />} />
           <Route path="/collections/:id" element={<CollectionFormPage />} />
+          <Route path="/reviews" element={<ReviewsListPage />} />
           <Route path="/slides" element={<SlidesListPage />} />
           <Route path="/slides/new" element={<SlideFormPage />} />
           <Route path="/slides/:id" element={<SlideFormPage />} />
