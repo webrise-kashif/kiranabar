@@ -13,6 +13,9 @@ const token = computed(() =>
 
 const { getOrder, cancelOrder } = useOrders();
 
+// A shopper's own page (a guest's carries a private token): never in search.
+useSeoMeta({ title: () => `Order ${orderReference(orderId.value)}`, robots: "noindex" });
+
 // The order belongs to the signed-in session (or the guest's link), so it's
 // fetched in the browser (server: false) -- see pages/cart.vue. A 404
 // (unknown, someone else's order, or a wrong link) becomes null; a 401

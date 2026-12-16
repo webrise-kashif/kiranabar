@@ -7,6 +7,12 @@ export default defineNuxtConfig({
   modules: ["@nuxt/eslint"],
   // Tailwind v4 via its Vite plugin -- the same setup as apps/admin.
   css: ["~/assets/css/main.css"],
+  app: {
+    head: {
+      htmlAttrs: { lang: "en" },
+      link: [{ rel: "icon", type: "image/svg+xml", href: "/favicon.svg" }],
+    },
+  },
   vite: {
     plugins: [tailwindcss()],
     resolve: {
@@ -33,6 +39,10 @@ export default defineNuxtConfig({
       // The store's WhatsApp number in international form, digits only
       // (e.g. 923001234567). Empty hides the product page's Enquiry link.
       whatsappNumber: "",
+      // The store's public address, no trailing slash -- for the official
+      // (canonical) address of each page, link previews, robots.txt and the
+      // sitemap. Set NUXT_PUBLIC_SITE_URL in production.
+      siteUrl: "http://localhost:3001",
     },
   },
   typescript: {

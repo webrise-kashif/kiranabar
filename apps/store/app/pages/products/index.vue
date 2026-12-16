@@ -32,6 +32,12 @@ const view = computed(() => {
     : ALL_PRODUCTS;
 });
 
+useSeoMeta({
+  title: () => view.value.title,
+  description: () =>
+    `${view.value.title} at ${SITE_NAME} — shop online with cash on delivery across Pakistan.`,
+});
+
 // A reactive key (not a fixed key + `watch`): each filter combination is
 // its own cache entry, and a change refetches with this instance's current
 // filters. With a fixed key, Nuxt shares the first instance's handler for

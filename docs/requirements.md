@@ -102,6 +102,13 @@ at endpoints ahead of time.
 - **Authentication** for both customer and admin roles, per the transport design
   in `docs/architecture.md` (httpOnly cookies for both web clients today, bearer
   tokens for the future mobile client) — one auth system, role-based access.
+- **Search engines and link previews** (Web Store): every page has a title
+  and description; product pages add their photo for WhatsApp/Facebook
+  previews and schema.org Product data (price, stock, rating) for Google.
+  Each page has one canonical address (a product found by id redirects to
+  its slug), a missing product is a real 404, shoppers' private pages are
+  `noindex`, and `/robots.txt` and a live `/sitemap.xml` guide crawlers.
+  `NUXT_PUBLIC_SITE_URL` sets the public address they use.
 - **Pagination** on every list endpoint (products, orders, customers), using the
   shared `paginationQuerySchema` in `@kiranabar/validation`.
 

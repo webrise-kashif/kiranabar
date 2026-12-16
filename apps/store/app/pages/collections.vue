@@ -1,6 +1,11 @@
 <script setup lang="ts">
 const { fetchCollections } = useCatalog();
 
+useSeoMeta({
+  title: "Collections",
+  description: `Browse every collection at ${SITE_NAME}. Cash on delivery across Pakistan.`,
+});
+
 // Every collection the shopper can see, subcollections included (the API
 // returns only ACTIVE ones to shoppers).
 const { data, error } = await useAsyncData("all-collections", fetchCollections);

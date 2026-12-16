@@ -1,5 +1,5 @@
 import { expect, request, test, type APIRequestContext, type Page } from "@playwright/test";
-import { API_URL } from "../playwright.config";
+import { API_URL, STORE_URL } from "../playwright.config";
 
 // The tests make their own product through the admin API (as the seeded
 // admin) and delete it afterwards, so they don't depend on catalog data.
@@ -465,6 +465,106 @@ test("a guest checks out with cash on delivery, their order link survives a relo
   } finally {
     await admin.delete(`products/${boughtId}`);
   }
+});
+
+test("search engines get a title, description, preview and product data in a product page's source", async ({
+  request,
+}) => {
+  const listed = {
+    name: `Smoke SEO Lamp ${RUN_ID}`,
+    slug: `smoke-seo-lamp-${RUN_ID}`,
+    sku: `SMOKE-SEO-${RUN_ID}`,
+    description: "A brass table lamp.\n\nWarm light for reading.",
+    price: "3200.00",
+    salePrice: "2800.00",
+    status: "ACTIVE",
+    initialQuantity: 3,
+    images: [{ url: "https://cdn.example.com/smoke-lamp.jpg", isPrimary: true }],
+  };
+  const created = await admin.post("products", { data: listed });
+  expect(created.ok(), "create the product").toBe(true);
+  const listedId = ((await created.json()) as { data: { id: string } }).data.id;
+
+  try {
+    // The raw HTML a crawler or WhatsApp's link preview gets -- no JavaScript runs.
+    const res = await request.get(`/products/${listed.slug}`);
+    expect(res.status()).toBe(200);
+    const html = await res.text();
+    const canonical = `${STORE_URL}/products/${listed.slug}`;
+
+    expect(html).toMatch(/<html[^>]* lang="en"/);
+    expect(html).toContain(`<title>${listed.name} | Kiranabar</title>`);
+    expect(html).toContain(
+      '<meta name="description" content="A brass table lamp. Warm light for reading.">',
+    );
+    expect(html).toContain(`<link rel="canonical" href="${canonical}">`);
+    expect(html).toContain('<meta property="og:type" content="product">');
+    expect(html).toContain(`<meta property="og:url" content="${canonical}">`);
+    expect(html).toContain(
+      '<meta property="og:image" content="https://cdn.example.com/smoke-lamp.jpg">',
+    );
+    expect(html).toContain('<meta property="og:site_name" content="Kiranabar">');
+    expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
+
+    const ld = /<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/s.exec(html);
+    expect(ld, "product data for Google").not.toBeNull();
+    expect(JSON.parse(ld![1]!)).toMatchObject({
+      "@type": "Product",
+      name: listed.name,
+      url: canonical,
+      offers: {
+        price: "2800.00",
+        priceCurrency: "PKR",
+        availability: "https://schema.org/InStock",
+      },
+    });
+  } finally {
+    await admin.delete(`products/${listedId}`);
+  }
+});
+
+test("a product's id address moves to its name address, and a missing product is a real 404", async ({
+  request,
+}) => {
+  const byId = await request.get(`/products/${productId}`, { maxRedirects: 0 });
+  expect(byId.status()).toBe(301);
+  expect(byId.headers().location).toBe(`/products/${PRODUCT.slug}`);
+
+  const missing = await request.get("/products/no-such-product-anywhere");
+  expect(missing.status()).toBe(404);
+  const html = await missing.text();
+  expect(html).toContain("Product not found");
+  expect(html).toContain('<meta name="robots" content="noindex">');
+});
+
+test("the home page is titled and described, private pages stay out of search, and crawlers get robots.txt and a sitemap", async ({
+  request,
+}) => {
+  const home = await (await request.get("/")).text();
+  expect(home).toContain("<title>Kiranabar — Everything you need, all in one place</title>");
+  expect(home).toMatch(/<meta name="description" content="Shop online at Kiranabar[^"]*">/);
+  expect(home).toContain(`<link rel="canonical" href="${STORE_URL}/">`);
+  expect(home).toContain('<link rel="icon" type="image/svg+xml" href="/favicon.svg">');
+  expect(home).not.toContain('name="robots"');
+
+  for (const path of ["/cart", "/checkout", "/account", "/orders", "/wishlist"]) {
+    const html = await (await request.get(path)).text();
+    expect(html, path).toContain('<meta name="robots" content="noindex">');
+  }
+
+  const robots = await request.get("/robots.txt");
+  expect(robots.headers()["content-type"]).toContain("text/plain");
+  const robotsText = await robots.text();
+  expect(robotsText).toContain("Disallow: /checkout");
+  expect(robotsText).toContain(`Sitemap: ${STORE_URL}/sitemap.xml`);
+
+  const sitemap = await request.get("/sitemap.xml");
+  expect(sitemap.headers()["content-type"]).toContain("xml");
+  const xml = await sitemap.text();
+  expect(xml).toContain(`<loc>${STORE_URL}/</loc>`);
+  expect(xml).toContain(`<loc>${STORE_URL}/collections</loc>`);
+  expect(xml).toContain(`<loc>${STORE_URL}/products/${PRODUCT.slug}</loc>`);
+  expect(xml).not.toContain("/cart");
 });
 
 test("a shopper signs in from a page that needs it, returns there, and logs out", async ({

@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import type { Product } from "@kiranabar/types";
 
+// A shopper's own page: nothing for search engines (robots.txt says so too).
+useSeoMeta({ title: "Wishlist", robots: "noindex" });
+
 const { getWishlist, removeItem } = useWishlist();
 
 // Browser-only (server: false), like the cart: the wishlist is identified by

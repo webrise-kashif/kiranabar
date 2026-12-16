@@ -2,6 +2,9 @@
 import { checkoutSchema } from "@kiranabar/validation";
 import { emptyAddress, type AddressField, type AddressForm } from "~/utils/address-form";
 
+// A shopper's own page: nothing for search engines (robots.txt says so too).
+useSeoMeta({ title: "Checkout", robots: "noindex" });
+
 const route = useRoute();
 const { user, fetchCurrentUser } = useAuth();
 const { getCart } = useCart();
