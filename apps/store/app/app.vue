@@ -37,7 +37,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-gray-50" :data-hydrated="hydrated || undefined">
+  <div class="flex min-h-screen flex-col bg-gray-50" :data-hydrated="hydrated || undefined">
     <header class="sticky top-0 z-30 border-b border-gray-200 bg-white">
       <div class="mx-auto flex max-w-6xl items-center gap-4 px-4 py-4">
         <!-- Logo and icons share the spare width equally, so the menu sits centred. -->
@@ -153,7 +153,10 @@ onMounted(async () => {
       </nav>
     </header>
 
-    <NuxtPage />
+    <!-- Grows to fill the window, so the footer sits at the bottom of short pages. -->
+    <div class="flex-1">
+      <NuxtPage />
+    </div>
 
     <footer class="mt-16 border-t border-gray-200 bg-white">
       <div class="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-3">

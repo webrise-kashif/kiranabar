@@ -483,7 +483,7 @@ test("a shopper signs in from a page that needs it, returns there, and logs out"
 
   // The seeded customer -- nothing is created.
   await page.getByLabel("Email").fill("customer@example.com");
-  await page.getByLabel("Password").fill("dev-password-123");
+  await page.getByLabel("Password", { exact: true }).fill("dev-password-123");
   await page.getByRole("main").getByRole("button", { name: "Sign in" }).click();
 
   // Back on My orders. Then a full reload: right after signing in the page
@@ -506,6 +506,10 @@ test("a shopper signs in from a page that needs it, returns there, and logs out"
   await expect(page.getByRole("banner").getByRole("link", { name: "My orders" })).toBeHidden();
   await accountButton.click();
   await page.getByRole("banner").getByRole("link", { name: "My account" }).click();
+  // The account page loads the shopper's recent orders in the browser.
+  await expect(page.getByRole("heading", { name: "Recent orders" })).toBeVisible();
+  await expect(page.getByText("Loading your orders…")).toBeHidden();
+  await expect(page.getByText("We couldn't load your recent orders.")).toBeHidden();
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" })).toBeVisible();
   expect(errors).toEqual([]);
