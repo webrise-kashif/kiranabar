@@ -540,6 +540,19 @@ test("search engines get a title, description, preview and product data in a pro
       hasMerchantReturnPolicy: { merchantReturnDays: 7 },
     });
 
+    // The trail from home, for Google: this product is in no collection.
+    const scripts = [
+      ...html.matchAll(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/gs),
+    ].map(
+      (match) => JSON.parse(match[1]!) as { "@type": string; itemListElement?: { name: string }[] },
+    );
+    const trail = scripts.find((data) => data["@type"] === "BreadcrumbList");
+    expect(trail?.itemListElement?.map((crumb) => crumb.name)).toEqual([
+      "Home",
+      "Products",
+      listed.name,
+    ]);
+
     // And in the Google Merchant Center feed, for Shopping listings.
     const feed = await request.get("/merchant-feed.xml");
     expect(feed.status()).toBe(200);
@@ -576,6 +589,14 @@ test("the home page is titled and described, private pages stay out of search, a
   expect(home).toContain(`<link rel="canonical" href="${STORE_URL}/">`);
   expect(home).toContain('<link rel="icon" type="image/svg+xml" href="/favicon.svg">');
   expect(home).not.toContain('name="robots"');
+  // The store itself, for Google, and a share image for link previews.
+  expect(home).toContain('"@type":"OnlineStore"');
+  expect(home).toContain(`<meta property="og:image" content="${STORE_URL}/og-image.png">`);
+  // No size tags: a page with its own photo would inherit the wrong size.
+  expect(home).not.toContain("og:image:width");
+  const shareImage = await request.get("/og-image.png");
+  expect(shareImage.status()).toBe(200);
+  expect(shareImage.headers()["content-type"]).toBe("image/png");
 
   for (const path of ["/cart", "/checkout", "/account", "/orders", "/wishlist"]) {
     const html = await (await request.get(path)).text();
@@ -679,6 +700,8 @@ test("the help and policy pages are complete in the page source, with the real d
   expect(tracking).not.toContain('name="robots"');
 
   const returns = await (await request.get("/policies/returns")).text();
+  // A page without a photo of its own shares the store's image.
+  expect(returns).toContain(`<meta property="og:image" content="${STORE_URL}/og-image.png">`);
   expect(returns).toContain("<title>Returns &amp; exchange policy | Kiranabar</title>");
   expect(returns).toContain("within 7 days of receiving it");
 });

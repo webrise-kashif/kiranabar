@@ -1,7 +1,10 @@
 import type { Product } from "@kiranabar/types";
-import { RETURN_DAYS } from "./store-info";
+import { RETURN_DAYS, STORE_CONTACT } from "./store-info";
 
 export const SITE_NAME = "Kiranabar";
+
+/** Shown in link previews for pages without a photo of their own (public/og-image.png, 1200×630). */
+export const DEFAULT_SHARE_IMAGE = { path: "/og-image.png" } as const;
 
 /** The home page's description, and the fallback for pages without their own. */
 export const SITE_DESCRIPTION =
@@ -189,5 +192,57 @@ export function jsonLdScript(data: Record<string, unknown>) {
   return {
     type: "application/ld+json" as const,
     innerHTML: JSON.stringify(data).replace(/</g, "\\u003c"),
+  };
+}
+
+/** Home › the product's collection (or all products) › the product -- shown on its page and given to Google. */
+export function productTrail(product: Product): { name: string; path: string }[] {
+  return [
+    { name: "Home", path: "/" },
+    product.collection
+      ? { name: product.collection.name, path: `/collections/${product.collection.slug}` }
+      : { name: "Products", path: "/products" },
+    { name: product.name, path: `/products/${product.slug}` },
+  ];
+}
+
+/**
+ * schema.org data about the store itself, for the home page: an online store
+ * in Islamabad with its contact details, and its website. What Google can
+ * use for the panel about a business.
+ */
+export function storeJsonLd(base: string): Record<string, unknown> {
+  const at = (path: string) => siteUrl(base, path);
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "OnlineStore",
+        "@id": at("/#store"),
+        name: SITE_NAME,
+        url: at("/"),
+        logo: at("/kiranabar.svg"),
+        image: at(DEFAULT_SHARE_IMAGE.path),
+        description: SITE_DESCRIPTION,
+        email: STORE_CONTACT.email,
+        telephone: STORE_CONTACT.phone,
+        address: { "@type": "PostalAddress", addressLocality: "Islamabad", addressCountry: "PK" },
+        contactPoint: {
+          "@type": "ContactPoint",
+          contactType: "customer service",
+          telephone: STORE_CONTACT.phone,
+          email: STORE_CONTACT.email,
+          areaServed: "PK",
+          availableLanguage: ["English", "Urdu"],
+        },
+      },
+      {
+        "@type": "WebSite",
+        "@id": at("/#website"),
+        name: SITE_NAME,
+        url: at("/"),
+        publisher: { "@id": at("/#store") },
+      },
+    ],
   };
 }
