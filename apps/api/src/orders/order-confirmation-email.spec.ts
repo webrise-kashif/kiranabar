@@ -6,6 +6,7 @@ import { orderConfirmationEmail } from "./order-confirmation-email";
 const ORDER: Order = {
   id: "01a1b2c3-0000-7000-8000-00001a2b3c4d",
   status: "PLACED",
+  autoConfirmed: false,
   paymentMethod: "CASH_ON_DELIVERY",
   paymentStatus: "UNPAID",
   items: [
@@ -200,5 +201,19 @@ describe("orderConfirmationEmail", () => {
     expect(email.text).toContain("We got order #1A2B3C4D.\n\nWe'll be quick.");
     // The order's own details are still added automatically.
     expect(email.text).toContain("to confirm your order");
+  });
+
+  it("tells a customer confirmed automatically that no call is coming", () => {
+    const { html, text } = orderConfirmationEmail(
+      { ...ORDER, status: "CONFIRMED", autoConfirmed: true },
+      { storeUrl: STORE, wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED },
+    );
+
+    for (const body of [html, text]) {
+      expect(body).toContain(
+        "Your order is confirmed and we'll send it out soon. Delivery usually takes 3–5 working days.",
+      );
+      expect(body).not.toContain("to confirm your order");
+    }
   });
 });

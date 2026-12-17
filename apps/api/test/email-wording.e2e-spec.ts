@@ -10,12 +10,14 @@ import { HttpExceptionFilter } from "../src/common/filters/http-exception.filter
 import { ResponseEnvelopeInterceptor } from "../src/common/interceptors/response-envelope.interceptor";
 import { EmailService, type EmailMessage } from "../src/email/email.service";
 import { PrismaService } from "../src/prisma/prisma.service";
+import { withoutAutoConfirm } from "./support/auto-confirm";
 
 // Staff change what customer emails say from the admin. Requires a
 // migrated, seeded database.
 describe("Email wording (e2e)", () => {
   let app: INestApplication;
   let prisma: PrismaService;
+  let restoreAutoConfirm: () => Promise<void>;
   let adminCookies: string[];
   let customerCookies: string[];
   let before: EmailWording | null;
@@ -55,6 +57,7 @@ describe("Email wording (e2e)", () => {
     app.useGlobalFilters(new HttpExceptionFilter());
     await app.init();
     prisma = app.get(PrismaService);
+    restoreAutoConfirm = await withoutAutoConfirm(prisma);
     // Whatever staff set locally is put back afterwards.
     before = await prisma.emailWording.findUnique({ where: { kind: "ORDER_SHIPPED" } });
 
@@ -68,6 +71,7 @@ describe("Email wording (e2e)", () => {
     if (orderId) await prisma.order.deleteMany({ where: { id: orderId } });
     await prisma.user.deleteMany({ where: { email: buyerEmail } });
     await prisma.product.deleteMany({ where: { slug } });
+    await restoreAutoConfirm();
     await app.close();
   });
 

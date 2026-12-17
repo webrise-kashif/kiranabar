@@ -9,6 +9,7 @@ import { HttpExceptionFilter } from "../src/common/filters/http-exception.filter
 import { ResponseEnvelopeInterceptor } from "../src/common/interceptors/response-envelope.interceptor";
 import { EmailService, type EmailMessage } from "../src/email/email.service";
 import { PrismaService } from "../src/prisma/prisma.service";
+import { withoutAutoConfirm } from "./support/auto-confirm";
 import { ReviewRemindersService } from "../src/reviews/review-reminders.service";
 
 // A few days after delivery, account customers are emailed to review what
@@ -16,6 +17,7 @@ import { ReviewRemindersService } from "../src/reviews/review-reminders.service"
 describe("Review reminders (e2e)", () => {
   let app: INestApplication;
   let prisma: PrismaService;
+  let restoreAutoConfirm: () => Promise<void>;
   let reminders: ReviewRemindersService;
   let adminCookies: string[];
   const RUN = Date.now();
@@ -64,6 +66,7 @@ describe("Review reminders (e2e)", () => {
     app.useGlobalFilters(new HttpExceptionFilter());
     await app.init();
     prisma = app.get(PrismaService);
+    restoreAutoConfirm = await withoutAutoConfirm(prisma);
     reminders = app.get(ReviewRemindersService);
 
     adminCookies = cookiesOf(
@@ -120,6 +123,7 @@ describe("Review reminders (e2e)", () => {
     await prisma.order.deleteMany({ where: { id: { in: [accountOrderId, guestOrderId] } } });
     await prisma.user.deleteMany({ where: { email: buyerEmail } });
     await prisma.product.deleteMany({ where: { slug } });
+    await restoreAutoConfirm();
     await app.close();
   });
 

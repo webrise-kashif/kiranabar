@@ -29,7 +29,7 @@ const TOPICS: Topic[] = [
       {
         question: "Why did you call me after I ordered?",
         answer: [
-          "We call every new order's mobile number to confirm it before sending it out. Please keep your phone reachable so your order isn't held up.",
+          "We call new orders' mobile numbers to confirm them before sending them out. Returning customers with a good record are often confirmed straight away, without a call. Please keep your phone reachable so your order isn't held up.",
         ],
       },
       {

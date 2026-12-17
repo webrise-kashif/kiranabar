@@ -273,7 +273,8 @@ browsing for everyone else), cart (works with or without an account,
 merges into the account on login — see `docs/architecture.md`'s "Cart:
 identity, pricing, and merge on login"), checkout with or without an
 account (cash on delivery, Pakistani addresses, delivery fee and
-cash-on-delivery limit from staff-edited settings; a guest reaches their
+cash-on-delivery limit from staff-edited settings; returning customers
+with a clean record confirmed automatically; a guest reaches their
 order with a one-time access token), order history, cancel until shipped,
 and admin order management (filter by status, confirm → ship → deliver,
 cancel or mark returned with restock, a phone number's order history — see

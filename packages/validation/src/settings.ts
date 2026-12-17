@@ -17,5 +17,11 @@ export const checkoutSettingsSchema = z.object({
     (value) => value === null || Number(value) > 0,
     "Set a limit above zero, or leave it blank",
   ),
+  /**
+   * Confirm an order straight away -- no confirmation call -- when its
+   * mobile number has a clean record: at least one delivered order, and none
+   * refused or cancelled. Required, so saving never switches it back on.
+   */
+  autoConfirmTrusted: z.boolean(),
 });
 export type CheckoutSettingsInput = z.infer<typeof checkoutSettingsSchema>;

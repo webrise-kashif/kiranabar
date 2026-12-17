@@ -9,6 +9,7 @@ import { OrderDetailPage } from "./OrderDetailPage";
 const PLACED_ORDER: Order = {
   id: "o1",
   status: "PLACED",
+  autoConfirmed: false,
   paymentMethod: "CASH_ON_DELIVERY",
   paymentStatus: "UNPAID",
   items: [
@@ -177,6 +178,27 @@ describe("OrderDetailPage", () => {
       "4 earlier orders from this number: 1 delivered, 2 returned, 1 cancelled.",
     );
     expect(history).toHaveTextContent("Call to confirm before shipping.");
+  });
+
+  it("says when an order was confirmed automatically, so no one called", async () => {
+    mockOrder({ ...PLACED_ORDER, status: "CONFIRMED", autoConfirmed: true });
+
+    renderAt("/orders/o1");
+
+    expect(
+      await screen.findByText(
+        "Confirmed automatically — a returning customer with a clean record, so no call was made.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("doesn't say so for an order staff confirmed", async () => {
+    mockOrder({ ...PLACED_ORDER, status: "CONFIRMED" });
+
+    renderAt("/orders/o1");
+
+    await screen.findByRole("heading", { name: "Order o1" });
+    expect(screen.queryByText(/Confirmed automatically/)).toBeNull();
   });
 
   it("confirms a placed order, then offers to ship it", async () => {

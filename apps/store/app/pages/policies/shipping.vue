@@ -31,8 +31,8 @@ const glance = computed(() => [
 const STEPS = [
   { title: "You place your order", text: "Online, with or without an account." },
   {
-    title: "We call to confirm",
-    text: "We call your mobile number before sending it out — keep your phone reachable.",
+    title: "We confirm it",
+    text: "Usually with a quick call to your mobile number — returning customers with a good record are confirmed straight away.",
   },
   {
     title: "We ship it",
@@ -141,8 +141,9 @@ useSeoMeta({
 
         <h2>Order confirmation</h2>
         <p>
-          After you order, we call the mobile number you gave to confirm it, then send it out.
-          Please keep your phone reachable so your order isn't held up.
+          After you order, we may call the mobile number you gave to confirm it, then send it out —
+          returning customers with a good record are often confirmed straight away. Please keep your
+          phone reachable so your order isn't held up.
         </p>
 
         <h2>Tracking your order</h2>

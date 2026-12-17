@@ -80,6 +80,7 @@ async function fillAddress(wrapper: VueWrapper) {
 const ORDER: PlacedOrder = {
   id: "o1",
   status: "PLACED",
+  autoConfirmed: false,
   paymentMethod: "CASH_ON_DELIVERY",
   paymentStatus: "UNPAID",
   items: [],
@@ -194,6 +195,8 @@ describe("Checkout page", () => {
     });
     const countryCode = wrapper.get(`#${mobile.attributes("aria-describedby")}`);
     expect(countryCode.text()).toBe("+92");
+    // Not every order gets a call: returning customers may be confirmed straight away.
+    expect(wrapper.text()).toContain("We may call to confirm your order.");
     const cities = wrapper.findAll(`datalist#${field(wrapper, "City").attributes("list")} option`);
     expect(cities.map((option) => option.attributes("value"))).toEqual(
       expect.arrayContaining(["Karachi", "Lahore", "Islamabad", "Rawalpindi", "Faisalabad"]),

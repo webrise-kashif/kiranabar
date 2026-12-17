@@ -9,6 +9,7 @@ import { OrdersListPage } from "./OrdersListPage";
 const ORDER: Order = {
   id: "o1",
   status: "PLACED",
+  autoConfirmed: false,
   paymentMethod: "CASH_ON_DELIVERY",
   paymentStatus: "UNPAID",
   items: [],

@@ -28,9 +28,9 @@ const SECTIONS = [
 
     <h2 id="orders">Orders</h2>
     <p>
-      After you place an order, we call you to confirm it before sending it out. We may cancel an
-      order we can't confirm, or one affected by an error in a product's price or stock — we'll tell
-      you if we do.
+      After you place an order, we may call you to confirm it before sending it out. We may cancel
+      an order we can't confirm, or one affected by an error in a product's price or stock — we'll
+      tell you if we do.
     </p>
 
     <h2 id="prices">Prices and delivery charges</h2>

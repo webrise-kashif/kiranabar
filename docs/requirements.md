@@ -73,6 +73,13 @@ at endpoints ahead of time.
   delivered, or cancelled (before shipping) / returned (refused or sent
   back). Payment status is separate: a cash-on-delivery order becomes paid
   when it's delivered. Customers can cancel until the order ships.
+  **Returning customers are confirmed automatically**: when an order's
+  mobile number has a clean record -- at least one delivered order, none
+  refused or cancelled -- it's created as confirmed, with no call
+  (switchable in Delivery & payment settings, on by default). The order is
+  marked "confirmed automatically" for staff, the customer's confirmation
+  email says it's confirmed (no "we'll call you"), and no separate
+  "confirmed" email is sent.
 
 ### Admin-facing (Admin Portal)
 
@@ -99,7 +106,8 @@ at endpoints ahead of time.
   confirm, ship, deliver, cancel or mark returned. Cancelling and returning
   put the stock back.
 - **Delivery & payment settings**: the delivery fee, the free-delivery
-  amount, and the cash-on-delivery limit.
+  amount, the cash-on-delivery limit, and whether returning customers
+  with a clean record are confirmed automatically.
 - **Customer email wording** (Settings → Customer emails): the subject,
   heading and message of each customer email -- order confirmation,
   confirmed, shipped, delivered, cancelled, and the review reminder.

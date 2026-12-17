@@ -8,16 +8,19 @@ import { PageHeader } from "../components/PageHeader";
 import { fetchCheckoutSettings, saveCheckoutSettings } from "./api";
 
 type Key = keyof CheckoutSettings;
+/** The amounts as typed (blank = off), and the auto-confirm switch. */
+type Form = Record<Exclude<Key, "autoConfirmTrusted">, string> & { autoConfirmTrusted: boolean };
 
-const toForm = (settings: CheckoutSettings): Record<Key, string> => ({
+const toForm = (settings: CheckoutSettings): Form => ({
   shippingFee: settings.shippingFee,
   freeShippingThreshold: settings.freeShippingThreshold ?? "",
   cashOnDeliveryLimit: settings.cashOnDeliveryLimit ?? "",
+  autoConfirmTrusted: settings.autoConfirmTrusted,
 });
 
 /** Store-wide delivery fee, free-delivery threshold and cash-on-delivery limit. */
 export function CheckoutSettingsPage() {
-  const [form, setForm] = useState<Record<Key, string> | null>(null);
+  const [form, setForm] = useState<Form | null>(null);
   const [errors, setErrors] = useState<Partial<Record<Key, string>>>({});
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -68,7 +71,7 @@ export function CheckoutSettingsPage() {
     }
   }
 
-  const set = (key: Key) => (value: string) =>
+  const set = (key: Exclude<Key, "autoConfirmTrusted">) => (value: string) =>
     setForm((current) => current && { ...current, [key]: value });
 
   return (
@@ -123,6 +126,30 @@ export function CheckoutSettingsPage() {
             />
             <FieldError message={errors.cashOnDeliveryLimit} />
           </Field>
+
+          <div className="flex gap-3">
+            <input
+              id="auto-confirm"
+              type="checkbox"
+              checked={form.autoConfirmTrusted}
+              onChange={(event) =>
+                setForm(
+                  (current) => current && { ...current, autoConfirmTrusted: event.target.checked },
+                )
+              }
+              aria-describedby="auto-confirm-hint"
+              className="mt-0.5 h-4 w-4 rounded border-gray-300 accent-primary"
+            />
+            <div>
+              <label htmlFor="auto-confirm" className="text-sm font-medium text-gray-700">
+                Confirm returning customers automatically
+              </label>
+              <p id="auto-confirm-hint" className="text-xs text-gray-500">
+                No confirmation call for a mobile number with at least one delivered order and none
+                refused or cancelled. Its orders are confirmed as soon as they're placed.
+              </p>
+            </div>
+          </div>
 
           {saveError && (
             <p role="alert" className="text-sm text-red-600">

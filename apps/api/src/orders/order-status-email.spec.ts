@@ -6,6 +6,7 @@ import { orderStatusEmail, statusEmailKind } from "./order-status-email";
 const ORDER: Order = {
   id: "01a1b2c3-0000-7000-8000-00001a2b3c4d",
   status: "CONFIRMED",
+  autoConfirmed: false,
   paymentMethod: "CASH_ON_DELIVERY",
   paymentStatus: "UNPAID",
   items: [

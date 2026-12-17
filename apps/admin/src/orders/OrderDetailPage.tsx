@@ -112,6 +112,11 @@ export function OrderDetailPage() {
           )}
         </div>
       </section>
+      {order.autoConfirmed && (
+        <p className="mb-6 rounded-md border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-800">
+          Confirmed automatically — a returning customer with a clean record, so no call was made.
+        </p>
+      )}
       {moveError && (
         <p role="alert" className="mb-4 text-sm text-red-600">
           {moveError}

@@ -106,6 +106,7 @@ function buildOrderRow(overrides: Record<string, unknown> = {}) {
     email: "ayesha@example.com",
     guestAccessTokenHash: null,
     status: "PLACED",
+    autoConfirmed: false,
     paymentMethod: "CASH_ON_DELIVERY",
     paymentStatus: "UNPAID",
     subtotal: new Prisma.Decimal("40.00"),
@@ -179,6 +180,12 @@ const sha256 = (value: string) => createHash("sha256").update(value).digest("hex
 /** No delivery fee and no cash-on-delivery limit unless a test says otherwise. */
 function buildSettingsMock() {
   return {
+    get: vi.fn().mockResolvedValue({
+      shippingFee: "0.00",
+      freeShippingThreshold: null,
+      cashOnDeliveryLimit: null,
+      autoConfirmTrusted: true,
+    }),
     quote: vi.fn((subtotal: Prisma.Decimal) =>
       Promise.resolve({
         shippingFee: new Prisma.Decimal(0),
@@ -236,6 +243,99 @@ describe("OrdersService", () => {
     prisma.tx.inventory.updateMany.mockResolvedValue({ count: 1 });
     prisma.tx.order.create.mockResolvedValue(buildOrderRow());
   }
+
+  describe("confirming returning customers automatically", () => {
+    /** How earlier orders to the checkout's number turned out. */
+    function history(
+      counts: Partial<Record<"DELIVERED" | "CANCELLED" | "RETURNED" | "SHIPPED", number>>,
+    ) {
+      prisma.order.groupBy.mockResolvedValue(
+        Object.entries(counts).map(([status, count]) => ({ status, _count: { _all: count } })),
+      );
+    }
+    const createdWith = () =>
+      (prisma.tx.order.create.mock.calls[0]![0] as { data: Record<string, unknown> }).data;
+
+    it("confirms an order straight away when its number has a clean record", async () => {
+      readyToCheckOut();
+      history({ DELIVERED: 2, SHIPPED: 1 });
+
+      await service.checkout(CUSTOMER, CHECKOUT);
+
+      expect(prisma.order.groupBy).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { shippingPhone: "+923001234567" } }),
+      );
+      expect(createdWith()).toMatchObject({ status: "CONFIRMED", autoConfirmed: true });
+    });
+
+    it.each([
+      ["a new number", {}],
+      ["a number with a refused parcel", { DELIVERED: 3, RETURNED: 1 }],
+      ["a number with a cancelled order", { DELIVERED: 3, CANCELLED: 1 }],
+      ["a number whose orders haven't arrived yet", { SHIPPED: 1 }],
+    ])("leaves %s for staff to confirm by phone", async (_label, counts) => {
+      readyToCheckOut();
+      history(counts);
+
+      await service.checkout(CUSTOMER, CHECKOUT);
+
+      expect(createdWith()).toMatchObject({ status: "PLACED", autoConfirmed: false });
+    });
+
+    it("leaves every order for staff to confirm when the setting is off", async () => {
+      readyToCheckOut();
+      history({ DELIVERED: 5 });
+      settings.get.mockResolvedValue({
+        shippingFee: "0.00",
+        freeShippingThreshold: null,
+        cashOnDeliveryLimit: null,
+        autoConfirmTrusted: false,
+      });
+
+      await service.checkout(CUSTOMER, CHECKOUT);
+
+      // Five delivered orders, yet still left for a call: the setting decides.
+      expect(createdWith()).toMatchObject({ status: "PLACED", autoConfirmed: false });
+    });
+
+    it("still takes the order, for staff to confirm, when the history can't be looked up", async () => {
+      readyToCheckOut();
+      prisma.order.groupBy.mockRejectedValue(new Error("database hiccup"));
+
+      await service.checkout(CUSTOMER, CHECKOUT);
+
+      expect(createdWith()).toMatchObject({ status: "PLACED", autoConfirmed: false });
+    });
+
+    it("returns the order marked as confirmed automatically", async () => {
+      readyToCheckOut();
+      prisma.tx.order.create.mockResolvedValue(
+        buildOrderRow({ status: "CONFIRMED", autoConfirmed: true }),
+      );
+      history({ DELIVERED: 1 });
+
+      const placed = await service.checkout(CUSTOMER, CHECKOUT);
+
+      expect(placed).toMatchObject({ status: "CONFIRMED", autoConfirmed: true });
+    });
+
+    it('sends the order confirmation only -- no separate "confirmed" email', async () => {
+      readyToCheckOut();
+      prisma.tx.order.create.mockResolvedValue(
+        buildOrderRow({ status: "CONFIRMED", autoConfirmed: true }),
+      );
+      history({ DELIVERED: 1 });
+
+      await service.checkout(CUSTOMER, CHECKOUT);
+
+      await vi.waitFor(() => expect(email.send).toHaveBeenCalledTimes(2));
+      const subjects = email.send.mock.calls.map(
+        ([message]) => (message as { subject: string }).subject,
+      );
+      expect(subjects).toContain("We've received your order #ORDER1");
+      expect(subjects.some((subject) => subject.includes("is confirmed"))).toBe(false);
+    });
+  });
 
   describe("checkout", () => {
     it("rejects an empty cart", async () => {

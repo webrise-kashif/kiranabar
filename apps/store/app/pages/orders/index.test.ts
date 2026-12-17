@@ -17,6 +17,7 @@ function order(overrides: Partial<Order> = {}): Order {
   return {
     id: "01a1b2c3-0000-7000-8000-00000000abcd",
     status: "PLACED",
+    autoConfirmed: false,
     items: [
       {
         productId: "p1",

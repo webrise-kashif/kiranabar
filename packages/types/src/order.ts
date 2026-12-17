@@ -46,6 +46,8 @@ export interface OrderItem {
 export interface Order {
   id: string;
   status: OrderStatus;
+  /** Confirmed at checkout because its number has a clean record, not by staff after a call. */
+  autoConfirmed: boolean;
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
   items: OrderItem[];
