@@ -34,6 +34,8 @@ function order(overrides: Partial<Order> = {}): Order {
     shippingFee: "300.00",
     total: "2150.00",
     currency: "PKR",
+    refundedTotal: "0.00",
+    refunds: [],
     email: "jane@example.com",
     isGuest: false,
     shippingAddress: {

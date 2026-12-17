@@ -11,6 +11,7 @@ const ORDER: Order = {
   paymentStatus: "UNPAID",
   items: [
     {
+      id: "item-1",
       productId: "p1",
       productName: "Gold Bangle",
       productSku: "BANGLE-1",
@@ -20,8 +21,10 @@ const ORDER: Order = {
       unitPrice: "1200.00",
       quantity: 2,
       lineTotal: "2400.00",
+      returnedQuantity: 0,
     },
     {
+      id: "item-2",
       productId: "p2",
       productName: "Hoodie",
       productSku: "HOODIE-1",
@@ -31,12 +34,15 @@ const ORDER: Order = {
       unitPrice: "1850.50",
       quantity: 1,
       lineTotal: "1850.50",
+      returnedQuantity: 0,
     },
   ],
   subtotal: "4250.50",
   shippingFee: "300.00",
   total: "4550.50",
   currency: "PKR",
+  refundedTotal: "0.00",
+  refunds: [],
   email: "ayesha@example.com",
   isGuest: false,
   shippingAddress: {

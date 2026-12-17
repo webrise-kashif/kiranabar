@@ -21,6 +21,7 @@ describe("emailKindSchema", () => {
       "ORDER_DELIVERED",
       "ORDER_CANCELLED",
       "REVIEW_REMINDER",
+      "REFUND_SENT",
     ]);
     for (const kind of EMAIL_KINDS) expect(emailKindSchema.parse(kind)).toBe(kind);
   });

@@ -12,6 +12,7 @@ const DEFAULTS = [
   ["ORDER_DELIVERED", "Your order {order} has been delivered", "Delivered, {name}"],
   ["ORDER_CANCELLED", "Your order {order} has been cancelled", "Cancelled, {name}"],
   ["REVIEW_REMINDER", "How's your order {order}?", "How's your order?"],
+  ["REFUND_SENT", "Your refund for order {order} is on its way", "Refund sent, {name}"],
 ].map(([kind, subject, heading]) => ({
   kind,
   subject,
@@ -53,6 +54,7 @@ describe("EmailWordingPage", () => {
       "Order delivered",
       "Order cancelled",
       "Review reminder",
+      "Refund sent",
     ]);
     const shipped = await card("Order shipped");
     expect(shipped.getByText("Sent when you mark an order shipped.")).toBeInTheDocument();

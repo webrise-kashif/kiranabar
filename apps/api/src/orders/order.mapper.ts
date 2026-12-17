@@ -1,16 +1,40 @@
 import type {
   Order as OrderType,
   OrderItem as OrderItemType,
+  OrderRefund,
   OrderTracking,
 } from "@kiranabar/types";
-import type { Order as PrismaOrder, OrderItem as PrismaOrderItem } from "@prisma/client";
+import type {
+  Order as PrismaOrder,
+  OrderItem as PrismaOrderItem,
+  Refund as PrismaRefund,
+  RefundItem as PrismaRefundItem,
+} from "@prisma/client";
 
-export const ORDER_INCLUDE = { items: true } as const;
+export const ORDER_INCLUDE = {
+  items: true,
+  refunds: { include: { items: true }, orderBy: { createdAt: "asc" } },
+} as const;
 
-type OrderWithItems = PrismaOrder & { items: PrismaOrderItem[] };
+type OrderWithItems = PrismaOrder & {
+  items: PrismaOrderItem[];
+  refunds: (PrismaRefund & { items: PrismaRefundItem[] })[];
+};
+
+function toRefund(refund: PrismaRefund & { items: PrismaRefundItem[] }): OrderRefund {
+  return {
+    id: refund.id,
+    amount: refund.amount.toFixed(2),
+    method: refund.method,
+    reference: refund.reference,
+    items: refund.items.map((item) => ({ orderItemId: item.orderItemId, quantity: item.quantity })),
+    createdAt: refund.createdAt.toISOString(),
+  };
+}
 
 function toOrderItem(item: PrismaOrderItem): OrderItemType {
   return {
+    id: item.id,
     productId: item.productId,
     productName: item.productName,
     productSku: item.productSku,
@@ -22,6 +46,7 @@ function toOrderItem(item: PrismaOrderItem): OrderItemType {
     unitPrice: item.unitPrice.toFixed(2),
     quantity: item.quantity,
     lineTotal: item.lineTotal.toFixed(2),
+    returnedQuantity: item.returnedQuantity,
   };
 }
 
@@ -37,6 +62,8 @@ export function toOrder(order: OrderWithItems): OrderType {
     shippingFee: order.shippingFee.toFixed(2),
     total: order.total.toFixed(2),
     currency: order.currency,
+    refundedTotal: order.refundedTotal.toFixed(2),
+    refunds: order.refunds.map(toRefund),
     email: order.email,
     isGuest: order.userId === null,
     shippingAddress: {
@@ -74,7 +101,8 @@ export function orderReference(id: string): string {
 }
 
 /** What "Track your order" may show: progress and contents, nothing personal. */
-export function toOrderTracking(order: OrderWithItems): OrderTracking {
+/** Tracking needs only the lines: no refunds, nothing personal. */
+export function toOrderTracking(order: PrismaOrder & { items: PrismaOrderItem[] }): OrderTracking {
   return {
     reference: orderReference(order.id),
     status: order.status,

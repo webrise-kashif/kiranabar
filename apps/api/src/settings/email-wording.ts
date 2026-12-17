@@ -38,6 +38,12 @@ export const DEFAULT_EMAIL_WORDING: Record<EmailKind, EmailWording> = {
     message:
       "Hi {name}, we hope you're enjoying your order.\n\nIt only takes a minute to tell other shoppers what you think — and it helps us a lot.",
   },
+  REFUND_SENT: {
+    subject: "Your refund for order {order} is on its way",
+    heading: "Your refund has been sent, {name}",
+    message:
+      "We've sent your refund. Depending on your bank or wallet, it may take a little while to show in your account.",
+  },
 };
 
 /** Fills in `{order}` and `{name}`. Escaping is left to the email (HTML or text). */

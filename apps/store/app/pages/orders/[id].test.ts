@@ -15,6 +15,7 @@ const ORDER: Order = {
   paymentStatus: "UNPAID",
   items: [
     {
+      id: "item-1",
       productId: "p1",
       productName: "Classic Tee",
       productSku: "TSHIRT-001",
@@ -24,8 +25,10 @@ const ORDER: Order = {
       unitPrice: "24.99",
       quantity: 2,
       lineTotal: "49.98",
+      returnedQuantity: 0,
     },
     {
+      id: "item-2",
       productId: "p2",
       productName: "Hoodie",
       productSku: "HOODIE-001",
@@ -35,12 +38,15 @@ const ORDER: Order = {
       unitPrice: "55.00",
       quantity: 1,
       lineTotal: "55.00",
+      returnedQuantity: 0,
     },
   ],
   subtotal: "104.98",
   shippingFee: "250.00",
   total: "354.98",
   currency: "USD",
+  refundedTotal: "0.00",
+  refunds: [],
   email: "ayesha@example.com",
   isGuest: false,
   shippingAddress: {

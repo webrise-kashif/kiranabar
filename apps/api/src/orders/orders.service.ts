@@ -15,7 +15,12 @@ import type {
   PaginatedResult,
   PlacedOrder,
 } from "@kiranabar/types";
-import type { CheckoutInput, OrderQuery, TrackOrderInput } from "@kiranabar/validation";
+import type {
+  CheckoutInput,
+  OrderQuery,
+  RefundInput,
+  TrackOrderInput,
+} from "@kiranabar/validation";
 import { Prisma } from "@prisma/client";
 import type { CartOwner } from "../cart/cart-owner";
 import { CartService } from "../cart/cart.service";
@@ -27,6 +32,7 @@ import { EmailWordingService } from "../settings/email-wording.service";
 import { newOrderEmail } from "./new-order-email";
 import { orderConfirmationEmail } from "./order-confirmation-email";
 import { orderStatusEmail, statusEmailKind } from "./order-status-email";
+import { refundEmail } from "./refund-email";
 import { formatRupees } from "./money";
 import { ORDER_INCLUDE, toOrder, toOrderTracking } from "./order.mapper";
 
@@ -354,7 +360,7 @@ export class OrdersService {
   async trackOrder(input: TrackOrderInput): Promise<OrderTracking> {
     const order = await this.prisma.order.findFirst({
       where: { shippingPhone: input.phone, id: { endsWith: input.reference } },
-      include: ORDER_INCLUDE,
+      include: { items: true },
     });
 
     if (!order) {
@@ -365,6 +371,98 @@ export class OrdersService {
   }
 
   /** Staff-only: how the other orders sent to this order's mobile number turned out. */
+  /**
+   * Records money paid back on a delivered order (staff only), and puts the
+   * lines that came back into stock. Never more than is left to refund, nor
+   * more units than are left to come back. Two staff recording at once:
+   * the order's refundedTotal (and each line's returnedQuantity) is saved
+   * only if unchanged since it was read, so the second one is refused
+   * rather than over-refunding. The customer is emailed once it's saved.
+   */
+  async recordRefund(orderId: string, input: RefundInput, recordedById: string): Promise<Order> {
+    const amount = new Prisma.Decimal(input.amount);
+
+    const saved = await this.prisma.$transaction(async (tx) => {
+      const order = await tx.order.findUnique({ where: { id: orderId }, include: ORDER_INCLUDE });
+      if (!order) throw new NotFoundException("Order not found");
+      // Cash on delivery: only a delivered order was ever paid.
+      if (order.status !== "DELIVERED" || order.paymentStatus !== "PAID") {
+        throw new ConflictException("Only a delivered, paid order can be refunded");
+      }
+
+      const left = order.total.minus(order.refundedTotal);
+      if (amount.greaterThan(left)) {
+        throw new ConflictException(`That's more than the ${formatRupees(left)} left to refund`);
+      }
+      const returned = input.items.map((back) => {
+        const line = order.items.find((item) => item.id === back.orderItemId);
+        if (!line) throw new BadRequestException("That item isn't part of this order");
+        const canComeBack = line.quantity - line.returnedQuantity;
+        if (back.quantity > canComeBack) {
+          throw new ConflictException(
+            `Only ${canComeBack} × ${line.productName} can still come back`,
+          );
+        }
+        return { line, quantity: back.quantity };
+      });
+
+      const totalSaved = await tx.order.updateMany({
+        where: { id: order.id, refundedTotal: order.refundedTotal },
+        data: { refundedTotal: order.refundedTotal.plus(amount) },
+      });
+      if (totalSaved.count === 0) throw new RefundRacedException();
+
+      for (const { line, quantity } of returned) {
+        const lineSaved = await tx.orderItem.updateMany({
+          where: { id: line.id, returnedQuantity: line.returnedQuantity },
+          data: { returnedQuantity: { increment: quantity } },
+        });
+        if (lineSaved.count === 0) throw new RefundRacedException();
+        // Restoring stock is safe to apply whatever else changed the row.
+        await tx.inventory.updateMany({
+          where: line.variantId ? { variantId: line.variantId } : { productId: line.productId },
+          data: { quantityAvailable: { increment: quantity }, version: { increment: 1 } },
+        });
+      }
+
+      await tx.refund.create({
+        data: {
+          orderId: order.id,
+          amount,
+          method: input.method,
+          reference: input.reference,
+          recordedById,
+          items: {
+            create: returned.map(({ line, quantity }) => ({ orderItemId: line.id, quantity })),
+          },
+        },
+      });
+
+      return tx.order.findUniqueOrThrow({ where: { id: order.id }, include: ORDER_INCLUDE });
+    });
+
+    const order = toOrder(saved);
+    // Only once it's saved; a mail problem never undoes a refund.
+    void this.sendRefundEmail(order);
+    return order;
+  }
+
+  /** Tells the customer their latest refund is on its way. */
+  private async sendRefundEmail(order: Order): Promise<void> {
+    const refund = order.refunds.at(-1);
+    if (!refund) return;
+    try {
+      await this.email.send(
+        refundEmail(order, refund, {
+          storeUrl: this.config.storeUrl,
+          wording: await this.wording.forKind("REFUND_SENT"),
+        }),
+      );
+    } catch (error) {
+      this.logger.error(`Couldn't send the refund email for order ${order.id}: ${String(error)}`);
+    }
+  }
+
   async customerHistory(orderId: string): Promise<CustomerOrderHistory> {
     const order = await this.prisma.order.findUnique({ where: { id: orderId } });
     if (!order) {
@@ -557,6 +655,13 @@ class NotCancellableException extends ForbiddenException {
 /** Delivered before, and never refused or cancelled: trusted to skip the confirmation call. */
 function hasCleanRecord(history: CustomerOrderHistory): boolean {
   return history.delivered > 0 && history.returned === 0 && history.cancelled === 0;
+}
+
+/** Another refund was saved on the same order between reading and saving this one. */
+class RefundRacedException extends ConflictException {
+  constructor() {
+    super("Someone else just recorded a refund for this order — reload it and check.");
+  }
 }
 
 const ALLOWED_MOVES: Record<OrderStatus, OrderStatus[]> = {

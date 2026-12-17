@@ -8,6 +8,7 @@ export const EMAIL_KINDS = [
   "ORDER_DELIVERED",
   "ORDER_CANCELLED",
   "REVIEW_REMINDER",
+  "REFUND_SENT",
 ] as const;
 export const emailKindSchema = z.enum(EMAIL_KINDS);
 export type EmailKindInput = z.infer<typeof emailKindSchema>;

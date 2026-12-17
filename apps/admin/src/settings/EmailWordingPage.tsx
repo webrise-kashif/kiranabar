@@ -20,6 +20,7 @@ const EMAILS: Record<EmailKind, { name: string; when: string }> = {
     name: "Review reminder",
     when: "Sent a few days after delivery to customers with an account.",
   },
+  REFUND_SENT: { name: "Refund sent", when: "Sent when you record a refund on an order." },
 };
 
 /** How a subject reads for a sample customer. */
