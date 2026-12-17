@@ -203,12 +203,16 @@ export function ProductFormPage() {
             />
           </Field>
           <div className="sm:col-span-2">
-            <Field label="Description" htmlFor="product-description">
+            <Field
+              label="Description"
+              htmlFor="product-description"
+              hint="**bold**, *italic*, a line starting with - for a bullet, 1. for a numbered item, # for a heading. Leave a blank line between paragraphs."
+            >
               <textarea
                 id="product-description"
                 value={form.description}
                 onChange={(event) => updateField("description", event.target.value)}
-                rows={3}
+                rows={6}
                 className={inputClass}
               />
             </Field>

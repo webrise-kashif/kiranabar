@@ -68,6 +68,22 @@ describe("Product detail page", () => {
     expect(wrapper.find("[data-price] s").text()).toBe("$24.99");
   });
 
+  it("shows the description with its formatting: bold text and lists", async () => {
+    mockFetchRoutes({
+      "/products/classic-tee": () =>
+        jsonResponse({
+          data: product({ description: "Our **softest** tee.\n\n- Cotton\n- Relaxed fit" }),
+        }),
+    });
+
+    const wrapper = await mountAt("classic-tee");
+
+    const description = wrapper.get("[data-description]");
+    expect(description.find("strong").text()).toBe("softest");
+    expect(description.findAll("li").map((li) => li.text())).toEqual(["Cotton", "Relaxed fit"]);
+    expect(description.text()).not.toContain("**");
+  });
+
   it("shows a trail from home through the product's collection", async () => {
     mockFetchRoutes({ "/products/classic-tee": () => jsonResponse({ data: product() }) });
 

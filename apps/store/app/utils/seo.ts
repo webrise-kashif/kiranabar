@@ -1,5 +1,6 @@
 import type { Product } from "@kiranabar/types";
 import { RETURN_DAYS, STORE_CONTACT } from "./store-info";
+import { richTextToPlain } from "./rich-text";
 
 export const SITE_NAME = "Kiranabar";
 
@@ -11,16 +12,12 @@ export const SITE_DESCRIPTION =
   "Shop online at Kiranabar — everything you need, all in one place. Cash on delivery across Pakistan.";
 
 /**
- * Text for search results and feeds: on one line, without the **bold** /
- * *italic* markers some descriptions are typed with -- Google would show
- * the asterisks as they are.
+ * Text for search results and feeds: on one line, without the formatting
+ * marks descriptions are typed with (**bold**, "- " lists, "# " headings --
+ * see utils/rich-text) -- Google would show them as they are.
  */
 export function plainText(text: string): string {
-  return text
-    .replace(/(\*\*|__)(.+?)\1/g, "$2")
-    .replace(/(^|[\s(])[*_]([^*_\s][^*_]*?)[*_](?=[\s.,;:!?)]|$)/g, "$1$2")
-    .replace(/\s+/g, " ")
-    .trim();
+  return richTextToPlain(text);
 }
 
 /** Search results show about 155–160 characters of a description. */
