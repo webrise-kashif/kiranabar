@@ -105,6 +105,12 @@ at endpoints ahead of time.
   other orders to the same phone (delivered / returned / cancelled), and
   confirm, ship, deliver, cancel or mark returned. Cancelling and returning
   put the stock back.
+- **Dashboard**: the admin's landing page shows what needs attention --
+  orders to confirm, to ship and out for delivery, and reviews written this
+  week, each opening its list -- and what's running low: on-sale products
+  (or, for products with variants, each on-sale variant) with 5 or fewer
+  left, lowest first, each opening its product. Not a sales report:
+  analytics stay out of scope.
 - **Refunds**: on a delivered (so paid) order, staff record money paid
   back -- any amount, several times, never more than was paid in all --
   with how it was paid (bank transfer, JazzCash or Easypaisa), an optional
