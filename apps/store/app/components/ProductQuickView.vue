@@ -75,7 +75,11 @@ onBeforeUnmount(() => document.removeEventListener("keydown", closeOnEscape));
         v-if="image"
         :src="image.url"
         :alt="image.altText ?? product.name"
-        class="aspect-square w-full rounded-md object-cover"
+        width="600"
+        height="600"
+        loading="lazy"
+        decoding="async"
+        class="aspect-square h-auto w-full rounded-md object-cover"
       />
       <div v-else class="aspect-square w-full rounded-md bg-gray-100" aria-hidden="true" />
 

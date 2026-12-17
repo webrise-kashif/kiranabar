@@ -49,6 +49,12 @@ describe("Collections page", () => {
       ["Gold rings", "/collections/gold rings"],
     ]);
     expect(tiles[0]!.find("img").attributes("src")).toBe("http://img.test/rings.jpg");
+    expect(tiles[0]!.find("img").attributes()).toMatchObject({
+      loading: "lazy",
+      decoding: "async",
+      width: "400",
+      height: "400",
+    });
   });
 
   it("says so when there are no collections", async () => {

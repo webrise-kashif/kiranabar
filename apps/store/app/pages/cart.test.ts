@@ -104,6 +104,12 @@ describe("Cart page", () => {
     expect(rows[0]!.find("[data-unit-price]").text()).toBe("$24.99");
     expect((rows[0]!.find("input[type=number]").element as HTMLInputElement).value).toBe("2");
     expect(rows[0]!.find("[data-line-total]").text()).toBe("$49.98");
+    expect(rows[0]!.find("img").attributes()).toMatchObject({
+      loading: "lazy",
+      decoding: "async",
+      width: "80",
+      height: "80",
+    });
 
     expect(rows[1]!.find("a").text()).toBe("Hoodie");
     expect(rows[1]!.text()).toContain("Color: Red · Size: M");

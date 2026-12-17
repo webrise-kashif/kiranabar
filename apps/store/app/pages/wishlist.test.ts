@@ -74,6 +74,12 @@ describe("Wishlist page", () => {
     expect(rows[0]!.find("img").attributes("src")).toBe(
       "http://localhost:7070/kiranabar-images/images/fb.jpg",
     );
+    expect(rows[0]!.find("img").attributes()).toMatchObject({
+      loading: "lazy",
+      decoding: "async",
+      width: "80",
+      height: "80",
+    });
     expect(rows[0]!.text()).toContain("Rs 1,200");
   });
 

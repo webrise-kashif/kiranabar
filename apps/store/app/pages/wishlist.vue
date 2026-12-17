@@ -66,6 +66,10 @@ function photo(product: Product) {
             v-if="photo(product)"
             :src="photo(product)!.url"
             alt=""
+            width="80"
+            height="80"
+            loading="lazy"
+            decoding="async"
             class="h-20 w-20 bg-gray-100 object-cover"
           />
           <div v-else class="h-20 w-20 bg-gray-100" />

@@ -18,7 +18,15 @@ defineProps<{ collection: Collection }>();
   >
     <template v-if="collection.imageUrl">
       <!-- Decorative: the link's text already names the collection. -->
-      <img :src="collection.imageUrl" alt="" class="absolute inset-0 h-full w-full object-cover" />
+      <img
+        :src="collection.imageUrl"
+        alt=""
+        width="400"
+        height="400"
+        loading="lazy"
+        decoding="async"
+        class="absolute inset-0 h-full w-full object-cover"
+      />
       <span
         class="absolute inset-0 bg-gradient-to-t from-gray-900/70 via-gray-900/10 to-transparent"
         aria-hidden="true"

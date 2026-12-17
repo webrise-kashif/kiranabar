@@ -49,7 +49,11 @@ function onAddClick() {
           v-if="image"
           :src="image.url"
           :alt="image.altText ?? product.name"
-          class="aspect-[11/12] w-full bg-gray-100 object-cover"
+          width="550"
+          height="600"
+          loading="lazy"
+          decoding="async"
+          class="aspect-[11/12] h-auto w-full bg-gray-100 object-cover"
         />
         <div v-else class="aspect-[11/12] w-full bg-gray-100" aria-hidden="true" />
       </NuxtLink>

@@ -197,7 +197,11 @@ const mainImage = computed(
             data-main-image
             :src="mainImage.url"
             :alt="mainImage.altText ?? product.name"
-            class="aspect-square w-full rounded-lg border border-gray-200 object-cover"
+            width="800"
+            height="800"
+            loading="eager"
+            fetchpriority="high"
+            class="aspect-square h-auto w-full rounded-lg border border-gray-200 object-cover"
           />
           <div v-else class="aspect-square w-full rounded-lg bg-gray-100" aria-hidden="true" />
 
@@ -215,6 +219,10 @@ const mainImage = computed(
               <img
                 :src="galleryImage.url"
                 :alt="galleryImage.altText ?? product.name"
+                width="80"
+                height="80"
+                loading="lazy"
+                decoding="async"
                 class="h-full w-full object-cover"
               />
             </button>
