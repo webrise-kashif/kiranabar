@@ -3,13 +3,36 @@ const { fetchProducts, fetchCollections } = useCatalog();
 
 const PAGE_SIZE = 12;
 
-const page = ref(1);
-const search = ref("");
-const searchDraft = ref("");
 const route = useRoute();
-// Starts from ?collection= so other pages (e.g. the landing page's collection
-// tiles) can link straight into a filtered catalog.
-const collectionId = ref(typeof route.query.collection === "string" ? route.query.collection : "");
+
+// Everything the list shows comes from the address -- ?page=, ?q= (search),
+// ?collection=, ?filter= -- so any view can be linked to, reloaded, and (the
+// plain pages) followed by search engines page by page.
+const queryText = (key: string) =>
+  typeof route.query[key] === "string" ? (route.query[key] as string) : "";
+const page = computed(() => {
+  const value = Number(route.query.page);
+  return Number.isInteger(value) && value > 1 ? value : 1;
+});
+const search = computed(() => queryText("q").trim());
+const collectionId = computed(() => queryText("collection"));
+
+const searchDraft = ref(search.value);
+watch(search, (value) => {
+  searchDraft.value = value;
+});
+
+/** This page's address with `changes` applied; undefined drops a key. */
+function withQuery(changes: Record<string, string | undefined>) {
+  const query: Record<string, string> = {};
+  for (const [key, value] of Object.entries({ ...route.query, ...changes })) {
+    if (typeof value === "string" && value !== "") query[key] = value;
+  }
+  return { path: "/products", query };
+}
+
+/** A link to page `number` of the current view, filters and all. */
+const pageLink = (number: number) => withQuery({ page: number > 1 ? String(number) : undefined });
 
 const { data: collections } = await useAsyncData("catalog-collections", fetchCollections);
 
@@ -32,15 +55,25 @@ const view = computed(() => {
     : ALL_PRODUCTS;
 });
 
-// Filtered views (?collection=, ?filter=) are for shoppers browsing; search
-// engines get the full list here and each collection's own page instead.
-const filtered = computed(() => Boolean(route.query.collection || route.query.filter));
+// Filtered views (?collection=, ?filter=, ?q=) are for shoppers browsing;
+// search engines get the full list here and each collection's own page instead.
+const filtered = computed(() =>
+  Boolean(route.query.collection || route.query.filter || search.value),
+);
 
+const { siteUrl: publicSite } = useRuntimeConfig().public;
 useSeoMeta({
-  title: () => view.value.title,
+  title: () => (page.value > 1 ? `${view.value.title} — page ${page.value}` : view.value.title),
   description: () =>
     `${view.value.title} at ${SITE_NAME} — shop online with cash on delivery across Pakistan.`,
   robots: () => (filtered.value ? "noindex, follow" : undefined),
+});
+// Each page of the full list is its own address, so ?page= stays in it.
+useHead({
+  link: () =>
+    !filtered.value && page.value > 1
+      ? [{ rel: "canonical", href: siteUrl(publicSite, `/products?page=${page.value}`) }]
+      : [],
 });
 
 // A reactive key (not a fixed key + `watch`): each filter combination is
@@ -63,26 +96,13 @@ const totalPages = computed(() =>
   data.value ? Math.max(1, Math.ceil(data.value.total / data.value.pageSize)) : 1,
 );
 
+// A new search or collection starts the list again from its first page.
 function selectCollection(id: string) {
-  collectionId.value = id;
-  page.value = 1;
+  return navigateTo(withQuery({ collection: id || undefined, page: undefined }));
 }
 
-// A product card's collection link lands back on this page with a new
-// ?collection=, which reuses this instance rather than remounting it.
-watch(
-  () => route.query.collection,
-  (collection) => selectCollection(typeof collection === "string" ? collection : ""),
-);
-
-// Switching view from the header starts the new list from its first page.
-watch(view, () => {
-  page.value = 1;
-});
-
 function applySearch() {
-  search.value = searchDraft.value.trim();
-  page.value = 1;
+  return navigateTo(withQuery({ q: searchDraft.value.trim() || undefined, page: undefined }));
 }
 </script>
 
@@ -144,25 +164,21 @@ function applySearch() {
       aria-label="Pagination"
       class="mt-8 flex items-center justify-center gap-4 text-sm text-gray-700"
     >
-      <button
-        type="button"
-        aria-label="Previous page"
-        :disabled="page <= 1"
-        class="rounded-md border border-gray-300 bg-white px-3 py-2 font-medium shadow-sm hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-        @click="page--"
+      <NuxtLink
+        v-if="page > 1"
+        :to="pageLink(page - 1)"
+        rel="prev"
+        class="rounded-md border border-gray-300 bg-white px-3 py-2 font-medium shadow-sm hover:bg-gray-50"
+        >Previous</NuxtLink
       >
-        Previous
-      </button>
       <span>Page {{ page }} of {{ totalPages }}</span>
-      <button
-        type="button"
-        aria-label="Next page"
-        :disabled="page >= totalPages"
-        class="rounded-md border border-gray-300 bg-white px-3 py-2 font-medium shadow-sm hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-        @click="page++"
+      <NuxtLink
+        v-if="page < totalPages"
+        :to="pageLink(page + 1)"
+        rel="next"
+        class="rounded-md border border-gray-300 bg-white px-3 py-2 font-medium shadow-sm hover:bg-gray-50"
+        >Next</NuxtLink
       >
-        Next
-      </button>
     </nav>
   </main>
 </template>
