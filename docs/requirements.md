@@ -149,7 +149,11 @@ at endpoints ahead of time.
   `NUXT_PUBLIC_SITE_URL` sets the public address they use. Product data
   also carries delivery (the current fee, Pakistan, 3–5 working days) and
   the 7-day returns policy, and `/merchant-feed.xml` lists every product on
-  sale (variants as grouped items) for Google Merchant Center / Shopping.
+  sale (variants as grouped items) for Google Merchant Center / Shopping. Product
+  pages show a breadcrumb (Home › collection › product) with matching
+  BreadcrumbList data; the home page describes the store (OnlineStore: name,
+  logo, contact details, Islamabad) for Google; pages without a photo of
+  their own share `public/og-image.png` in link previews.
 - **Pagination** on every list endpoint (products, orders, customers), using the
   shared `paginationQuerySchema` in `@kiranabar/validation`.
 

@@ -40,6 +40,10 @@ useSeoMeta({
   ogSiteName: SITE_NAME,
   ogType: "website",
   ogUrl: canonical,
+  // The store's share image, for pages without a photo of their own
+  // (product and collection pages show theirs instead). No size tags: they'd
+  // stay behind, wrong, on a page that swaps in its own photo.
+  ogImage: siteUrl(publicSite, DEFAULT_SHARE_IMAGE.path),
   twitterCard: "summary_large_image",
 });
 

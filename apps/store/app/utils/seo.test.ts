@@ -1,6 +1,13 @@
 import type { Product, ProductVariant } from "@kiranabar/types";
 import { describe, expect, it } from "vitest";
-import { breadcrumbJsonLd, describeCollection, describeProduct, productJsonLd } from "./seo";
+import {
+  breadcrumbJsonLd,
+  describeCollection,
+  describeProduct,
+  productJsonLd,
+  productTrail,
+  storeJsonLd,
+} from "./seo";
 
 function product(overrides: Partial<Product> = {}): Product {
   return {
@@ -262,6 +269,67 @@ describe("breadcrumbJsonLd", () => {
           position: 3,
           name: "Kitchen",
           item: "https://kiranabar.pk/collections/kitchen",
+        },
+      ],
+    });
+  });
+});
+
+describe("productTrail", () => {
+  it("leads from home through the product's collection", () => {
+    expect(
+      productTrail(product({ collection: { id: "c1", name: "Earrings", slug: "earrings" } })),
+    ).toEqual([
+      { name: "Home", path: "/" },
+      { name: "Earrings", path: "/collections/earrings" },
+      { name: "Kundan Jhumka Earrings", path: "/products/kundan-jhumka-earrings" },
+    ]);
+  });
+
+  it("goes through all products for one in no collection", () => {
+    expect(productTrail(product({ collection: null }))[1]).toEqual({
+      name: "Products",
+      path: "/products",
+    });
+  });
+});
+
+describe("storeJsonLd", () => {
+  it("describes the store for Google: an online store in Islamabad, and its website", () => {
+    expect(storeJsonLd("https://kiranabar.pk")).toEqual({
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "OnlineStore",
+          "@id": "https://kiranabar.pk/#store",
+          name: "Kiranabar",
+          url: "https://kiranabar.pk/",
+          logo: "https://kiranabar.pk/kiranabar.svg",
+          image: "https://kiranabar.pk/og-image.png",
+          description:
+            "Shop online at Kiranabar — everything you need, all in one place. Cash on delivery across Pakistan.",
+          email: "kiranabarofficial@gmail.com",
+          telephone: "+923344695252",
+          address: {
+            "@type": "PostalAddress",
+            addressLocality: "Islamabad",
+            addressCountry: "PK",
+          },
+          contactPoint: {
+            "@type": "ContactPoint",
+            contactType: "customer service",
+            telephone: "+923344695252",
+            email: "kiranabarofficial@gmail.com",
+            areaServed: "PK",
+            availableLanguage: ["English", "Urdu"],
+          },
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://kiranabar.pk/#website",
+          name: "Kiranabar",
+          url: "https://kiranabar.pk/",
+          publisher: { "@id": "https://kiranabar.pk/#store" },
         },
       ],
     });

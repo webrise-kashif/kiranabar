@@ -68,6 +68,19 @@ describe("Product detail page", () => {
     expect(wrapper.find("[data-price] s").text()).toBe("$24.99");
   });
 
+  it("shows a trail from home through the product's collection", async () => {
+    mockFetchRoutes({ "/products/classic-tee": () => jsonResponse({ data: product() }) });
+
+    const wrapper = await mountAt("classic-tee");
+
+    const trail = wrapper.get("nav[aria-label=Breadcrumb]");
+    expect(trail.findAll("a").map((link) => [link.text(), link.attributes("href")])).toEqual([
+      ["Home", "/"],
+      ["Shirts", "/collections/shirts"],
+    ]);
+    expect(trail.get("[aria-current=page]").text()).toBe("Classic Tee");
+  });
+
   it("shows the stars and review count by the title, linking down to the reviews", async () => {
     const fetchMock = mockFetchRoutes({
       "/products/classic-tee/reviews": () =>

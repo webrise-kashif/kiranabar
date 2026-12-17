@@ -3,7 +3,12 @@ const { fetchProducts, fetchCollections } = useCatalog();
 const { fetchSlides } = useSlides();
 
 // The home page is the store itself: its own full title, not "… | Kiranabar".
-useHead({ title: `${SITE_NAME} — Everything you need, all in one place`, titleTemplate: "%s" });
+useHead({
+  title: `${SITE_NAME} — Everything you need, all in one place`,
+  titleTemplate: "%s",
+  // Who the store is, for Google: name, logo, contact details, location.
+  script: [jsonLdScript(storeJsonLd(useRuntimeConfig().public.siteUrl))],
+});
 
 // Public catalog data: server-rendered (no session involved), and each
 // section fails on its own so one bad request doesn't blank the page.
