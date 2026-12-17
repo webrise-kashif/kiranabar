@@ -681,6 +681,18 @@ test("filtered product lists stay out of search; the full list and collection pa
   const all = await (await request.get("/products")).text();
   expect(all).not.toContain('name="robots"');
 
+  // A search is for shoppers, not search engines.
+  const search = await (await request.get("/products?q=lamp")).text();
+  expect(search).toContain('<meta name="robots" content="noindex, follow">');
+
+  // Each page of the full list is its own indexable address -- one canonical, its own.
+  const second = await (await request.get("/products?page=2")).text();
+  expect(second).toContain("<title>Products — page 2 | Kiranabar</title>");
+  expect(second).not.toContain('name="robots"');
+  expect(second.match(/<link rel="canonical"[^>]*>/g)).toEqual([
+    `<link rel="canonical" href="${STORE_URL}/products?page=2">`,
+  ]);
+
   const xml = await (await request.get("/sitemap.xml")).text();
   expect(xml).toContain(`<loc>${STORE_URL}/collections/${COLLECTION.slug}</loc>`);
 });

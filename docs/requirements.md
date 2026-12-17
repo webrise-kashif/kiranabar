@@ -153,7 +153,11 @@ at endpoints ahead of time.
   pages show a breadcrumb (Home › collection › product) with matching
   BreadcrumbList data; the home page describes the store (OnlineStore: name,
   logo, contact details, Islamabad) for Google; pages without a photo of
-  their own share `public/og-image.png` in link previews.
+  their own share `public/og-image.png` in link previews. The Products list keeps
+  its state in the address (`?page=`, `?q=` search, `?collection=`,
+  `?filter=`), pages with plain Previous/Next links, and gives each page of
+  the full list its own canonical address; searches and filtered views are
+  `noindex, follow`.
 - **Pagination** on every list endpoint (products, orders, customers), using the
   shared `paginationQuerySchema` in `@kiranabar/validation`.
 

@@ -134,8 +134,41 @@ describe("Catalog page", () => {
     await wrapper.find("form[role=search]").trigger("submit");
     await flushPromises();
 
+    // In the address, so the results can be shared and survive a reload.
+    await vi.waitFor(() => expect(useRouter().currentRoute.value.query).toEqual({ q: "hood" }));
+    await flushPromises();
     expect(requestedUrls(fetchMock, "/products").at(-1)?.searchParams.get("search")).toBe("hood");
     expect(wrapper.findAll("article h2").map((heading) => heading.text())).toEqual(["Hoodie"]);
+  });
+
+  it("starts from a search in the address (?q=)", async () => {
+    const fetchMock = mockFetchRoutes({
+      "/collections": NO_COLLECTIONS,
+      "/products": () => jsonResponse(page([product({ name: "Hoodie" })])),
+    });
+
+    const wrapper = await mountSuspended(CatalogPage, { route: "/products?q=hood" });
+    await flushPromises();
+
+    expect((wrapper.find("input[type=search]").element as HTMLInputElement).value).toBe("hood");
+    expect(requestedUrls(fetchMock, "/products")[0]?.searchParams.get("search")).toBe("hood");
+  });
+
+  it("starts a new search from the first page, keeping the other filters", async () => {
+    mockFetchRoutes({
+      "/collections": NO_COLLECTIONS,
+      "/products": () => jsonResponse(page([product()], { total: 30 })),
+    });
+    const wrapper = await mountSuspended(CatalogPage, { route: "/products?filter=sale&page=2" });
+    await flushPromises();
+
+    await wrapper.find("input[type=search]").setValue("hood");
+    await wrapper.find("form[role=search]").trigger("submit");
+    await flushPromises();
+
+    await vi.waitFor(() =>
+      expect(useRouter().currentRoute.value.query).toEqual({ filter: "sale", q: "hood" }),
+    );
   });
 
   it("filters products by collection", async () => {
@@ -171,13 +204,17 @@ describe("Catalog page", () => {
     await select.setValue("c1");
     await flushPromises();
 
+    await vi.waitFor(() =>
+      expect(useRouter().currentRoute.value.query).toEqual({ collection: "c1" }),
+    );
+    await flushPromises();
     expect(requestedUrls(fetchMock, "/products").at(-1)?.searchParams.get("collectionId")).toBe(
       "c1",
     );
     expect(wrapper.findAll("article h2").map((heading) => heading.text())).toEqual(["Classic Tee"]);
   });
 
-  it("pages through results", async () => {
+  it("pages with plain links search engines can follow, starting from ?page=", async () => {
     const fetchMock = mockFetchRoutes({
       "/collections": NO_COLLECTIONS,
       "/products": (url) => {
@@ -191,19 +228,36 @@ describe("Catalog page", () => {
       },
     });
 
-    const wrapper = await mountSuspended(CatalogPage);
+    const first = await mountSuspended(CatalogPage, { route: "/products" });
     await flushPromises();
+    const firstNav = first.get("nav[aria-label=Pagination]");
+    expect(firstNav.text()).toContain("Page 1 of 3");
+    expect(firstNav.find("a[rel=prev]").exists()).toBe(false);
+    expect(firstNav.get("a[rel=next]").attributes("href")).toBe("/products?page=2");
 
-    const nav = wrapper.find("nav[aria-label=Pagination]");
-    expect(nav.text()).toContain("Page 1 of 3");
-    expect(nav.find("button[aria-label='Previous page']").attributes("disabled")).toBeDefined();
-
-    await nav.find("button[aria-label='Next page']").trigger("click");
+    clearNuxtData();
+    const second = await mountSuspended(CatalogPage, { route: "/products?page=2" });
     await flushPromises();
-
     expect(requestedUrls(fetchMock, "/products").at(-1)?.searchParams.get("page")).toBe("2");
-    expect(wrapper.find("nav[aria-label=Pagination]").text()).toContain("Page 2 of 3");
-    expect(wrapper.find("article h2").text()).toBe("Product on page 2");
+    expect(second.find("article h2").text()).toBe("Product on page 2");
+    const secondNav = second.get("nav[aria-label=Pagination]");
+    expect(secondNav.text()).toContain("Page 2 of 3");
+    expect(secondNav.get("a[rel=prev]").attributes("href")).toBe("/products");
+    expect(secondNav.get("a[rel=next]").attributes("href")).toBe("/products?page=3");
+  });
+
+  it("keeps the filters in the page links", async () => {
+    mockFetchRoutes({
+      "/collections": NO_COLLECTIONS,
+      "/products": () => jsonResponse(page([product()], { total: 30, page: 2 })),
+    });
+
+    const wrapper = await mountSuspended(CatalogPage, { route: "/products?filter=sale&page=2" });
+    await flushPromises();
+
+    const nav = wrapper.get("nav[aria-label=Pagination]");
+    expect(nav.get("a[rel=prev]").attributes("href")).toBe("/products?filter=sale");
+    expect(nav.get("a[rel=next]").attributes("href")).toBe("/products?filter=sale&page=3");
   });
 
   it("hides pagination when everything fits on one page", async () => {
