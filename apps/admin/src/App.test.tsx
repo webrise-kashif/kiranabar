@@ -149,7 +149,7 @@ describe("App", () => {
 
     renderApp();
 
-    await screen.findByText(/Signed in as admin@example.com/);
+    await screen.findByRole("button", { name: /admin@example.com/ });
     expect(screen.getByRole("img", { name: "Kiranabar" })).toHaveAttribute("src", "/kiranabar.svg");
   });
 
@@ -168,7 +168,7 @@ describe("App", () => {
     await user.type(screen.getByLabelText(/^Password/), "password123");
     await user.click(screen.getByRole("button", { name: "Log in" }));
 
-    expect(await screen.findByText(/Signed in as admin@example.com/)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /admin@example.com/ })).toBeInTheDocument();
   });
 
   it("denies dashboard access to a non-staff role, while still identifying who they are", async () => {
@@ -205,7 +205,7 @@ describe("App", () => {
 
     renderApp();
 
-    expect(await screen.findByText(/Signed in as admin@example.com/)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /admin@example.com/ })).toBeInTheDocument();
     expect(meCalls).toBe(2);
   });
 
@@ -237,8 +237,9 @@ describe("App", () => {
     renderApp();
     const user = userEvent.setup();
 
-    const logoutButton = await screen.findByRole("button", { name: "Log out" });
-    await user.click(logoutButton);
+    // Log out is in the account menu.
+    await user.click(await screen.findByRole("button", { name: /admin@example.com/ }));
+    await user.click(screen.getByRole("menuitem", { name: "Log out" }));
 
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Log in" })).toBeInTheDocument();

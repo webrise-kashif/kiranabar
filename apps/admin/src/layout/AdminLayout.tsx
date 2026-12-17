@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from "react-router";
 import { useAuth } from "../auth/auth-context";
 import { Logo } from "../components/Logo";
+import { UserMenu } from "./UserMenu";
 
 const NAV_LINKS = [
   { to: "/products", label: "Products" },
@@ -12,7 +13,7 @@ const NAV_LINKS = [
   { to: "/settings", label: "Settings" },
 ];
 
-/** The signed-in staff shell: sidebar nav, a topbar with user info, and the routed page via <Outlet />. */
+/** The signed-in staff shell: sidebar nav, a topbar with the account menu, and the routed page via <Outlet />. */
 export function AdminLayout() {
   const { user, logout } = useAuth();
 
@@ -47,20 +48,7 @@ export function AdminLayout() {
       <div className="flex flex-1 flex-col">
         <header className="flex h-16 items-center justify-between border-b border-gray-200 bg-white px-6">
           <div />
-          {user && (
-            <div className="flex items-center gap-4">
-              <span className="text-sm text-gray-600">
-                Signed in as {user.email} <span className="text-gray-400">({user.role})</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => void logout()}
-                className="rounded-md px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900"
-              >
-                Log out
-              </button>
-            </div>
-          )}
+          {user && <UserMenu user={user} onLogout={() => void logout()} />}
         </header>
         <main className="flex-1 p-6">
           <Outlet />
