@@ -19,6 +19,13 @@ function settings(overrides: Record<string, string | null> = {}) {
     });
 }
 
+/** The "at a glance" figures, as [label, value]. */
+function glance(wrapper: Awaited<ReturnType<typeof mountShipping>>) {
+  return wrapper
+    .findAll("[data-glance] > div")
+    .map((item) => [item.find("dt").text(), item.find("dd").text()]);
+}
+
 async function mountShipping() {
   return mountSuspended(ShippingPage, { route: "/policies/shipping" });
 }
@@ -83,5 +90,66 @@ describe("Shipping & delivery page", () => {
       "The delivery charge is shown in your cart and at checkout.",
     );
     expect(wrapper.text()).toContain("3–5 working days");
+  });
+
+  it("opens with a band giving the title and when the policy was last updated", async () => {
+    mockFetchRoutes({ "/settings/checkout": settings() });
+
+    const wrapper = await mountShipping();
+
+    const header = wrapper.get("[data-policy-hero]");
+    expect(header.find("h1").text()).toBe("Shipping & delivery");
+    expect(header.text()).toContain("Last updated 16 December 2026");
+  });
+
+  it("sums up the charge, the time and the payment at a glance", async () => {
+    mockFetchRoutes({ "/settings/checkout": settings() });
+
+    const wrapper = await mountShipping();
+
+    expect(glance(wrapper)).toEqual([
+      ["Delivery charge", rs("300.00")],
+      ["Delivery time", "3–5 working days"],
+      ["Payment", "Cash on delivery"],
+    ]);
+  });
+
+  it("shows free delivery at a glance, and points to checkout when the charge can't load", async () => {
+    mockFetchRoutes({ "/settings/checkout": settings({ shippingFee: "0.00" }) });
+    expect(glance(await mountShipping())[0]).toEqual(["Delivery charge", "Free"]);
+
+    clearNuxtData();
+    mockFetchRoutes({
+      "/settings/checkout": () =>
+        jsonResponse({ error: { code: "INTERNAL", message: "boom" } }, 500),
+    });
+    expect(glance(await mountShipping())[0]).toEqual(["Delivery charge", "Shown at checkout"]);
+  });
+
+  it("walks through how an order gets delivered, step by step", async () => {
+    mockFetchRoutes({ "/settings/checkout": settings() });
+
+    const wrapper = await mountShipping();
+
+    expect(wrapper.findAll("[data-delivery-steps] li h3").map((step) => step.text())).toEqual([
+      "You place your order",
+      "We call to confirm",
+      "We ship it",
+      "You pay on delivery",
+    ]);
+  });
+
+  it("ends with where to get help about a delivery", async () => {
+    mockFetchRoutes({ "/settings/checkout": settings() });
+
+    const wrapper = await mountShipping();
+
+    const help = wrapper.get("[data-delivery-help]");
+    expect(help.find("h2").text()).toBe("Questions about delivery?");
+    expect(help.findAll("a").map((link) => [link.text(), link.attributes("href")])).toEqual([
+      ["Track your order", "/track-order"],
+      ["Delivery questions", "/faq#delivery"],
+      ["Ask us on WhatsApp", "https://wa.me/923344695252"],
+    ]);
   });
 });
