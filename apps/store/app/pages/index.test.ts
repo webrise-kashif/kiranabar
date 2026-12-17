@@ -219,6 +219,106 @@ describe("Landing page", () => {
     expect(cards[1]!.find("[data-sale]").exists()).toBe(false);
   });
 
+  it("introduces the store, with links on to shopping and the About page", async () => {
+    mockFetchRoutes({
+      "/collections": () => jsonResponse(page([])),
+      "/products": () => jsonResponse(page([])),
+    });
+
+    const wrapper = await mountLanding();
+
+    const about = wrapper.get("[data-about]");
+    expect(about.find("h2").text()).toBe("About Kiranabar");
+    const text = about.find("[data-about-text]").text();
+    expect(text).toContain("Everything you need, all in one place.");
+    expect(text).toContain("Kiranabar is an online store based in Islamabad");
+    expect(text).toContain("delivered to your door anywhere in Pakistan");
+    expect(text).toContain("pay in cash when your parcel arrives");
+    expect(text).toContain("Monday to Saturday, 7:00 AM – 5:00 PM");
+    expect(
+      about.findAll("[data-about-text] a").map((link) => [link.text(), link.attributes("href")]),
+    ).toEqual([
+      ["Start shopping", "/products"],
+      ["Our story", "/about"],
+    ]);
+  });
+
+  it("spans the full width of the screen, outside the page's centred column", async () => {
+    mockFetchRoutes({
+      "/collections": () => jsonResponse(page([])),
+      "/products": () => jsonResponse(page([])),
+    });
+
+    const wrapper = await mountLanding();
+
+    const about = wrapper.get("[data-about]").element;
+    expect(about.closest(".max-w-6xl")).toBeNull();
+    // Its neighbours stay in the column.
+    expect(wrapper.get("[data-new-arrivals]").element.closest(".max-w-6xl")).not.toBeNull();
+    expect(wrapper.get("[data-benefits]").element.closest(".max-w-6xl")).not.toBeNull();
+  });
+
+  it("shows four collection photos beside it, each leading to its collection", async () => {
+    const withPhotos = ["Jewellery", "Kitchen", "Bath", "Home", "Toys"].map((name, n) =>
+      collection({
+        id: `c${n}`,
+        name,
+        slug: name.toLowerCase(),
+        imageUrl: `https://img.example/${n}.jpg`,
+      }),
+    );
+    mockFetchRoutes({
+      // One without a photo and one that's a subcollection: both skipped.
+      "/collections": () =>
+        jsonResponse(
+          page([
+            collection({ id: "x", name: "No photo", slug: "no-photo" }),
+            collection({
+              id: "y",
+              name: "Rings",
+              slug: "rings",
+              parentId: "c0",
+              imageUrl: "https://img.example/rings.jpg",
+            }),
+            ...withPhotos,
+          ]),
+        ),
+      "/products": () => jsonResponse(page([])),
+    });
+
+    const wrapper = await mountLanding();
+
+    const tiles = wrapper.findAll("[data-about] [data-about-collage] a");
+    expect(
+      tiles.map((tile) => [
+        tile.text(),
+        tile.attributes("href"),
+        tile.find("img").attributes("src"),
+      ]),
+    ).toEqual([
+      ["Jewellery", "/collections/jewellery", "https://img.example/0.jpg"],
+      ["Kitchen", "/collections/kitchen", "https://img.example/1.jpg"],
+      ["Bath", "/collections/bath", "https://img.example/2.jpg"],
+      ["Home", "/collections/home", "https://img.example/3.jpg"],
+    ]);
+    expect(wrapper.find("[data-about] [data-brand-panel]").exists()).toBe(false);
+  });
+
+  it("shows the brand panel instead while fewer than four collections have a photo", async () => {
+    mockFetchRoutes({
+      "/collections": () =>
+        jsonResponse(page([collection({ imageUrl: "https://img.example/0.jpg" })])),
+      "/products": () => jsonResponse(page([])),
+    });
+
+    const wrapper = await mountLanding();
+
+    expect(wrapper.find("[data-about] [data-about-collage]").exists()).toBe(false);
+    const panel = wrapper.get("[data-about] [data-brand-panel]");
+    expect(panel.find("svg[role=img][aria-label=Kiranabar]").exists()).toBe(true);
+    expect(panel.text()).toContain("Islamabad, Pakistan");
+  });
+
   // Its own reasons: the footer's strip just below already covers cash on
   // delivery, delivery and returns.
   it("gives four reasons to shop here, each with an icon and where to go next", async () => {

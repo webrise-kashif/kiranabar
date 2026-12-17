@@ -23,8 +23,15 @@ const topCollections = computed(() =>
   (collections.value?.items ?? []).filter((collection) => collection.parentId === null).slice(0, 6),
 );
 
-// Only what the store really does -- no delivery times or guarantees it
-// can't back up.
+// Beside "About Kiranabar": four top-level collections' photos -- or the
+// brand panel until four of them have one.
+const aboutCollage = computed(() => {
+  const withPhotos = (collections.value?.items ?? []).filter(
+    (collection) => collection.parentId === null && collection.imageUrl,
+  );
+  return withPhotos.length >= 4 ? withPhotos.slice(0, 4) : [];
+});
+
 // Why shop here -- beyond cash on delivery, delivery and returns, which
 // the footer's strip just below already promises.
 const BENEFITS = [
@@ -108,26 +115,83 @@ const BENEFITS = [
           />
         </div>
       </section>
+    </div>
 
-      <section class="grid items-center gap-8 rounded-2xl bg-white p-8 shadow-sm md:grid-cols-2">
-        <div>
-          <h2 class="text-2xl font-bold tracking-tight text-gray-900">About Kiranabar</h2>
-          <p class="mt-4 text-gray-600">
-            Kiranabar brings the neighbourhood store online: a curated catalog, honest prices, and a
-            checkout that takes minutes, not forms.
+    <!-- Full width, edge to edge; its text still lines up with the column's. -->
+    <section data-about class="grid border-y border-gray-200 bg-white md:grid-cols-2">
+      <div
+        data-about-text
+        class="flex flex-col justify-center px-4 py-12 md:py-16 md:pr-12 md:pl-[max(1rem,calc((100vw-72rem)/2+1rem))]"
+      >
+        <h2 class="text-3xl font-bold tracking-tight text-gray-900">About Kiranabar</h2>
+        <p class="mt-3 text-lg font-medium text-primary">Everything you need, all in one place.</p>
+        <div class="mt-5 space-y-4 leading-relaxed text-gray-600">
+          <p>
+            Kiranabar is an online store based in Islamabad, bringing the convenience of your local
+            shop to your phone. Browse our collections, order in a few minutes — with or without an
+            account — and have it delivered to your door anywhere in Pakistan.
           </p>
+          <p>
+            There's nothing to pay online: pay in cash when your parcel arrives, and follow your
+            order at every step. If you have a question before or after you buy, a real person is on
+            WhatsApp and phone, {{ STORE_CONTACT.hours }}.
+          </p>
+        </div>
+        <div class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
           <NuxtLink
             to="/products"
-            class="mt-6 inline-block text-sm font-semibold text-primary hover:underline"
-            >Start browsing →</NuxtLink
+            class="rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark"
+            >Start shopping</NuxtLink
+          >
+          <NuxtLink to="/about" class="text-sm font-semibold text-primary hover:underline"
+            >Our story</NuxtLink
           >
         </div>
-        <div
-          class="hidden aspect-video rounded-xl bg-gradient-to-br from-purple-100 to-indigo-100 md:block"
-          aria-hidden="true"
-        />
-      </section>
+      </div>
 
+      <!-- Four of the store's own collection photos, each leading to it. -->
+      <ul
+        v-if="aboutCollage.length"
+        data-about-collage
+        class="order-first grid grid-cols-2 gap-1 md:order-none md:min-h-[34rem] md:grid-rows-2"
+      >
+        <li v-for="collection in aboutCollage" :key="collection.id">
+          <NuxtLink
+            :to="`/collections/${collection.slug}`"
+            class="group relative block aspect-square overflow-hidden bg-gray-100 md:aspect-auto md:h-full"
+          >
+            <img
+              :src="collection.imageUrl!"
+              alt=""
+              width="400"
+              height="400"
+              loading="lazy"
+              decoding="async"
+              class="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+            />
+            <span
+              class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent px-4 pt-10 pb-3 text-sm font-semibold text-white sm:text-base"
+              >{{ collection.name }}</span
+            >
+          </NuxtLink>
+        </li>
+      </ul>
+      <!-- Until there are enough photos: the brand. -->
+      <div
+        v-else
+        data-brand-panel
+        class="order-first flex flex-col items-center justify-center gap-3 bg-gradient-to-br from-primary to-primary-dark px-8 py-16 text-center text-white md:order-none md:min-h-[34rem]"
+      >
+        <BrandLogo class="h-7 text-white" />
+        <p class="text-white/90">Everything you need, all in one place.</p>
+        <p class="flex items-center gap-1.5 text-sm text-white/75">
+          <BenefitIcon name="track" class="h-4 w-4" />
+          {{ STORE_CONTACT.location }}
+        </p>
+      </div>
+    </section>
+
+    <div class="mx-auto max-w-6xl space-y-16 px-4 py-16">
       <section data-benefits>
         <div class="text-center">
           <h2 class="text-2xl font-bold tracking-tight text-gray-900">Why shop with us</h2>
