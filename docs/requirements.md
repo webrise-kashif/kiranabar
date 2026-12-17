@@ -157,7 +157,10 @@ at endpoints ahead of time.
   its state in the address (`?page=`, `?q=` search, `?collection=`,
   `?filter=`), pages with plain Previous/Next links, and gives each page of
   the full list its own canonical address; searches and filtered views are
-  `noindex, follow`.
+  `noindex, follow`. An unknown address shows a branded "We can't find that
+  page" (`app/error.vue`, with the store's header and footer, a search box
+  that works without JavaScript, and links onward) while still returning a
+  real `404` and `noindex`; any other error shows "Something went wrong".
 - **Pagination** on every list endpoint (products, orders, customers), using the
   shared `paginationQuerySchema` in `@kiranabar/validation`.
 
