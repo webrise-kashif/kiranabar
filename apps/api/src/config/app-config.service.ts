@@ -121,6 +121,11 @@ export class AppConfigService {
     };
   }
 
+  /** Days after delivery to ask account customers for reviews. */
+  get reviewReminderDays(): number {
+    return this.configService.get("REVIEW_REMINDER_DAYS", { infer: true });
+  }
+
   /** The Admin Portal's address (no trailing slash), for links in staff emails. */
   get adminUrl(): string {
     return this.configService.get("ADMIN_URL", { infer: true });

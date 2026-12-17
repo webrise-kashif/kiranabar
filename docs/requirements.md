@@ -115,6 +115,11 @@ at endpoints ahead of time.
   delivery (account customers), and a link to the order (a guest's goes to
   Track your order, since their private link can't be resent). A refused
   parcel (returned) sends nothing.
+- **Review reminders**: `REVIEW_REMINDER_DAYS` (default 3) after an account
+  customer's order is delivered, they're emailed a "Write a review" link
+  for each product still on sale that they haven't reviewed (guests can't
+  review, so they're never asked). Checked hourly; each order is asked at
+  most once. Orders delivered before this existed count as already asked.
 - **New-order email to the store**: each new order is emailed to the staff
   (`ORDER_NOTIFICATION_EMAILS`, or the store's own address) with what's
   needed for the confirmation call — tap-to-call and WhatsApp links, how

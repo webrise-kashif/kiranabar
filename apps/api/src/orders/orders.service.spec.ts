@@ -839,7 +839,8 @@ describe("OrdersService", () => {
       expect(prisma.tx.order.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: "order-1", status: "SHIPPED" },
-          data: { status: "DELIVERED", paymentStatus: "PAID" },
+          // When it was delivered, for the review reminder a few days later.
+          data: { status: "DELIVERED", paymentStatus: "PAID", deliveredAt: expect.any(Date) },
         }),
       );
       expect(result.paymentStatus).toBe("PAID");

@@ -81,6 +81,8 @@ const envSchema = z
     SMTP_PASS: z.string().min(1).optional(),
     // The store's public address, for links in emails.
     STORE_URL: httpUrl.default("http://localhost:3001"),
+    // Days after delivery to email account customers asking for reviews.
+    REVIEW_REMINDER_DAYS: z.coerce.number().int().min(1).default(3),
     // The Admin Portal's address, for links in staff emails.
     ADMIN_URL: httpUrl.default("http://localhost:5173"),
     // Who's told about each new order: comma-separated staff addresses.
