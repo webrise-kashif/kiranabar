@@ -89,6 +89,10 @@ async function changeQuantity(item: CartItem, event: Event) {
             v-if="item.product.image"
             :src="item.product.image"
             :alt="item.product.name"
+            width="80"
+            height="80"
+            loading="lazy"
+            decoding="async"
             class="h-20 w-20 rounded-md object-cover"
           />
           <div v-else class="h-20 w-20 rounded-md bg-gray-100" aria-hidden="true" />

@@ -213,8 +213,23 @@ describe("Product detail page", () => {
 
     const main = () => wrapper.find("[data-main-image]");
     expect(main().attributes("src")).toBe("https://cdn.example.com/tee-front.jpg");
+    // The page's biggest image: fetched first, in a box sized for it.
+    expect(main().attributes()).toMatchObject({
+      loading: "eager",
+      fetchpriority: "high",
+      width: "800",
+      height: "800",
+    });
 
     const thumbnails = wrapper.findAll("button[aria-label^='Show image']");
+    for (const thumb of thumbnails) {
+      expect(thumb.find("img").attributes()).toMatchObject({
+        loading: "lazy",
+        decoding: "async",
+        width: "80",
+        height: "80",
+      });
+    }
     expect(thumbnails.map((thumb) => thumb.find("img").attributes("alt"))).toEqual([
       "Tee, front",
       "Tee, back",

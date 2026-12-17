@@ -97,6 +97,13 @@ describe("ProductCard", () => {
     });
 
     expect(wrapper.find("a img").attributes("alt")).toBe("Tee, front");
+    // Loads as it's scrolled near, in a box sized for its 11:12 shape (no jump).
+    expect(wrapper.find("a img").attributes()).toMatchObject({
+      loading: "lazy",
+      decoding: "async",
+      width: "550",
+      height: "600",
+    });
     expect(wrapper.find("a:has(img)").attributes("href")).toBe("/products/classic-tee");
     expect(wrapper.find("h2 a").text()).toBe("Classic Tee");
     expect(wrapper.find("h2 a").attributes("href")).toBe("/products/classic-tee");
@@ -236,6 +243,11 @@ describe("ProductCard", () => {
       expect(dialog.find("s").text()).toBe("$24.99");
       expect(dialog.find("[data-stock]").text()).toBe("In stock");
       expect(dialog.find("img").attributes("src")).toBe("https://cdn.example.com/tee.jpg");
+      expect(dialog.find("img").attributes()).toMatchObject({
+        decoding: "async",
+        width: "600",
+        height: "600",
+      });
       expect(dialog.find("a[href='/products/classic-tee']").text()).toBe("View full details");
     });
 
