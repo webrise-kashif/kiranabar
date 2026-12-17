@@ -209,6 +209,25 @@ describe("App", () => {
     expect(meCalls).toBe(2);
   });
 
+  // Signed out, the login form shows at whatever address you're on -- there's
+  // no /login page. Signing in there (or opening a mistyped address) used to
+  // match no page at all and leave the screen blank.
+  it.each(["/login", "/no-such-page"])(
+    "takes a signed-in user at %s to the dashboard instead of a blank page",
+    async (path) => {
+      mockFetchRoutes({ "/auth/me": () => jsonResponse({ data: { user: ADMIN_USER } }) });
+      window.history.pushState({}, "", path);
+      try {
+        renderApp();
+
+        expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
+        expect(window.location.pathname).toBe("/");
+      } finally {
+        window.history.pushState({}, "", "/");
+      }
+    },
+  );
+
   it("logs out and returns to the login form", async () => {
     mockFetchRoutes({
       "/auth/me": () => jsonResponse({ data: { user: ADMIN_USER } }),

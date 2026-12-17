@@ -1,5 +1,5 @@
 import type { UserRole } from "@kiranabar/types";
-import { BrowserRouter, Route, Routes } from "react-router";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { useAuth } from "./auth/auth-context";
 import { LoginForm } from "./auth/LoginForm";
 import { Button } from "./components/Button";
@@ -94,6 +94,9 @@ export function App() {
             <Route path="emails" element={<EmailWordingPage />} />
           </Route>
         </Route>
+        {/* An address the admin doesn't have -- e.g. /login after signing in
+            there (the form shows at any address) -- goes to the dashboard. */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
   );
