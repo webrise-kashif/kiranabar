@@ -158,4 +158,65 @@ describe("Track your order page", () => {
     expect(wrapper.get("[role=alert]").text()).toBe(message);
     expect(wrapper.find("[data-tracking]").exists()).toBe(false);
   });
+
+  it("opens with a band, the form just below it", async () => {
+    const wrapper = await mountPage();
+
+    const header = wrapper.get("[data-track-hero]");
+    expect(header.find("h1").text()).toBe("Track your order");
+    expect(header.text()).toContain("No account needed.");
+  });
+
+  it("says where to find the order number, until an order is found", async () => {
+    mockFetchRoutes({ "/orders/track": () => jsonResponse({ data: TRACKING }) });
+    const wrapper = await mountPage();
+
+    const help = wrapper.get("[data-find-number]");
+    expect(help.find("h2").text()).toBe("Where's my order number?");
+    expect(help.findAll("h3").map((tip) => tip.text())).toEqual([
+      "In your confirmation email",
+      "In My orders",
+      "Can't find it?",
+    ]);
+    expect(help.text()).toContain("“We've received your order #1A2B3C4D”");
+    expect(help.findAll("a").map((link) => [link.text(), link.attributes("href")])).toEqual([
+      ["My orders", "/orders"],
+      ["Ask us on WhatsApp", "https://wa.me/923344695252"],
+    ]);
+
+    await track(wrapper, "#1A2B3C4D", "300 1234567");
+
+    expect(wrapper.find("[data-find-number]").exists()).toBe(false);
+  });
+
+  it.each([
+    ["PLACED", "We've got your order", "We'll call your mobile number to confirm it soon."],
+    ["CONFIRMED", "Confirmed and being packed", "We'll email you when it's on its way."],
+    ["SHIPPED", "On its way to Lahore", "Usually 3–5 working days from when you ordered."],
+    ["DELIVERED", "Delivered", "We hope you love it."],
+  ] as const)(
+    "says in words where a %s order is, and what comes next",
+    async (status, headline, next) => {
+      mockFetchRoutes({
+        "/orders/track": () => jsonResponse({ data: { ...TRACKING, status } }),
+      });
+      const wrapper = await mountPage();
+
+      await track(wrapper, "#1A2B3C4D", "300 1234567");
+
+      const status_ = wrapper.get("[data-tracking] [data-status-headline]");
+      expect(status_.find("p:first-child").text()).toBe(headline);
+      expect(status_.text()).toContain(next);
+    },
+  );
+
+  it("fills the line between the steps up to where the order is", async () => {
+    mockFetchRoutes({ "/orders/track": () => jsonResponse({ data: TRACKING }) });
+    const wrapper = await mountPage();
+
+    await track(wrapper, "#1A2B3C4D", "300 1234567");
+
+    // Shipped: two of the three gaps between the four steps are done.
+    expect(wrapper.get("[data-progress-line]").attributes("data-filled")).toBe("2");
+  });
 });
