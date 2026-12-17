@@ -718,6 +718,34 @@ test("the help and policy pages are complete in the page source, with the real d
   expect(returns).toContain("within 7 days of receiving it");
 });
 
+test("a missing page is a branded 404 that helps the shopper carry on", async ({
+  page,
+  request,
+}) => {
+  // What a crawler gets: a real 404, kept out of search.
+  const res = await request.get("/no-such-page-anywhere");
+  expect(res.status()).toBe(404);
+  const html = await res.text();
+  expect(html).toContain("<title>Page not found | Kiranabar</title>");
+  expect(html).toContain('<meta name="robots" content="noindex">');
+  // The raw HTML escapes the apostrophe; browsers show "can't".
+  expect(html).toContain("We can&#39;t find that page");
+
+  // What a shopper gets: the store's header and footer, and a working search.
+  const errors = trackBrowserErrors(page);
+  await page.goto("/no-such-page-anywhere");
+  await expectHydrated(page, errors);
+  await expect(page.getByRole("banner").getByRole("link", { name: "Kiranabar" })).toBeVisible();
+  await expect(page.getByRole("contentinfo")).toContainText("All rights reserved");
+  await page.getByRole("main").getByLabel("Search products").fill(PRODUCT.name);
+  await page.getByRole("main").getByRole("button", { name: "Search" }).click();
+  await expect(page).toHaveURL(
+    (url) => url.pathname === "/products" && url.searchParams.get("q") === PRODUCT.name,
+  );
+  await expect(page.locator("article").filter({ hasText: PRODUCT.name })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("a shopper signs in from a page that needs it, returns there, and logs out", async ({
   page,
 }) => {
