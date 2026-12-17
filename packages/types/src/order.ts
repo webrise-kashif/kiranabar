@@ -137,3 +137,21 @@ export interface OrderTracking {
   createdAt: string;
   updatedAt: string;
 }
+
+/** One thing that's running low on stock, for the staff dashboard. */
+export interface LowStockItem {
+  productId: string;
+  productName: string;
+  /** e.g. "Color: Red · Size: M" for a variant; null for a product's own stock. */
+  variant: string | null;
+  sku: string;
+  quantityAvailable: number;
+}
+
+/** `GET /dashboard` (staff only): what needs attention today. */
+export interface DashboardSummary {
+  orders: { toConfirm: number; toShip: number; outForDelivery: number };
+  /** On-sale products (or their variants) with `threshold` or fewer left, lowest first; at most 8 listed. */
+  lowStock: { threshold: number; count: number; items: LowStockItem[] };
+  reviews: { lastSevenDays: number };
+}
