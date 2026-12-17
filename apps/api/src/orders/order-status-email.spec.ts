@@ -1,6 +1,7 @@
 import type { Order, OrderStatus } from "@kiranabar/types";
 import { describe, expect, it } from "vitest";
-import { orderStatusEmail } from "./order-status-email";
+import { DEFAULT_EMAIL_WORDING } from "../settings/email-wording";
+import { orderStatusEmail, statusEmailKind } from "./order-status-email";
 
 const ORDER: Order = {
   id: "01a1b2c3-0000-7000-8000-00001a2b3c4d",
@@ -42,8 +43,15 @@ const ORDER: Order = {
 };
 
 const STORE = "https://kiranabar.pk";
+// Today's wording for that status (or any, for statuses that send nothing).
 const at = (status: OrderStatus, overrides: Partial<Order> = {}) =>
-  orderStatusEmail({ ...ORDER, status, ...overrides }, { storeUrl: STORE });
+  orderStatusEmail(
+    { ...ORDER, status, ...overrides },
+    {
+      storeUrl: STORE,
+      wording: DEFAULT_EMAIL_WORDING[statusEmailKind(status) ?? "ORDER_CONFIRMED"],
+    },
+  );
 
 describe("orderStatusEmail", () => {
   it("tells the customer their order is confirmed and on the way soon", () => {
@@ -121,5 +129,40 @@ describe("orderStatusEmail", () => {
 
     expect(email.html).not.toContain("<b>Ayesha</b>");
     expect(email.html).toContain("&lt;b&gt;Ayesha&lt;/b&gt;");
+  });
+
+  it("names the email each status sends, and none for the rest", () => {
+    expect(statusEmailKind("CONFIRMED")).toBe("ORDER_CONFIRMED");
+    expect(statusEmailKind("SHIPPED")).toBe("ORDER_SHIPPED");
+    expect(statusEmailKind("DELIVERED")).toBe("ORDER_DELIVERED");
+    expect(statusEmailKind("CANCELLED")).toBe("ORDER_CANCELLED");
+    expect(statusEmailKind("PLACED")).toBeNull();
+    expect(statusEmailKind("RETURNED")).toBeNull();
+  });
+
+  it("uses the staff's wording, filling in the order number and name, escaped", () => {
+    const email = orderStatusEmail(
+      {
+        ...ORDER,
+        status: "SHIPPED",
+        shippingAddress: { ...ORDER.shippingAddress, recipientName: "<i>Ali</i>" },
+      },
+      {
+        storeUrl: STORE,
+        wording: {
+          subject: "{order} has left our shop",
+          heading: "Good news, {name}",
+          message: "It's with the courier.\n\nKeep your phone close.",
+        },
+      },
+    )!;
+
+    expect(email.subject).toBe("#1A2B3C4D has left our shop");
+    expect(email.html).toContain("Good news, &lt;i&gt;Ali&lt;/i&gt;");
+    expect(email.html).toContain("It's with the courier.");
+    expect(email.html).toContain("Keep your phone close.");
+    expect(email.text).toContain("Good news, <i>Ali</i>");
+    // The cash reminder is still added automatically while it's unpaid.
+    expect(email.text).toMatch(/Cash on delivery/);
   });
 });

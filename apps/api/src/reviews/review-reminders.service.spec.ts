@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppConfigService } from "../config/app-config.service";
 import type { EmailService } from "../email/email.service";
 import type { PrismaService } from "../prisma/prisma.service";
+import { DEFAULT_EMAIL_WORDING } from "../settings/email-wording";
+import type { EmailWordingService } from "../settings/email-wording.service";
 import { ReviewRemindersService } from "./review-reminders.service";
 
 const NOW = new Date("2026-12-20T09:00:00.000Z");
@@ -24,6 +26,7 @@ describe("ReviewRemindersService", () => {
     review: { findMany: ReturnType<typeof vi.fn> };
   };
   let email: { send: ReturnType<typeof vi.fn> };
+  let wording: { forKind: ReturnType<typeof vi.fn> };
   let service: ReviewRemindersService;
 
   beforeEach(() => {
@@ -41,10 +44,12 @@ describe("ReviewRemindersService", () => {
       review: { findMany: vi.fn().mockResolvedValue([]) },
     };
     email = { send: vi.fn().mockResolvedValue(undefined) };
+    wording = { forKind: vi.fn().mockResolvedValue(DEFAULT_EMAIL_WORDING.REVIEW_REMINDER) };
     service = new ReviewRemindersService(
       prisma as unknown as PrismaService,
       email as unknown as EmailService,
       { storeUrl: "https://kiranabar.pk", reviewReminderDays: 3 } as AppConfigService,
+      wording as unknown as EmailWordingService,
     );
   });
 
@@ -125,5 +130,20 @@ describe("ReviewRemindersService", () => {
       where: { id: dueOrder().id },
       data: { reviewReminderSentAt: null },
     });
+  });
+
+  it("words the reminder the way staff set it", async () => {
+    wording.forKind.mockResolvedValue({
+      subject: "Rate order {order}",
+      heading: "Tell us, {name}",
+      message: "Your opinion helps.",
+    });
+
+    await service.sendDue(NOW);
+
+    expect(wording.forKind).toHaveBeenCalledWith("REVIEW_REMINDER");
+    const [message] = email.send.mock.calls[0]! as [{ subject: string; html: string }];
+    expect(message.subject).toBe("Rate order #1A2B3C4D");
+    expect(message.html).toContain("Tell us, Ayesha Khan");
   });
 });

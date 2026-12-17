@@ -3,6 +3,7 @@ import { Cron, CronExpression } from "@nestjs/schedule";
 import { AppConfigService } from "../config/app-config.service";
 import { EmailService } from "../email/email.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { EmailWordingService } from "../settings/email-wording.service";
 import { reviewReminderEmail } from "./review-reminder-email";
 
 /** Orders handled per run; anything more waits for the next run. */
@@ -27,6 +28,7 @@ export class ReviewRemindersService {
     private readonly prisma: PrismaService,
     private readonly email: EmailService,
     private readonly config: AppConfigService,
+    private readonly wording: EmailWordingService,
   ) {}
 
   @Cron(CronExpression.EVERY_HOUR)
@@ -88,6 +90,7 @@ export class ReviewRemindersService {
             name: order.shippingRecipientName,
             products: toReview,
             storeUrl: this.config.storeUrl,
+            wording: await this.wording.forKind("REVIEW_REMINDER"),
           }),
         );
         sent++;

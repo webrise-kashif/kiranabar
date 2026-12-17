@@ -115,6 +115,33 @@ describe("App", () => {
     expect(await screen.findByRole("heading", { name: "Delivery & payment" })).toBeInTheDocument();
   });
 
+  it("moves between the settings pages with tabs", async () => {
+    mockFetchRoutes({
+      "/auth/me": () => jsonResponse({ data: { user: ADMIN_USER } }),
+      "/settings/checkout": () =>
+        jsonResponse({
+          data: { shippingFee: "0.00", freeShippingThreshold: null, cashOnDeliveryLimit: null },
+        }),
+      "/settings/emails": () => jsonResponse({ data: [] }),
+    });
+
+    renderApp();
+
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    await userEvent.setup().click(within(nav).getByRole("link", { name: "Settings" }));
+    const tabs = await screen.findByRole("navigation", { name: "Settings" });
+    expect(
+      within(tabs)
+        .getAllByRole("link")
+        .map((link) => [link.textContent, link.getAttribute("href")]),
+    ).toEqual([
+      ["Delivery & payment", "/settings"],
+      ["Customer emails", "/settings/emails"],
+    ]);
+    await userEvent.setup().click(within(tabs).getByRole("link", { name: "Customer emails" }));
+    expect(await screen.findByRole("heading", { name: "Customer emails" })).toBeInTheDocument();
+  });
+
   it("shows the Kiranabar logo in the signed-in sidebar", async () => {
     mockFetchRoutes({
       "/auth/me": () => jsonResponse({ data: { user: ADMIN_USER } }),

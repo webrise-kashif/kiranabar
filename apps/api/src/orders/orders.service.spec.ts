@@ -9,6 +9,8 @@ import type { PrismaService } from "../prisma/prisma.service";
 import type { AppConfigService } from "../config/app-config.service";
 import type { EmailService } from "../email/email.service";
 import type { CheckoutSettingsService } from "../settings/checkout-settings.service";
+import { DEFAULT_EMAIL_WORDING } from "../settings/email-wording";
+import type { EmailWordingService } from "../settings/email-wording.service";
 import { OrdersService } from "./orders.service";
 
 const SHIPPING_ADDRESS: CheckoutInput["shippingAddress"] = {
@@ -199,6 +201,7 @@ describe("OrdersService", () => {
   let cartService: ReturnType<typeof buildCartServiceMock>;
   let settings: ReturnType<typeof buildSettingsMock>;
   let email: { send: ReturnType<typeof vi.fn> };
+  let wording: { forKind: ReturnType<typeof vi.fn> };
   let service: OrdersService;
 
   beforeEach(() => {
@@ -206,6 +209,12 @@ describe("OrdersService", () => {
     cartService = buildCartServiceMock();
     settings = buildSettingsMock();
     email = { send: vi.fn().mockResolvedValue(undefined) };
+    // Staff haven't changed any wording: every email uses the default.
+    wording = {
+      forKind: vi.fn((kind: keyof typeof DEFAULT_EMAIL_WORDING) =>
+        Promise.resolve(DEFAULT_EMAIL_WORDING[kind]),
+      ),
+    };
     service = new OrdersService(
       prisma as unknown as PrismaService,
       cartService as unknown as CartService,
@@ -216,6 +225,7 @@ describe("OrdersService", () => {
         adminUrl: "https://admin.kiranabar.pk",
         orderNotificationEmails: ["orders@kiranabar.pk"],
       } as AppConfigService,
+      wording as unknown as EmailWordingService,
     );
   });
 
@@ -368,6 +378,24 @@ describe("OrdersService", () => {
       expect(message).toBeDefined();
       expect(message.subject).toBe("We've received your order #ORDER1");
       expect(message.html).toContain('href="https://kiranabar.pk/orders/order-1"');
+    });
+
+    it("words the confirmation the way staff set it", async () => {
+      wording.forKind.mockImplementation((kind: keyof typeof DEFAULT_EMAIL_WORDING) =>
+        Promise.resolve(
+          kind === "ORDER_PLACED"
+            ? { subject: "Shukriya! Order {order}", heading: "Hi {name}", message: "Got it." }
+            : DEFAULT_EMAIL_WORDING[kind],
+        ),
+      );
+      readyToCheckOut();
+
+      await service.checkout(CUSTOMER, CHECKOUT);
+
+      const message = (await sentEmails()).find((sent) => sent.to === "ayesha@example.com")!;
+      expect(wording.forKind).toHaveBeenCalledWith("ORDER_PLACED");
+      expect(message.subject).toBe("Shukriya! Order #ORDER1");
+      expect(message.html).toContain("Hi Ayesha Khan");
     });
 
     it("gives a guest's confirmation their private order link", async () => {
@@ -933,6 +961,21 @@ describe("OrdersService", () => {
       const [message] = email.send.mock.calls[0]! as [{ to: string; subject: string }];
       expect(message.to).toBe("ayesha@example.com");
       expect(message.subject).toBe("Your order #ORDER1 is on its way");
+    });
+
+    it("words a status email the way staff set it for that status", async () => {
+      wording.forKind.mockResolvedValue({
+        subject: "{order} has left our shop",
+        heading: "Good news, {name}",
+        message: "It's with the courier.",
+      });
+      prisma.order.findUnique.mockResolvedValue(buildOrderRow({ status: "CONFIRMED" }));
+      prisma.tx.order.update.mockResolvedValue(buildOrderRow({ status: "SHIPPED" }));
+
+      await service.updateStatus("order-1", "SHIPPED");
+
+      await vi.waitFor(() => expect(sentSubjects()).toEqual(["#ORDER1 has left our shop"]));
+      expect(wording.forKind).toHaveBeenCalledWith("ORDER_SHIPPED");
     });
 
     it("confirms a customer's own cancellation by email", async () => {

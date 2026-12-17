@@ -100,6 +100,13 @@ at endpoints ahead of time.
   put the stock back.
 - **Delivery & payment settings**: the delivery fee, the free-delivery
   amount, and the cash-on-delivery limit.
+- **Customer email wording** (Settings → Customer emails): the subject,
+  heading and message of each customer email -- order confirmation,
+  confirmed, shipped, delivered, cancelled, and the review reminder.
+  `{order}` and `{name}` are filled in per customer; any other `{…}`, or a
+  line break in a subject or heading, is refused. The order's details,
+  buttons and the store's contact details are added automatically.
+  "Reset to default" goes back to the built-in wording.
 - **Customer visibility**: view customer accounts and their order history
   (read-only for the MVP — no impersonation, no editing customer data).
 

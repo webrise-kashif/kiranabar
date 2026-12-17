@@ -569,3 +569,27 @@ model CheckoutSettings {
 
   @@map("checkout_settings")
 }
+
+/// A customer email whose wording staff can change.
+enum EmailKind {
+  ORDER_PLACED
+  ORDER_CONFIRMED
+  ORDER_SHIPPED
+  ORDER_DELIVERED
+  ORDER_CANCELLED
+  REVIEW_REMINDER
+}
+
+/// Staff's wording for one customer email. Only emails they've changed have
+/// a row; the rest use the defaults in src/settings/email-wording.ts, and
+/// "reset to default" deletes the row. `{order}` and `{name}` are filled in
+/// when the email is sent.
+model EmailWording {
+  kind      EmailKind @id
+  subject   String
+  heading   String
+  message   String
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  @@map("email_wording")
+}
