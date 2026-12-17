@@ -127,6 +127,21 @@ describe("ProductFormPage", () => {
     expect(screen.getByLabelText(/^Sale price/)).toHaveAccessibleDescription("PKR");
   });
 
+  it("tells staff how to format the description", async () => {
+    mockFetchRoutes({
+      "GET /collections": () =>
+        jsonResponse({ data: { items: [], total: 0, page: 1, pageSize: 100 } }),
+    });
+
+    renderAt("/products/new");
+
+    expect(
+      screen.getByText(
+        "**bold**, *italic*, a line starting with - for a bullet, 1. for a numbered item, # for a heading. Leave a blank line between paragraphs.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("loads an existing product's fields for editing", async () => {
     mockFetchRoutes({
       "GET /collections": () =>

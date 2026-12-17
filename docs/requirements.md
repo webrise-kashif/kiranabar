@@ -78,6 +78,12 @@ at endpoints ahead of time.
 
 - **Product management**: create/edit/delete products (with optional
   variants like size/color), collections, and stock levels.
+- **Formatted product descriptions**: staff type simple marks into a
+  description -- `**bold**`, `*italic*`, lines starting with `- ` (bullets),
+  `1. ` (numbered) or `# ` (headings), blank lines between paragraphs -- and
+  the product page and quick view show the formatting. Typed HTML is shown as
+  text, never as markup; search results and the Merchant Center feed get the
+  words without the marks.
 - **Slideshow**: add, edit, delete, and reorder the home page slides;
   switch each on/off and optionally schedule it (show from / until).
 - **Reviews**: every review, filterable by status and stars; hide or show

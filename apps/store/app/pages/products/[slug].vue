@@ -425,7 +425,12 @@ const mainImage = computed(
           </p>
           <p v-if="addError" role="alert" class="mt-3 text-sm text-red-600">{{ addError }}</p>
 
-          <p v-if="product.description" class="mt-6 text-gray-700">{{ product.description }}</p>
+          <RichText
+            v-if="product.description"
+            :text="product.description"
+            data-description
+            class="mt-6 text-gray-700"
+          />
         </div>
       </div>
     </div>

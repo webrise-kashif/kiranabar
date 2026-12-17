@@ -95,6 +95,14 @@ describe("describeProduct", () => {
     ).toBe("Upgrade with our Steel Shower Set, a daily essential.");
   });
 
+  it("drops list and heading markers too, keeping the words", () => {
+    expect(
+      describeProduct(
+        product({ description: "## Features\n- **Steel** body\n- Easy grip\n\n1. Fits all taps" }),
+      ),
+    ).toBe("Features Steel body Easy grip Fits all taps");
+  });
+
   it("writes one when the product has none", () => {
     expect(describeProduct(product({ description: "  " }))).toBe(
       "Buy Kundan Jhumka Earrings online at Kiranabar. Cash on delivery across Pakistan.",
