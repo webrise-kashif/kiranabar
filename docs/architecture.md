@@ -466,6 +466,20 @@ API e2e specs that walk orders through every status from PLACED switch the
 setting off for their run (`test/support/auto-confirm.ts`), because the
 shared test numbers gather delivered orders across specs.
 
+### Refunds
+
+`OrdersService.recordRefund` (`POST /orders/:id/refunds`, staff only)
+records money paid back on a DELIVERED, PAID order -- a refused parcel
+(RETURNED) was never paid -- as a `Refund` with its `RefundItem`s (lines
+that came back, put back into stock like a cancellation's). Two counters
+make it safe against two staff recording at once, in the same
+compare-and-set style as inventory's `version`: `Order.refundedTotal` and
+each `OrderItem.returnedQuantity` are updated only if unchanged since they
+were read, so a second concurrent refund is refused (409) rather than
+refunding more than was paid or restocking twice. The customer is emailed
+after the transaction commits (`refund-email.ts`, `REFUND_SENT` wording).
+Order tracking (`POST /orders/track`) doesn't load refunds.
+
 ### Admin order management
 
 Two capabilities, both `ADMIN`/`SUPER_ADMIN`-only, satisfy

@@ -32,6 +32,7 @@ describe("DEFAULT_EMAIL_WORDING", () => {
       "ORDER_DELIVERED",
       "ORDER_CANCELLED",
       "REVIEW_REMINDER",
+      "REFUND_SENT",
     ]);
   });
 });

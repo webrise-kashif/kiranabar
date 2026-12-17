@@ -5,6 +5,7 @@ export * from "./email-wording";
 export * from "./order";
 export * from "./pagination";
 export * from "./product";
+export * from "./refund";
 export * from "./review";
 export * from "./settings";
 export * from "./slide";

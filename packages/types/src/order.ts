@@ -31,6 +31,8 @@ export type BillingAddress = ShippingAddress;
 
 /** A snapshot of a purchased product (and, if selected, variant) -- independent of the live Product/ProductVariant rows. */
 export interface OrderItem {
+  /** The line's own id: refunds name the lines that came back by it. */
+  id: string;
   productId: string;
   productName: string;
   productSku: string;
@@ -41,6 +43,22 @@ export interface OrderItem {
   unitPrice: string;
   quantity: number;
   lineTotal: string;
+  /** Units of this line sent back (and put back into stock) across refunds. */
+  returnedQuantity: number;
+}
+
+/** How a refund was paid back. */
+export type RefundMethod = "BANK_TRANSFER" | "JAZZCASH" | "EASYPAISA";
+
+/** Money paid back on a delivered order, and the lines that came back with it. */
+export interface OrderRefund {
+  id: string;
+  amount: string;
+  method: RefundMethod;
+  /** The bank or wallet transaction ID, if any. */
+  reference: string | null;
+  items: { orderItemId: string; quantity: number }[];
+  createdAt: string;
 }
 
 export interface Order {
@@ -48,6 +66,10 @@ export interface Order {
   status: OrderStatus;
   /** Confirmed at checkout because its number has a clean record, not by staff after a call. */
   autoConfirmed: boolean;
+  /** Paid back so far: the sum of `refunds`. "0.00" when nothing has been refunded. */
+  refundedTotal: string;
+  /** Oldest first. */
+  refunds: OrderRefund[];
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
   items: OrderItem[];

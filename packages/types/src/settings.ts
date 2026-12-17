@@ -16,7 +16,8 @@ export type EmailKind =
   | "ORDER_SHIPPED"
   | "ORDER_DELIVERED"
   | "ORDER_CANCELLED"
-  | "REVIEW_REMINDER";
+  | "REVIEW_REMINDER"
+  | "REFUND_SENT";
 
 /** The parts of an email staff can write; `{order}` and `{name}` are filled in when it's sent. */
 export interface EmailWording {

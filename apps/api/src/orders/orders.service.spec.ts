@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { ConflictException } from "@nestjs/common";
+import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
 import type { CheckoutInput, OrderQuery } from "@kiranabar/validation";
 import type { Cart as CartType } from "@kiranabar/types";
 import { Prisma } from "@prisma/client";
@@ -131,8 +131,11 @@ function buildOrderRow(overrides: Record<string, unknown> = {}) {
     billingPhone: null,
     createdAt: new Date("2026-01-01T00:00:00.000Z"),
     updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+    refundedTotal: new Prisma.Decimal("0"),
+    refunds: [],
     items: [
       {
+        id: "item-1",
         productId: "prod-1",
         productName: "Classic Tee",
         productSku: "TSHIRT-001",
@@ -142,6 +145,7 @@ function buildOrderRow(overrides: Record<string, unknown> = {}) {
         unitPrice: new Prisma.Decimal("20.00"),
         quantity: 2,
         lineTotal: new Prisma.Decimal("40.00"),
+        returnedQuantity: 0,
       },
     ],
     ...overrides,
@@ -153,7 +157,15 @@ function buildPrismaMock() {
     product: { findUnique: vi.fn() },
     productVariant: { findUnique: vi.fn() },
     inventory: { updateMany: vi.fn() },
-    order: { create: vi.fn(), update: vi.fn() },
+    order: {
+      create: vi.fn(),
+      update: vi.fn(),
+      findUnique: vi.fn(),
+      findUniqueOrThrow: vi.fn(),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
+    orderItem: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    refund: { create: vi.fn() },
     cart: { deleteMany: vi.fn() },
   };
 
@@ -243,6 +255,204 @@ describe("OrdersService", () => {
     prisma.tx.inventory.updateMany.mockResolvedValue({ count: 1 });
     prisma.tx.order.create.mockResolvedValue(buildOrderRow());
   }
+
+  describe("recording a refund", () => {
+    const DELIVERED = () => buildOrderRow({ status: "DELIVERED", paymentStatus: "PAID" });
+    const REFUND = {
+      amount: "20",
+      method: "JAZZCASH" as const,
+      reference: "TX-1",
+      items: [{ orderItemId: "item-1", quantity: 1 }],
+    };
+    const AFTER = () =>
+      buildOrderRow({
+        status: "DELIVERED",
+        paymentStatus: "PAID",
+        refundedTotal: new Prisma.Decimal("20"),
+        refunds: [
+          {
+            id: "refund-1",
+            orderId: "order-1",
+            amount: new Prisma.Decimal("20"),
+            method: "JAZZCASH",
+            reference: "TX-1",
+            recordedById: "staff-1",
+            createdAt: new Date("2026-01-05T00:00:00.000Z"),
+            items: [{ id: "ri-1", refundId: "refund-1", orderItemId: "item-1", quantity: 1 }],
+          },
+        ],
+        items: [{ ...buildOrderRow().items[0], returnedQuantity: 1 }],
+      });
+
+    it("records it, puts the items that came back into stock, and returns the order", async () => {
+      prisma.tx.order.findUnique.mockResolvedValue(DELIVERED());
+      prisma.tx.order.findUniqueOrThrow.mockResolvedValue(AFTER());
+
+      const order = await service.recordRefund("order-1", REFUND, "staff-1");
+
+      // Saved only if no other refund got in first.
+      const [saved] = prisma.tx.order.updateMany.mock.calls[0]! as [
+        {
+          where: { id: string; refundedTotal: Prisma.Decimal };
+          data: { refundedTotal: Prisma.Decimal };
+        },
+      ];
+      expect(saved.where.id).toBe("order-1");
+      expect(saved.where.refundedTotal.toFixed(2)).toBe("0.00");
+      expect(saved.data.refundedTotal.toFixed(2)).toBe("20.00");
+      expect(prisma.tx.orderItem.updateMany).toHaveBeenCalledWith({
+        where: { id: "item-1", returnedQuantity: 0 },
+        data: { returnedQuantity: { increment: 1 } },
+      });
+      expect(prisma.tx.inventory.updateMany).toHaveBeenCalledWith({
+        where: { productId: "prod-1" },
+        data: { quantityAvailable: { increment: 1 }, version: { increment: 1 } },
+      });
+      expect(prisma.tx.refund.create).toHaveBeenCalledWith({
+        data: {
+          orderId: "order-1",
+          amount: new Prisma.Decimal("20"),
+          method: "JAZZCASH",
+          reference: "TX-1",
+          recordedById: "staff-1",
+          items: { create: [{ orderItemId: "item-1", quantity: 1 }] },
+        },
+      });
+      expect(order.refundedTotal).toBe("20.00");
+      expect(order.items[0]).toMatchObject({ id: "item-1", returnedQuantity: 1 });
+      expect(order.refunds).toEqual([
+        {
+          id: "refund-1",
+          amount: "20.00",
+          method: "JAZZCASH",
+          reference: "TX-1",
+          items: [{ orderItemId: "item-1", quantity: 1 }],
+          createdAt: "2026-01-05T00:00:00.000Z",
+        },
+      ]);
+    });
+
+    it("puts a variant back into its own stock", async () => {
+      const withVariant = DELIVERED();
+      withVariant.items[0] = { ...withVariant.items[0]!, variantId: "var-1" } as never;
+      prisma.tx.order.findUnique.mockResolvedValue(withVariant);
+      prisma.tx.order.findUniqueOrThrow.mockResolvedValue(AFTER());
+
+      await service.recordRefund("order-1", REFUND, "staff-1");
+
+      expect(prisma.tx.inventory.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { variantId: "var-1" } }),
+      );
+    });
+
+    it("doesn't find an order that isn't there", async () => {
+      prisma.tx.order.findUnique.mockResolvedValue(null);
+
+      await expect(service.recordRefund("nope", REFUND, "staff-1")).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+
+    it.each([
+      ["not delivered yet", { status: "SHIPPED", paymentStatus: "UNPAID" }],
+      ["refused at the door", { status: "RETURNED", paymentStatus: "UNPAID" }],
+    ])("refuses an order %s -- nothing was paid", async (_label, overrides) => {
+      prisma.tx.order.findUnique.mockResolvedValue(buildOrderRow(overrides));
+
+      const attempt = service.recordRefund("order-1", REFUND, "staff-1");
+
+      await expect(attempt).rejects.toBeInstanceOf(ConflictException);
+      await expect(attempt).rejects.toThrow("Only a delivered, paid order can be refunded");
+      expect(prisma.tx.refund.create).not.toHaveBeenCalled();
+    });
+
+    it("refuses more than is left to refund", async () => {
+      prisma.tx.order.findUnique.mockResolvedValue(
+        buildOrderRow({
+          status: "DELIVERED",
+          paymentStatus: "PAID",
+          refundedTotal: new Prisma.Decimal("30"),
+        }),
+      );
+
+      const attempt = service.recordRefund("order-1", REFUND, "staff-1");
+
+      await expect(attempt).rejects.toBeInstanceOf(ConflictException);
+      await expect(attempt).rejects.toThrow("That's more than the Rs 10 left to refund");
+      expect(prisma.tx.order.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("refuses an item that isn't part of the order", async () => {
+      prisma.tx.order.findUnique.mockResolvedValue(DELIVERED());
+
+      const attempt = service.recordRefund(
+        "order-1",
+        { ...REFUND, items: [{ orderItemId: "someone-elses", quantity: 1 }] },
+        "staff-1",
+      );
+
+      await expect(attempt).rejects.toBeInstanceOf(BadRequestException);
+      await expect(attempt).rejects.toThrow("That item isn't part of this order");
+    });
+
+    it("refuses returning more units than are left to come back", async () => {
+      const row = DELIVERED();
+      row.items[0] = { ...row.items[0]!, returnedQuantity: 1 } as never;
+      prisma.tx.order.findUnique.mockResolvedValue(row);
+
+      const attempt = service.recordRefund(
+        "order-1",
+        { ...REFUND, items: [{ orderItemId: "item-1", quantity: 2 }] },
+        "staff-1",
+      );
+
+      await expect(attempt).rejects.toBeInstanceOf(ConflictException);
+      await expect(attempt).rejects.toThrow("Only 1 × Classic Tee can still come back");
+    });
+
+    it.each([
+      ["the order's refunded total", "order"],
+      ["an item's returned quantity", "orderItem"],
+    ] as const)(
+      "gives up when someone else recorded a refund first (%s changed)",
+      async (_label, table) => {
+        prisma.tx.order.findUnique.mockResolvedValue(DELIVERED());
+        prisma.tx[table].updateMany.mockResolvedValue({ count: 0 });
+
+        const attempt = service.recordRefund("order-1", REFUND, "staff-1");
+
+        await expect(attempt).rejects.toBeInstanceOf(ConflictException);
+        await expect(attempt).rejects.toThrow(
+          "Someone else just recorded a refund for this order — reload it and check.",
+        );
+        expect(prisma.tx.refund.create).not.toHaveBeenCalled();
+      },
+    );
+
+    it("emails the customer that their refund is on its way, once it's saved", async () => {
+      prisma.tx.order.findUnique.mockResolvedValue(DELIVERED());
+      prisma.tx.order.findUniqueOrThrow.mockResolvedValue(AFTER());
+
+      await service.recordRefund("order-1", REFUND, "staff-1");
+
+      await vi.waitFor(() => expect(email.send).toHaveBeenCalledTimes(1));
+      expect(wording.forKind).toHaveBeenCalledWith("REFUND_SENT");
+      const [message] = email.send.mock.calls[0]! as [{ to: string; text: string }];
+      expect(message.to).toBe("ayesha@example.com");
+      expect(message.text).toContain("Rs 20");
+      expect(message.text).toContain("JazzCash");
+    });
+
+    it("keeps the refund even when the email can't be sent", async () => {
+      prisma.tx.order.findUnique.mockResolvedValue(DELIVERED());
+      prisma.tx.order.findUniqueOrThrow.mockResolvedValue(AFTER());
+      email.send.mockRejectedValue(new Error("SMTP down"));
+
+      await expect(service.recordRefund("order-1", REFUND, "staff-1")).resolves.toMatchObject({
+        refundedTotal: "20.00",
+      });
+    });
+  });
 
   describe("confirming returning customers automatically", () => {
     /** How earlier orders to the checkout's number turned out. */

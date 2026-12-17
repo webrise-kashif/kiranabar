@@ -105,6 +105,14 @@ at endpoints ahead of time.
   other orders to the same phone (delivered / returned / cancelled), and
   confirm, ship, deliver, cancel or mark returned. Cancelling and returning
   put the stock back.
+- **Refunds**: on a delivered (so paid) order, staff record money paid
+  back -- any amount, several times, never more than was paid in all --
+  with how it was paid (bank transfer, JazzCash or Easypaisa), an optional
+  transaction reference, and the items that came back, which go back into
+  stock (never more units than were ordered). The order page shows every
+  refund and what's left; the customer is emailed ("Refund sent", wording
+  editable in Customer emails). A parcel refused at the door is RETURNED,
+  never paid, so it has nothing to refund.
 - **Delivery & payment settings**: the delivery fee, the free-delivery
   amount, the cash-on-delivery limit, and whether returning customers
   with a clean record are confirmed automatically.

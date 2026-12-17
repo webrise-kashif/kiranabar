@@ -14,6 +14,7 @@ const PLACED_ORDER: Order = {
   paymentStatus: "UNPAID",
   items: [
     {
+      id: "item-1",
       productId: "p1",
       productName: "Gold Bangle",
       productSku: "BANGLE-001",
@@ -23,12 +24,15 @@ const PLACED_ORDER: Order = {
       unitPrice: "1500.00",
       quantity: 3,
       lineTotal: "4500.00",
+      returnedQuantity: 0,
     },
   ],
   subtotal: "4500.00",
   shippingFee: "250.00",
   total: "4750.00",
   currency: "PKR",
+  refundedTotal: "0.00",
+  refunds: [],
   email: "ayesha@example.com",
   isGuest: true,
   shippingAddress: {
@@ -180,6 +184,15 @@ describe("OrderDetailPage", () => {
     expect(history).toHaveTextContent("Call to confirm before shipping.");
   });
 
+  it("shows the refunds of a delivered order, and records new ones there", async () => {
+    mockOrder({ ...PLACED_ORDER, status: "DELIVERED", paymentStatus: "PAID" });
+
+    renderAt("/orders/o1");
+
+    const refunds = await screen.findByRole("region", { name: "Refunds" });
+    expect(within(refunds).getByRole("button", { name: "Record a refund" })).toBeInTheDocument();
+  });
+
   it("says when an order was confirmed automatically, so no one called", async () => {
     mockOrder({ ...PLACED_ORDER, status: "CONFIRMED", autoConfirmed: true });
 
@@ -313,7 +326,10 @@ describe("OrderDetailPage", () => {
 
     expect(await screen.findByText("Cash on delivery · Paid")).toBeInTheDocument();
     expect(screen.getByText("Delivered")).toBeInTheDocument();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    // No more status moves; recording a refund is the only thing to do.
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Record a refund",
+    ]);
   });
 
   it("shows the API's reason when a move is refused", async () => {

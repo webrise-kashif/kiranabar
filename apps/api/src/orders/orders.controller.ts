@@ -30,6 +30,7 @@ import { readGuestCartToken } from "../cart/guest-cart-cookie.util";
 import { CheckoutDto } from "./dto/checkout.dto";
 import { OrderAccessQueryDto } from "./dto/order-access-query.dto";
 import { OrderQueryDto } from "./dto/order-query.dto";
+import { RefundDto } from "./dto/refund.dto";
 import { TrackOrderDto } from "./dto/track-order.dto";
 import { UpdateOrderStatusDto } from "./dto/update-order-status.dto";
 import { OrdersService, type OrderViewer } from "./orders.service";
@@ -107,6 +108,20 @@ export class OrdersController {
   @Patch(":id/status")
   updateStatus(@Param("id") id: string, @Body() dto: UpdateOrderStatusDto): Promise<Order> {
     return this.ordersService.updateStatus(id, dto.status);
+  }
+
+  /**
+   * Records money paid back on a delivered order, and the items that came
+   * back (put back into stock). The customer is emailed.
+   */
+  @Roles("ADMIN", "SUPER_ADMIN")
+  @Post(":id/refunds")
+  recordRefund(
+    @Param("id") id: string,
+    @Body() dto: RefundDto,
+    @CurrentUser() staff: PublicUser,
+  ): Promise<Order> {
+    return this.ordersService.recordRefund(id, dto, staff.id);
   }
 
   /** How the other orders to this order's mobile number went -- to spot repeat refusals. */

@@ -42,6 +42,7 @@ describe("EmailWordingService", () => {
       ["ORDER_DELIVERED", true],
       ["ORDER_CANCELLED", true],
       ["REVIEW_REMINDER", true],
+      ["REFUND_SENT", true],
     ]);
     expect(list[2]).toEqual({ kind: "ORDER_SHIPPED", isDefault: false, ...SHIPPED });
     expect(list[0]).toEqual({

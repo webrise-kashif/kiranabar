@@ -20,6 +20,7 @@ function order(overrides: Partial<Order> = {}): Order {
     autoConfirmed: false,
     items: [
       {
+        id: "item-1",
         productId: "p1",
         productName: "Classic Tee",
         productSku: "TSHIRT-001",
@@ -29,8 +30,10 @@ function order(overrides: Partial<Order> = {}): Order {
         unitPrice: "24.99",
         quantity: 2,
         lineTotal: "49.98",
+        returnedQuantity: 0,
       },
       {
+        id: "item-2",
         productId: "p2",
         productName: "Cap",
         productSku: "CAP-001",
@@ -40,6 +43,7 @@ function order(overrides: Partial<Order> = {}): Order {
         unitPrice: "15.00",
         quantity: 1,
         lineTotal: "15.00",
+        returnedQuantity: 0,
       },
     ],
     paymentMethod: "CASH_ON_DELIVERY",
@@ -48,6 +52,8 @@ function order(overrides: Partial<Order> = {}): Order {
     shippingFee: "250.00",
     total: "314.98",
     currency: "USD",
+    refundedTotal: "0.00",
+    refunds: [],
     email: "jane@example.com",
     isGuest: false,
     shippingAddress: {

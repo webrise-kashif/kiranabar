@@ -88,6 +88,8 @@ const ORDER: PlacedOrder = {
   shippingFee: "250.00",
   total: "2650.00",
   currency: "PKR",
+  refundedTotal: "0.00",
+  refunds: [],
   email: "ayesha@example.com",
   isGuest: true,
   shippingAddress: {

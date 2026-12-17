@@ -100,6 +100,7 @@ describe("Email wording (e2e)", () => {
       "ORDER_DELIVERED",
       "ORDER_CANCELLED",
       "REVIEW_REMINDER",
+      "REFUND_SENT",
     ]);
     expect(res.body.data[0]).toMatchObject({
       kind: "ORDER_PLACED",
