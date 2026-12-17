@@ -508,6 +508,16 @@ during development), or `none` (the default, and what the test suites run
 with). The provider is checked at startup like image storage's:
 `EMAIL_PROVIDER=smtp` without `SMTP_HOST` and `EMAIL_FROM` fails fast.
 
+- **Staff choose the wording** of the customer emails (not the new-order
+  email to the store): `EmailWordingService` (`apps/api/src/settings/`)
+  keeps a row in `email_wording` only for emails staff have changed; the
+  rest use `DEFAULT_EMAIL_WORDING`, and "reset to default" deletes the row.
+  The email builders take the wording as input and fill in `{order}` and
+  `{name}`, escaping the result; everything order-specific stays in the
+  builder. `forKind` never fails -- if the wording can't be loaded, the
+  default is sent, so a customer still gets their email. Validation
+  (`emailWordingSchema`) allows only `{order}`/`{name}` and keeps the
+  subject to one line (a line break could forge email headers).
 - **The confirmation is sent after checkout's transaction commits**, and
   without awaiting it: the response doesn't wait on a mail server, and a
   sending failure is logged, never turned into a failed order.

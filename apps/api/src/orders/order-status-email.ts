@@ -1,50 +1,27 @@
-import type { Order, OrderStatus } from "@kiranabar/types";
+import type { EmailKind, EmailWording, Order, OrderStatus } from "@kiranabar/types";
 import type { EmailMessage } from "../email/email.service";
 import { escapeHtml } from "../email/escape-html";
 import { STORE_DETAILS } from "../email/store-details";
+import { fillWording, paragraphs } from "../settings/email-wording";
 import { describeVariant } from "./email-format";
 import { formatRupees } from "./money";
 import { orderReference } from "./order.mapper";
 
-interface StatusCopy {
-  subject: (reference: string) => string;
-  heading: (name: string) => string;
-  lines: string[];
-  /** Remind them of the cash due -- only while it's still to be paid. */
-  cashReminder: boolean;
+/** The email each move sends. Statuses without one (PLACED, RETURNED) send nothing. */
+const KINDS: Partial<Record<OrderStatus, EmailKind>> = {
+  CONFIRMED: "ORDER_CONFIRMED",
+  SHIPPED: "ORDER_SHIPPED",
+  DELIVERED: "ORDER_DELIVERED",
+  CANCELLED: "ORDER_CANCELLED",
+};
+
+/** Which customer email a move to this status sends, if any. */
+export function statusEmailKind(status: OrderStatus): EmailKind | null {
+  return KINDS[status] ?? null;
 }
 
-/** What each move tells the customer. Statuses without an entry send nothing. */
-const COPY: Partial<Record<OrderStatus, StatusCopy>> = {
-  CONFIRMED: {
-    subject: (reference) => `Your order ${reference} is confirmed`,
-    heading: (name) => `Your order is confirmed, ${name}`,
-    lines: [
-      "Thanks for confirming. We're preparing your order and will send it out soon — delivery usually takes 3–5 working days.",
-    ],
-    cashReminder: true,
-  },
-  SHIPPED: {
-    subject: (reference) => `Your order ${reference} is on its way`,
-    heading: (name) => `Your order is on its way, ${name}`,
-    lines: ["Please keep your phone on — the courier may call before delivering."],
-    cashReminder: true,
-  },
-  DELIVERED: {
-    subject: (reference) => `Your order ${reference} has been delivered`,
-    heading: (name) => `Your order has been delivered, ${name}`,
-    lines: ["We hope you love it. Thank you for shopping with us!"],
-    cashReminder: false,
-  },
-  CANCELLED: {
-    subject: (reference) => `Your order ${reference} has been cancelled`,
-    heading: (name) => `Your order has been cancelled, ${name}`,
-    lines: [
-      "Nothing is due, and nothing will be delivered. If you didn't expect this, please get in touch — we're happy to help.",
-    ],
-    cashReminder: false,
-  },
-};
+/** Remind them of the cash due -- only while it's still to be paid. */
+const CASH_REMINDER: ReadonlySet<OrderStatus> = new Set(["CONFIRMED", "SHIPPED"]);
 
 /**
  * The email a customer gets when their order moves on: confirmed, shipped,
@@ -52,12 +29,18 @@ const COPY: Partial<Record<OrderStatus, StatusCopy>> = {
  * (RETURNED) sends nothing. A guest's link goes to "Track your order":
  * their private order link exists only as a hash, so it can't be resent.
  */
-export function orderStatusEmail(order: Order, links: { storeUrl: string }): EmailMessage | null {
-  const copy = COPY[order.status];
-  if (!copy) return null;
+export function orderStatusEmail(
+  order: Order,
+  links: { storeUrl: string; wording: EmailWording },
+): EmailMessage | null {
+  if (!statusEmailKind(order.status)) return null;
 
   const reference = orderReference(order.id);
   const name = order.shippingAddress.recipientName;
+  // The staff's wording for this email, filled in for this customer.
+  const fill = (text: string) => fillWording(text, { order: reference, name });
+  const heading = fill(links.wording.heading);
+  const message = paragraphs(fill(links.wording.message));
   const total = formatRupees(order.total);
   const orderUrl = order.isGuest
     ? `${links.storeUrl}/track-order?order=${encodeURIComponent(reference)}`
@@ -65,7 +48,6 @@ export function orderStatusEmail(order: Order, links: { storeUrl: string }): Ema
   const whatsappUrl = `https://wa.me/${STORE_DETAILS.whatsapp}`;
   const returnsUrl = `${links.storeUrl}/policies/returns`;
   const delivered = order.status === "DELIVERED";
-  // Reviews need an account (they're tied to a buyer); guests aren't asked.
   // Reviews need an account (they're tied to a buyer); guests aren't asked.
   const reviewLinks =
     delivered && !order.isGuest
@@ -83,7 +65,7 @@ export function orderStatusEmail(order: Order, links: { storeUrl: string }): Ema
         item.variantAttributes ? ` (${describeVariant(item.variantAttributes)})` : ""
       } × ${item.quantity}`,
   );
-  const cash = copy.cashReminder
+  const cash = CASH_REMINDER.has(order.status)
     ? `Cash on delivery: please have ${total} ready when your order arrives.`
     : null;
 
@@ -94,9 +76,9 @@ export function orderStatusEmail(order: Order, links: { storeUrl: string }): Ema
 <div style="max-width:600px;margin:0 auto;padding:24px 16px;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#374151;">
   <p style="margin:0 0 16px;font-size:20px;font-weight:700;color:#111827;">${e(STORE_DETAILS.name)}</p>
   <div style="background:#ffffff;border-radius:8px;padding:24px;">
-    <h1 style="margin:0 0 8px;font-size:20px;color:#111827;">${e(copy.heading(name))}</h1>
+    <h1 style="margin:0 0 8px;font-size:20px;color:#111827;">${e(heading)}</h1>
     <p style="margin:0 0 4px;">Order <strong>${e(reference)}</strong></p>
-    ${copy.lines.map((line) => `<p style="margin:8px 0;line-height:1.6;">${e(line)}</p>`).join("\n    ")}
+    ${message.map((line) => `<p style="margin:8px 0;line-height:1.6;">${e(line).replaceAll("\n", "<br>")}</p>`).join("\n    ")}
     <ul style="margin:16px 0 0;padding-left:20px;line-height:1.6;">${items.map((item) => `<li>${e(item)}</li>`).join("")}</ul>
     <p style="margin:8px 0 0;font-weight:700;color:#111827;">Total: ${e(total)}</p>
     ${cash ? `<p style="margin:12px 0 0;padding:12px;background:#f5f7fc;border-radius:6px;">${e(cash)}</p>` : ""}
@@ -118,10 +100,10 @@ export function orderStatusEmail(order: Order, links: { storeUrl: string }): Ema
 `;
 
   const text = [
-    `${copy.heading(name)}`,
+    heading,
     `Order ${reference}`,
     "",
-    ...copy.lines,
+    message.join("\n\n"),
     "",
     ...items,
     `Total: ${total}`,
@@ -140,5 +122,5 @@ export function orderStatusEmail(order: Order, links: { storeUrl: string }): Ema
     "",
   ].join("\n");
 
-  return { to: order.email, subject: copy.subject(reference), html, text };
+  return { to: order.email, subject: fill(links.wording.subject), html, text };
 }

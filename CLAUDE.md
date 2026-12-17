@@ -282,7 +282,8 @@ intentional exception" and its "Admin order management" subsection) are
 implemented; see `docs/api-contract.md`'s "What exists today" for the full
 endpoint list. Order emails are sent -- confirmation and status updates to the customer,
 and a new-order email to the store, plus a review reminder to account
-customers a few days after delivery (see `docs/architecture.md`'s "Customer
+customers a few days after delivery, with staff choosing the customer
+emails' wording in the admin (see `docs/architecture.md`'s "Customer
 emails"); SMS and online payment (JazzCash, Easypaisa, cards) are not. Image **upload** is
 implemented (`POST /uploads/images`, to an S3-compatible bucket — see
 `docs/architecture.md`'s "Image uploads and storage"). Do not add

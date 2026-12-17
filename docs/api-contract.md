@@ -211,6 +211,9 @@ message.
 | `POST`   | `/api/v1/orders/track`                               | Public                              | "Track your order": `{ reference, phone }` must both match; returns progress and contents only (`OrderTracking`), `404` otherwise                             |
 | `GET`    | `/api/v1/settings/checkout`                          | Public                              | `{ shippingFee, freeShippingThreshold, cashOnDeliveryLimit }` (the last two `null` when off)                                                                  |
 | `PUT`    | `/api/v1/settings/checkout`                          | `ADMIN`, `SUPER_ADMIN`              | Replace the checkout settings (blank or `null` switches an optional amount off)                                                                               |
+| `GET`    | `/api/v1/settings/emails`                            | `ADMIN`, `SUPER_ADMIN`              | Every customer email's wording: `[{ kind, subject, heading, message, isDefault }]`                                                                            |
+| `PUT`    | `/api/v1/settings/emails/:kind`                      | `ADMIN`, `SUPER_ADMIN`              | Set one email's `{ subject, heading, message }`; only `{order}`/`{name}` placeholders. Unknown `kind` → `404`                                                 |
+| `DELETE` | `/api/v1/settings/emails/:kind`                      | `ADMIN`, `SUPER_ADMIN`              | Back to the default wording; returns it                                                                                                                       |
 
 Full request/response contracts for the `auth`/`users` rows are in
 `docs/authentication.md`'s "API endpoints" section. The catalog contracts

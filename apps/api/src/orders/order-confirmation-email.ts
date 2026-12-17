@@ -1,7 +1,8 @@
-import type { Order } from "@kiranabar/types";
+import type { EmailWording, Order } from "@kiranabar/types";
 import type { EmailMessage } from "../email/email.service";
 import { escapeHtml } from "../email/escape-html";
 import { STORE_DETAILS } from "../email/store-details";
+import { fillWording, paragraphs } from "../settings/email-wording";
 import { addressLines, describeVariant, formatPhone } from "./email-format";
 import { orderReference } from "./order.mapper";
 import { formatRupees } from "./money";
@@ -18,10 +19,15 @@ import { formatRupees } from "./money";
  */
 export function orderConfirmationEmail(
   order: Order,
-  links: { storeUrl: string; accessToken?: string },
+  links: { storeUrl: string; accessToken?: string; wording: EmailWording },
 ): EmailMessage {
   const reference = orderReference(order.id);
   const name = order.shippingAddress.recipientName;
+  // The staff's wording, filled in for this customer; what happens next is
+  // the order's own (its phone number), so it's added after it.
+  const fill = (text: string) => fillWording(text, { order: reference, name });
+  const heading = fill(links.wording.heading);
+  const message = paragraphs(fill(links.wording.message));
   const phone = order.shippingAddress.phone ? formatPhone(order.shippingAddress.phone) : null;
   const orderUrl = `${links.storeUrl}/orders/${order.id}${
     links.accessToken ? `?token=${encodeURIComponent(links.accessToken)}` : ""
@@ -64,8 +70,8 @@ export function orderConfirmationEmail(
 <div style="max-width:600px;margin:0 auto;padding:24px 16px;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#374151;">
   <p style="margin:0 0 16px;font-size:20px;font-weight:700;color:#111827;">${e(STORE_DETAILS.name)}</p>
   <div style="background:#ffffff;border-radius:8px;padding:24px;">
-    <h1 style="margin:0 0 8px;font-size:20px;color:#111827;">Thank you for your order, ${e(name)}!</h1>
-    <p style="margin:0 0 4px;">We've received your order <strong>${e(reference)}</strong>.</p>
+    <h1 style="margin:0 0 8px;font-size:20px;color:#111827;">${e(heading)}</h1>
+    ${message.map((line) => `<p style="margin:0 0 4px;line-height:1.6;">${e(line).replaceAll("\n", "<br>")}</p>`).join("\n    ")}
     <p style="margin:0 0 20px;line-height:1.6;">${e(nextSteps)}</p>
 
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">
@@ -95,9 +101,9 @@ export function orderConfirmationEmail(
 `;
 
   const text = [
-    `Thank you for your order, ${name}!`,
+    heading,
     "",
-    `We've received your order ${reference}.`,
+    message.join("\n\n"),
     nextSteps,
     "",
     ...items.map((item) => `${item.label}  ${item.amount}`),
@@ -119,5 +125,5 @@ export function orderConfirmationEmail(
     "",
   ].join("\n");
 
-  return { to: order.email, subject: `We've received your order ${reference}`, html, text };
+  return { to: order.email, subject: fill(links.wording.subject), html, text };
 }

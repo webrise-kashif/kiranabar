@@ -6,3 +6,25 @@ export interface CheckoutSettings {
   /** Cash on delivery isn't offered above this order total; null means no limit. */
   cashOnDeliveryLimit: string | null;
 }
+
+/** A customer email whose wording staff can change. */
+export type EmailKind =
+  | "ORDER_PLACED"
+  | "ORDER_CONFIRMED"
+  | "ORDER_SHIPPED"
+  | "ORDER_DELIVERED"
+  | "ORDER_CANCELLED"
+  | "REVIEW_REMINDER";
+
+/** The parts of an email staff can write; `{order}` and `{name}` are filled in when it's sent. */
+export interface EmailWording {
+  subject: string;
+  heading: string;
+  message: string;
+}
+
+/** One email's current wording (`GET /settings/emails`), and whether it's still the default. */
+export interface EmailWordingSetting extends EmailWording {
+  kind: EmailKind;
+  isDefault: boolean;
+}

@@ -1,5 +1,6 @@
 import type { Order } from "@kiranabar/types";
 import { describe, expect, it } from "vitest";
+import { DEFAULT_EMAIL_WORDING } from "../settings/email-wording";
 import { orderConfirmationEmail } from "./order-confirmation-email";
 
 const ORDER: Order = {
@@ -56,14 +57,20 @@ const STORE = "https://kiranabar.pk";
 
 describe("orderConfirmationEmail", () => {
   it("goes to the order's email, naming the order", () => {
-    const email = orderConfirmationEmail(ORDER, { storeUrl: STORE });
+    const email = orderConfirmationEmail(ORDER, {
+      storeUrl: STORE,
+      wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED,
+    });
 
     expect(email.to).toBe("ayesha@example.com");
     expect(email.subject).toBe("We've received your order #1A2B3C4D");
   });
 
   it("thanks the customer and says what happens next", () => {
-    const { html, text } = orderConfirmationEmail(ORDER, { storeUrl: STORE });
+    const { html, text } = orderConfirmationEmail(ORDER, {
+      storeUrl: STORE,
+      wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED,
+    });
 
     for (const body of [html, text]) {
       expect(body).toContain("Thank you for your order, Ayesha Khan!");
@@ -73,7 +80,10 @@ describe("orderConfirmationEmail", () => {
   });
 
   it("lists the items and the money: subtotal, delivery, total and cash due", () => {
-    const { html, text } = orderConfirmationEmail(ORDER, { storeUrl: STORE });
+    const { html, text } = orderConfirmationEmail(ORDER, {
+      storeUrl: STORE,
+      wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED,
+    });
 
     for (const body of [html, text]) {
       expect(body).toContain("Gold Bangle × 2");
@@ -92,14 +102,17 @@ describe("orderConfirmationEmail", () => {
   it("says Free when delivery cost nothing", () => {
     const { html } = orderConfirmationEmail(
       { ...ORDER, shippingFee: "0.00", total: "4250.50" },
-      { storeUrl: STORE },
+      { storeUrl: STORE, wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED },
     );
 
     expect(html).toMatch(/Delivery<\/td>\s*<td[^>]*>Free<\/td>/);
   });
 
   it("shows where it's going, and a separate billing address when there is one", () => {
-    const plain = orderConfirmationEmail(ORDER, { storeUrl: STORE });
+    const plain = orderConfirmationEmail(ORDER, {
+      storeUrl: STORE,
+      wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED,
+    });
     expect(plain.html).toContain("House 12, Street 4, Gulberg III");
     expect(plain.html).toContain("Lahore, Punjab 54000");
     expect(plain.html).not.toContain("Billing address");
@@ -118,7 +131,7 @@ describe("orderConfirmationEmail", () => {
           phone: null,
         },
       },
-      { storeUrl: STORE },
+      { storeUrl: STORE, wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED },
     );
     expect(billed.html).toContain("Billing address");
     expect(billed.html).toContain("Khan Traders");
@@ -126,20 +139,26 @@ describe("orderConfirmationEmail", () => {
   });
 
   it("links to the order and to tracking -- a guest's link carries their access token", () => {
-    const account = orderConfirmationEmail(ORDER, { storeUrl: STORE });
+    const account = orderConfirmationEmail(ORDER, {
+      storeUrl: STORE,
+      wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED,
+    });
     expect(account.html).toContain(`href="${STORE}/orders/${ORDER.id}"`);
     expect(account.html).toContain(`href="${STORE}/track-order?order=%231A2B3C4D"`);
 
     const guest = orderConfirmationEmail(
       { ...ORDER, isGuest: true },
-      { storeUrl: STORE, accessToken: "tok123" },
+      { storeUrl: STORE, wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED, accessToken: "tok123" },
     );
     expect(guest.html).toContain(`href="${STORE}/orders/${ORDER.id}?token=tok123"`);
     expect(guest.text).toContain(`${STORE}/orders/${ORDER.id}?token=tok123`);
   });
 
   it("ends with how to reach the store", () => {
-    const { html, text } = orderConfirmationEmail(ORDER, { storeUrl: STORE });
+    const { html, text } = orderConfirmationEmail(ORDER, {
+      storeUrl: STORE,
+      wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED,
+    });
 
     expect(html).toContain('href="https://wa.me/923344695252"');
     expect(html).toContain("kiranabarofficial@gmail.com");
@@ -153,10 +172,33 @@ describe("orderConfirmationEmail", () => {
         ...ORDER,
         shippingAddress: { ...ORDER.shippingAddress, recipientName: '<img src=x onerror="x">' },
       },
-      { storeUrl: STORE },
+      { storeUrl: STORE, wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED },
     );
 
     expect(html).not.toContain("<img src=x");
     expect(html).toContain("&lt;img src=x onerror=&quot;x&quot;&gt;");
+  });
+
+  it("uses the staff's wording, filling in the order number and name, escaped", () => {
+    const email = orderConfirmationEmail(
+      { ...ORDER, shippingAddress: { ...ORDER.shippingAddress, recipientName: "<b>Ayesha</b>" } },
+      {
+        storeUrl: STORE,
+        wording: {
+          subject: "Thanks! Order {order} is in",
+          heading: "Shukriya, {name}",
+          message: "We got order {order}.\n\nWe'll be quick.",
+        },
+      },
+    );
+
+    expect(email.subject).toBe("Thanks! Order #1A2B3C4D is in");
+    expect(email.html).toContain("Shukriya, &lt;b&gt;Ayesha&lt;/b&gt;");
+    expect(email.html).toContain("We got order #1A2B3C4D.");
+    expect(email.html).toContain("We'll be quick.");
+    expect(email.text).toContain("Shukriya, <b>Ayesha</b>");
+    expect(email.text).toContain("We got order #1A2B3C4D.\n\nWe'll be quick.");
+    // The order's own details are still added automatically.
+    expect(email.text).toContain("to confirm your order");
   });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_EMAIL_WORDING } from "../settings/email-wording";
 import { reviewReminderEmail } from "./review-reminder-email";
 
 const INPUT = {
@@ -10,6 +11,7 @@ const INPUT = {
     { name: "Steel Shower Set", slug: "steel-shower-set" },
   ],
   storeUrl: "https://kiranabar.pk",
+  wording: DEFAULT_EMAIL_WORDING.REVIEW_REMINDER,
 };
 
 describe("reviewReminderEmail", () => {
@@ -51,5 +53,24 @@ describe("reviewReminderEmail", () => {
 
     expect(html).not.toContain("<b>Ayesha</b>");
     expect(html).toContain("Pots &amp; &lt;Pans&gt;");
+  });
+
+  it("uses the staff's wording, filling in the order number and name, escaped", () => {
+    const email = reviewReminderEmail({
+      ...INPUT,
+      name: "<b>Ayesha</b>",
+      wording: {
+        subject: "Rate your order {order}",
+        heading: "Tell us, {name}",
+        message: "Your opinion helps.\n\nThank you!",
+      },
+    });
+
+    expect(email.subject).toBe("Rate your order #1A2B3C4D");
+    expect(email.html).toContain("Tell us, &lt;b&gt;Ayesha&lt;/b&gt;");
+    expect(email.html).toContain("Your opinion helps.");
+    expect(email.html).toContain("Thank you!");
+    // The review links are still added automatically.
+    expect(email.html).toContain("/products/gold-bangle#reviews");
   });
 });

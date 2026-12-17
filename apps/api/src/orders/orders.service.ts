@@ -23,9 +23,10 @@ import { PrismaService } from "../prisma/prisma.service";
 import { AppConfigService } from "../config/app-config.service";
 import { EmailService } from "../email/email.service";
 import { CheckoutSettingsService } from "../settings/checkout-settings.service";
+import { EmailWordingService } from "../settings/email-wording.service";
 import { newOrderEmail } from "./new-order-email";
 import { orderConfirmationEmail } from "./order-confirmation-email";
-import { orderStatusEmail } from "./order-status-email";
+import { orderStatusEmail, statusEmailKind } from "./order-status-email";
 import { formatRupees } from "./money";
 import { ORDER_INCLUDE, toOrder, toOrderTracking } from "./order.mapper";
 
@@ -68,6 +69,7 @@ export class OrdersService {
     private readonly checkoutSettings: CheckoutSettingsService,
     private readonly email: EmailService,
     private readonly config: AppConfigService,
+    private readonly wording: EmailWordingService,
   ) {}
 
   private readonly logger = new Logger(OrdersService.name);
@@ -258,10 +260,14 @@ export class OrdersService {
 
   /** Tells the customer their order moved on (confirmed, shipped, delivered, cancelled). */
   private async sendStatusEmail(order: Order): Promise<void> {
-    const message = orderStatusEmail(order, { storeUrl: this.config.storeUrl });
-    if (!message) return;
+    const kind = statusEmailKind(order.status);
+    if (!kind) return;
     try {
-      await this.email.send(message);
+      const message = orderStatusEmail(order, {
+        storeUrl: this.config.storeUrl,
+        wording: await this.wording.forKind(kind),
+      });
+      if (message) await this.email.send(message);
     } catch (error) {
       this.logger.error(
         `Couldn't send the ${order.status} email for order ${order.id}: ${String(error)}`,
@@ -272,7 +278,11 @@ export class OrdersService {
   private async sendConfirmation(order: Order, accessToken: string | undefined): Promise<void> {
     try {
       await this.email.send(
-        orderConfirmationEmail(order, { storeUrl: this.config.storeUrl, accessToken }),
+        orderConfirmationEmail(order, {
+          storeUrl: this.config.storeUrl,
+          accessToken,
+          wording: await this.wording.forKind("ORDER_PLACED"),
+        }),
       );
     } catch (error) {
       this.logger.error(
