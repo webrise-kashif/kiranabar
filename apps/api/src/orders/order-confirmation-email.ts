@@ -44,11 +44,14 @@ export function orderConfirmationEmail(
   }));
   const delivery = Number(order.shippingFee) === 0 ? "Free" : formatRupees(order.shippingFee);
   const total = formatRupees(order.total);
-  const nextSteps = `${
-    phone
-      ? `We'll call you on ${phone} to confirm your order`
-      : "We'll be in touch to confirm your order"
-  }, then send it out. Delivery usually takes 3–5 working days.`;
+  // A returning customer with a clean record is confirmed without a call.
+  const nextSteps = order.autoConfirmed
+    ? "Your order is confirmed and we'll send it out soon. Delivery usually takes 3–5 working days."
+    : `${
+        phone
+          ? `We'll call you on ${phone} to confirm your order`
+          : "We'll be in touch to confirm your order"
+      }, then send it out. Delivery usually takes 3–5 working days.`;
   const cashDue = `Cash on delivery: please have ${total} ready when your order arrives.`;
   const delivering = addressLines(order.shippingAddress);
   const billing = order.billingAddress ? addressLines(order.billingAddress) : null;

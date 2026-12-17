@@ -29,6 +29,7 @@ export function toOrder(order: OrderWithItems): OrderType {
   return {
     id: order.id,
     status: order.status,
+    autoConfirmed: order.autoConfirmed,
     paymentMethod: order.paymentMethod,
     paymentStatus: order.paymentStatus,
     items: order.items.map(toOrderItem),

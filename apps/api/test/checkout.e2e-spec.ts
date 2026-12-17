@@ -49,7 +49,7 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
     return extractCookies(res);
   }
 
-  async function setSettings(settings: Record<string, string | null>) {
+  async function setSettings(settings: Record<string, string | boolean | null>) {
     await api()
       .put("/api/v1/settings/checkout")
       .set("Cookie", adminCookies)
@@ -118,7 +118,12 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
     productId = product.body.data.id as string;
 
     savedSettings = (await api().get("/api/v1/settings/checkout").expect(200)).body.data;
-    await setSettings({ shippingFee: "0", freeShippingThreshold: null, cashOnDeliveryLimit: null });
+    await setSettings({
+      shippingFee: "0",
+      freeShippingThreshold: null,
+      cashOnDeliveryLimit: null,
+      autoConfirmTrusted: false,
+    });
   });
 
   afterAll(async () => {
@@ -132,7 +137,7 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
   });
 
   describe("checkout settings", () => {
-    it("start at a Rs 300 flat rate, with no free-delivery amount or limit", async () => {
+    it("start at a Rs 300 flat rate, with no free-delivery amount or limit, confirming returning customers automatically", async () => {
       // A store that has never saved its settings (e.g. a fresh production database).
       await prisma.checkoutSettings.deleteMany();
 
@@ -142,11 +147,13 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
         shippingFee: "300.00",
         freeShippingThreshold: null,
         cashOnDeliveryLimit: null,
+        autoConfirmTrusted: true,
       });
       await setSettings({
         shippingFee: "0",
         freeShippingThreshold: null,
         cashOnDeliveryLimit: null,
+        autoConfirmTrusted: false,
       });
     });
 
@@ -156,6 +163,7 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
         shippingFee: "0.00",
         freeShippingThreshold: null,
         cashOnDeliveryLimit: null,
+        autoConfirmTrusted: false,
       });
     });
 
@@ -173,7 +181,12 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
       const res = await api()
         .put("/api/v1/settings/checkout")
         .set("Cookie", adminCookies)
-        .send({ shippingFee: "-5", freeShippingThreshold: null, cashOnDeliveryLimit: null })
+        .send({
+          shippingFee: "-5",
+          freeShippingThreshold: null,
+          cashOnDeliveryLimit: null,
+          autoConfirmTrusted: false,
+        })
         .expect(400);
       expect(res.body.error).toBeDefined();
     });
@@ -182,12 +195,18 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
       const res = await api()
         .put("/api/v1/settings/checkout")
         .set("Cookie", adminCookies)
-        .send({ shippingFee: "250", freeShippingThreshold: "5000", cashOnDeliveryLimit: "" })
+        .send({
+          shippingFee: "250",
+          freeShippingThreshold: "5000",
+          cashOnDeliveryLimit: "",
+          autoConfirmTrusted: false,
+        })
         .expect(200);
       expect(res.body.data).toEqual({
         shippingFee: "250.00",
         freeShippingThreshold: "5000.00",
         cashOnDeliveryLimit: null,
+        autoConfirmTrusted: false,
       });
     });
   });
@@ -198,6 +217,7 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
         shippingFee: "250",
         freeShippingThreshold: "5000",
         cashOnDeliveryLimit: null,
+        autoConfirmTrusted: false,
       });
       const guest = await guestWithCart(2);
 
@@ -223,6 +243,7 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
         shippingFee: "250",
         freeShippingThreshold: "5000",
         cashOnDeliveryLimit: null,
+        autoConfirmTrusted: false,
       });
       const guest = await guestWithCart(1);
 
@@ -240,6 +261,7 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
         shippingFee: "0",
         freeShippingThreshold: null,
         cashOnDeliveryLimit: null,
+        autoConfirmTrusted: false,
       });
     });
   });
@@ -250,6 +272,7 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
         shippingFee: "0",
         freeShippingThreshold: null,
         cashOnDeliveryLimit: "1500",
+        autoConfirmTrusted: false,
       });
       const guest = await guestWithCart(2);
       const before = await stock();
@@ -271,12 +294,14 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
         shippingFee: "0",
         freeShippingThreshold: null,
         cashOnDeliveryLimit: "1000",
+        autoConfirmTrusted: false,
       });
       await guestOrder(1);
       await setSettings({
         shippingFee: "0",
         freeShippingThreshold: null,
         cashOnDeliveryLimit: null,
+        autoConfirmTrusted: false,
       });
     });
   });

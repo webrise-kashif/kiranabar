@@ -8,11 +8,13 @@ describe("checkoutSettingsSchema", () => {
         shippingFee: "250",
         freeShippingThreshold: "5000.00",
         cashOnDeliveryLimit: "50000",
+        autoConfirmTrusted: true,
       }),
     ).toEqual({
       shippingFee: "250",
       freeShippingThreshold: "5000.00",
       cashOnDeliveryLimit: "50000",
+      autoConfirmTrusted: true,
     });
   });
 
@@ -22,8 +24,14 @@ describe("checkoutSettingsSchema", () => {
         shippingFee: "0",
         freeShippingThreshold: "",
         cashOnDeliveryLimit: null,
+        autoConfirmTrusted: true,
       }),
-    ).toEqual({ shippingFee: "0", freeShippingThreshold: null, cashOnDeliveryLimit: null });
+    ).toEqual({
+      shippingFee: "0",
+      freeShippingThreshold: null,
+      cashOnDeliveryLimit: null,
+      autoConfirmTrusted: true,
+    });
   });
 
   it("rejects amounts that aren't money", () => {
@@ -33,6 +41,7 @@ describe("checkoutSettingsSchema", () => {
           shippingFee,
           freeShippingThreshold: null,
           cashOnDeliveryLimit: null,
+          autoConfirmTrusted: true,
         }).success,
       ).toBe(false);
     }
@@ -43,7 +52,21 @@ describe("checkoutSettingsSchema", () => {
       shippingFee: "0",
       freeShippingThreshold: null,
       cashOnDeliveryLimit: "0",
+      autoConfirmTrusted: true,
     });
     expect(result.error?.issues[0]?.message).toBe("Set a limit above zero, or leave it blank");
+  });
+
+  it("takes whether returning customers with a clean record are confirmed automatically", () => {
+    const base = { shippingFee: "300", freeShippingThreshold: null, cashOnDeliveryLimit: null };
+
+    expect(checkoutSettingsSchema.parse({ ...base, autoConfirmTrusted: false })).toMatchObject({
+      autoConfirmTrusted: false,
+    });
+    // Required: leaving it out must never switch it back on.
+    expect(checkoutSettingsSchema.safeParse(base).success).toBe(false);
+    expect(checkoutSettingsSchema.safeParse({ ...base, autoConfirmTrusted: "yes" }).success).toBe(
+      false,
+    );
   });
 });

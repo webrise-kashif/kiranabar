@@ -8,6 +8,7 @@ const SETTINGS = {
   shippingFee: "250.00",
   freeShippingThreshold: "5000.00",
   cashOnDeliveryLimit: null,
+  autoConfirmTrusted: true,
 };
 
 describe("CheckoutSettingsPage", () => {
@@ -36,6 +37,7 @@ describe("CheckoutSettingsPage", () => {
             shippingFee: "200.00",
             freeShippingThreshold: null,
             cashOnDeliveryLimit: "30000.00",
+            autoConfirmTrusted: true,
           },
         });
       },
@@ -54,6 +56,7 @@ describe("CheckoutSettingsPage", () => {
       shippingFee: "200",
       freeShippingThreshold: null,
       cashOnDeliveryLimit: "30000",
+      autoConfirmTrusted: true,
     });
     expect(await screen.findByRole("status")).toHaveTextContent("Settings saved.");
     expect(screen.getByLabelText("Cash-on-delivery limit")).toHaveValue("30000.00");
@@ -81,5 +84,32 @@ describe("CheckoutSettingsPage", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Set a limit above zero, or leave it blank")).toBeInTheDocument();
     expect(put).not.toHaveBeenCalled();
+  });
+
+  it("switches confirming returning customers automatically on and off", async () => {
+    let sent: unknown;
+    mockFetchRoutes({
+      "GET /settings/checkout": () => jsonResponse({ data: SETTINGS }),
+      "PUT /settings/checkout": (init) => {
+        sent = JSON.parse(init?.body as string);
+        return jsonResponse({ data: { ...SETTINGS, autoConfirmTrusted: false } });
+      },
+    });
+    render(<CheckoutSettingsPage />);
+    const user = userEvent.setup();
+
+    const toggle = await screen.findByRole("checkbox", {
+      name: "Confirm returning customers automatically",
+    });
+    expect(toggle).toBeChecked();
+    expect(toggle).toHaveAccessibleDescription(
+      "No confirmation call for a mobile number with at least one delivered order and none refused or cancelled. Its orders are confirmed as soon as they're placed.",
+    );
+    await user.click(toggle);
+    await user.click(screen.getByRole("button", { name: "Save settings" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Settings saved.");
+    expect(sent).toMatchObject({ autoConfirmTrusted: false });
+    expect(toggle).not.toBeChecked();
   });
 });

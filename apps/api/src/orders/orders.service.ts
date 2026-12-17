@@ -96,6 +96,7 @@ export class OrdersService {
     assertWithinCashOnDeliveryLimit(cartQuote.total, cartQuote.cashOnDeliveryLimit);
 
     const accessToken = "userId" in shopper ? undefined : randomBytes(32).toString("hex");
+    const autoConfirm = await this.shouldAutoConfirm(input.shippingAddress.phone);
 
     const order = await this.prisma.$transaction(async (tx) => {
       const orderItemsData: Prisma.OrderItemCreateManyOrderInput[] = [];
@@ -181,7 +182,9 @@ export class OrdersService {
           userId: "userId" in shopper ? shopper.userId : undefined,
           email,
           guestAccessTokenHash: accessToken ? sha256(accessToken) : undefined,
-          status: "PLACED",
+          // A number with a clean record skips the confirmation call.
+          status: autoConfirm ? "CONFIRMED" : "PLACED",
+          autoConfirmed: autoConfirm,
           paymentMethod: input.paymentMethod,
           subtotal,
           shippingFee: quote.shippingFee,
@@ -373,8 +376,26 @@ export class OrdersService {
       : { phone: null, orders: 0, delivered: 0, cancelled: 0, returned: 0 };
   }
 
-  /** How the orders to `phone`, other than `excludeOrderId`, turned out. */
-  private async historyFor(phone: string, excludeOrderId: string): Promise<CustomerOrderHistory> {
+  /**
+   * Whether a new order to `phone` can skip the confirmation call: the
+   * setting is on, and the number has a clean record -- at least one order
+   * delivered, none refused or cancelled. If the history can't be looked
+   * up, the order simply waits for staff, as every order used to.
+   */
+  private async shouldAutoConfirm(phone: string | undefined): Promise<boolean> {
+    if (!phone) return false;
+    const settings = await this.checkoutSettings.get();
+    if (!settings.autoConfirmTrusted) return false;
+    try {
+      return hasCleanRecord(await this.historyFor(phone));
+    } catch (error) {
+      this.logger.warn(`Couldn't look up ${phone}'s history to auto-confirm: ${String(error)}`);
+      return false;
+    }
+  }
+
+  /** How the orders to `phone` (other than `excludeOrderId`, if given) turned out. */
+  private async historyFor(phone: string, excludeOrderId?: string): Promise<CustomerOrderHistory> {
     const history: CustomerOrderHistory = {
       phone,
       orders: 0,
@@ -384,7 +405,9 @@ export class OrdersService {
     };
     const groups = await this.prisma.order.groupBy({
       by: ["status"],
-      where: { shippingPhone: phone, id: { not: excludeOrderId } },
+      where: excludeOrderId
+        ? { shippingPhone: phone, id: { not: excludeOrderId } }
+        : { shippingPhone: phone },
       _count: { _all: true },
     });
     for (const group of groups) {
@@ -531,6 +554,11 @@ class NotCancellableException extends ForbiddenException {
 }
 
 /** Where staff may move an order from each status. PLACED is only ever the starting point. */
+/** Delivered before, and never refused or cancelled: trusted to skip the confirmation call. */
+function hasCleanRecord(history: CustomerOrderHistory): boolean {
+  return history.delivered > 0 && history.returned === 0 && history.cancelled === 0;
+}
+
 const ALLOWED_MOVES: Record<OrderStatus, OrderStatus[]> = {
   PLACED: ["CONFIRMED", "CANCELLED"],
   CONFIRMED: ["SHIPPED", "CANCELLED"],

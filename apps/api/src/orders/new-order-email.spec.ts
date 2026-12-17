@@ -5,6 +5,7 @@ import { newOrderEmail } from "./new-order-email";
 const ORDER: Order = {
   id: "01a1b2c3-0000-7000-8000-00001a2b3c4d",
   status: "PLACED",
+  autoConfirmed: false,
   paymentMethod: "CASH_ON_DELIVERY",
   paymentStatus: "UNPAID",
   items: [
@@ -90,6 +91,21 @@ describe("newOrderEmail", () => {
     expect(html).toContain("Guest checkout");
     expect(text).toContain("Call to confirm: +92 300 1234567");
     expect(newOrderEmail({ ...ORDER, isGuest: false }, OPTIONS).html).toContain("Customer account");
+  });
+
+  it("says when an order was confirmed automatically, so no one calls", () => {
+    const history = { ...NO_HISTORY, orders: 2, delivered: 2 };
+    const { html, text } = newOrderEmail(
+      { ...ORDER, status: "CONFIRMED", autoConfirmed: true },
+      { ...OPTIONS, history },
+    );
+
+    for (const body of [html, text]) {
+      expect(body).toContain("Confirmed automatically — returning customer with a clean record");
+      expect(body).not.toContain("Call to confirm");
+    }
+    // Still reachable if something comes up.
+    expect(html).toContain('href="tel:+923001234567"');
   });
 
   it("says when it's the first order from the number", () => {

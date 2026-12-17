@@ -71,5 +71,6 @@ function toSettings(row: SettingsRow): CheckoutSettings {
     shippingFee: row.shippingFee.toFixed(2),
     freeShippingThreshold: row.freeShippingThreshold?.toFixed(2) ?? null,
     cashOnDeliveryLimit: row.cashOnDeliveryLimit?.toFixed(2) ?? null,
+    autoConfirmTrusted: row.autoConfirmTrusted,
   };
 }

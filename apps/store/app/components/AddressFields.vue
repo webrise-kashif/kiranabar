@@ -90,7 +90,7 @@ const citiesId = computed(() => `${props.idPrefix}-cities`);
           >{{ errors.phone }}</span
         >
         <span v-else-if="!phoneOptional" class="mt-1 block text-xs font-normal text-gray-500"
-          >We'll call to confirm your order.</span
+          >We may call to confirm your order.</span
         >
       </label>
     </div>

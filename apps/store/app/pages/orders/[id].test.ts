@@ -10,6 +10,7 @@ import OrderPage from "./[id].vue";
 const ORDER: Order = {
   id: "01a1b2c3-0000-7000-8000-000000000001",
   status: "PLACED",
+  autoConfirmed: false,
   paymentMethod: "CASH_ON_DELIVERY",
   paymentStatus: "UNPAID",
   items: [

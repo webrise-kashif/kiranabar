@@ -39,7 +39,7 @@ const SECTIONS = [
 
     <h2 id="use">How we use it</h2>
     <ul>
-      <li>To deliver your order, and to call you to confirm it.</li>
+      <li>To deliver your order, and to call you to confirm it when needed.</li>
       <li>To send you updates about your order and answer your questions.</li>
       <li>To process returns, exchanges and refunds.</li>
     </ul>

@@ -424,6 +424,9 @@ model Order {
   /// Optional even when a billing address is given; normalized like shippingPhone.
   billingPhone      String? @map("billing_phone")
 
+  /// Confirmed at checkout because its number has a clean record, rather
+  /// than by staff after a call.
+  autoConfirmed        Boolean   @default(false) @map("auto_confirmed")
   /// Set when the order is marked DELIVERED.
   deliveredAt          DateTime? @map("delivered_at")
   /// Set once the "review what you bought" email has gone out (or the order
@@ -565,6 +568,9 @@ model CheckoutSettings {
   freeShippingThreshold Decimal? @map("free_shipping_threshold") @db.Decimal(12, 2)
   /// Cash on delivery is refused above this order total; null means no limit.
   cashOnDeliveryLimit   Decimal? @map("cash_on_delivery_limit") @db.Decimal(12, 2)
+  /// Confirm orders from numbers with a clean record (delivered before,
+  /// never refused or cancelled) without a confirmation call.
+  autoConfirmTrusted    Boolean  @default(true) @map("auto_confirm_trusted")
   updatedAt             DateTime @updatedAt @map("updated_at")
 
   @@map("checkout_settings")

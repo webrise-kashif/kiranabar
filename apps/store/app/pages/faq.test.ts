@@ -115,4 +115,15 @@ describe("FAQ page", () => {
       ["Contact us", "/contact"],
     ]);
   });
+
+  it("explains the confirmation call, and that returning customers may skip it", async () => {
+    const wrapper = await mountFaq();
+
+    const question = wrapper
+      .findAll("details")
+      .find((item) => item.find("summary").text() === "Why did you call me after I ordered?")!;
+    expect(question.text()).toContain(
+      "Returning customers with a good record are often confirmed straight away, without a call.",
+    );
+  });
 });

@@ -133,10 +133,14 @@ describe("Shipping & delivery page", () => {
 
     expect(wrapper.findAll("[data-delivery-steps] li h3").map((step) => step.text())).toEqual([
       "You place your order",
-      "We call to confirm",
+      "We confirm it",
       "We ship it",
       "You pay on delivery",
     ]);
+    // A call, unless they're a returning customer with a good record.
+    expect(wrapper.get("[data-delivery-steps] li:nth-child(2)").text()).toContain(
+      "returning customers with a good record are confirmed straight away",
+    );
   });
 
   it("ends with where to get help about a delivery", async () => {

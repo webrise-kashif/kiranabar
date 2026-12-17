@@ -8,12 +8,14 @@ import { AppModule } from "../src/app.module";
 import { HttpExceptionFilter } from "../src/common/filters/http-exception.filter";
 import { ResponseEnvelopeInterceptor } from "../src/common/interceptors/response-envelope.interceptor";
 import { PrismaService } from "../src/prisma/prisma.service";
+import { withoutAutoConfirm } from "./support/auto-confirm";
 
 // Requires a reachable PostgreSQL with all migrations applied and the dev
 // seed run (admin@example.com / customer@example.com).
 describe("Reviews (e2e)", () => {
   let app: INestApplication;
   let prisma: PrismaService;
+  let restoreAutoConfirm: () => Promise<void>;
   let adminCookies: string[];
   let customerCookies: string[];
 
@@ -92,6 +94,7 @@ describe("Reviews (e2e)", () => {
     app.useGlobalFilters(new HttpExceptionFilter());
     await app.init();
     prisma = app.get(PrismaService);
+    restoreAutoConfirm = await withoutAutoConfirm(prisma);
 
     adminCookies = await login("admin@example.com", "dev-password-123");
     customerCookies = await login("customer@example.com", "dev-password-123");
@@ -122,6 +125,7 @@ describe("Reviews (e2e)", () => {
     await prisma.cart.deleteMany({ where: users });
     await prisma.user.deleteMany({ where: { email: { in: Object.values(emails) } } });
     await prisma.product.deleteMany({ where: { slug } });
+    await restoreAutoConfirm();
     await app.close();
   });
 

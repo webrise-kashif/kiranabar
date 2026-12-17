@@ -16,6 +16,9 @@ function historyNote(
   return { line, warning: risky ? "Some were refused or cancelled — confirm carefully." : null };
 }
 
+/** No call needed: the number has a clean record (see OrdersService). */
+const AUTO_CONFIRMED = "Confirmed automatically — returning customer with a clean record";
+
 /**
  * The store's heads-up about a new order: everything needed for the
  * confirmation call (tap-to-call, WhatsApp, the number's order history),
@@ -64,7 +67,7 @@ export function newOrderEmail(
     <p style="margin:0 0 16px;color:#6b7280;">${e(account)} · ${e(address.city)}, ${e(address.state)}</p>
 
     <div style="padding:16px;background:#f5f7fc;border-radius:6px;">
-      <p style="margin:0 0 6px;font-weight:700;color:#111827;">Call to confirm: ${e(address.recipientName)}</p>
+      <p style="margin:0 0 6px;font-weight:700;color:#111827;">${e(order.autoConfirmed ? `${AUTO_CONFIRMED}: ${address.recipientName}` : `Call to confirm: ${address.recipientName}`)}</p>
       <p style="margin:0;line-height:1.8;">${[
         phone && phoneDisplay
           ? `${link(`tel:${phone}`, phoneDisplay)} · ${link(`https://wa.me/${phone.replace(/^\+/, "")}`, "WhatsApp")}`
@@ -107,7 +110,9 @@ export function newOrderEmail(
     `New order ${reference} — ${total}`,
     `${account} · ${address.city}, ${address.state}`,
     "",
-    `Call to confirm: ${phoneDisplay ?? "(no phone)"} — ${address.recipientName}`,
+    order.autoConfirmed
+      ? `${AUTO_CONFIRMED}: ${phoneDisplay ?? "(no phone)"} — ${address.recipientName}`
+      : `Call to confirm: ${phoneDisplay ?? "(no phone)"} — ${address.recipientName}`,
     `Email: ${order.email}`,
     ...(history ? [history.line, ...(history.warning ? [history.warning] : [])] : []),
     "",

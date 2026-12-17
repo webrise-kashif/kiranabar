@@ -450,6 +450,22 @@ access token. Payment is cash on delivery; admin status moves are below in
   (so a courier can call it, and staff can match a customer's orders by
   it), a province from `PAKISTAN_PROVINCES`, an optional postal code.
 
+### Confirming returning customers automatically
+
+Checkout looks up the order's mobile number (the same per-number history
+the new-order email and the admin show) before its transaction: if
+`CheckoutSettings.autoConfirmTrusted` is on and the number has at least
+one DELIVERED order and no CANCELLED or RETURNED ones, the order is
+created as CONFIRMED with `autoConfirmed` set. Confirming only changes the
+status (stock is reserved at checkout either way), so this is the same as
+staff confirming it at once. If the history can't be looked up, the order
+is simply PLACED, as before. The confirmation and new-order emails word
+themselves accordingly; no status email is sent for it.
+
+API e2e specs that walk orders through every status from PLACED switch the
+setting off for their run (`test/support/auto-confirm.ts`), because the
+shared test numbers gather delivered orders across specs.
+
 ### Admin order management
 
 Two capabilities, both `ADMIN`/`SUPER_ADMIN`-only, satisfy

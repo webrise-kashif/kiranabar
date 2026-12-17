@@ -5,6 +5,8 @@ export interface CheckoutSettings {
   freeShippingThreshold: string | null;
   /** Cash on delivery isn't offered above this order total; null means no limit. */
   cashOnDeliveryLimit: string | null;
+  /** Orders from numbers with a clean record (delivered before, never refused or cancelled) are confirmed without a call. */
+  autoConfirmTrusted: boolean;
 }
 
 /** A customer email whose wording staff can change. */

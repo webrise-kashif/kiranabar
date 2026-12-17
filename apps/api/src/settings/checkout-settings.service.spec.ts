@@ -9,6 +9,7 @@ function row(overrides: Record<string, unknown> = {}) {
     shippingFee: new Prisma.Decimal("250"),
     freeShippingThreshold: new Prisma.Decimal("5000"),
     cashOnDeliveryLimit: null,
+    autoConfirmTrusted: true,
     updatedAt: new Date(),
     ...overrides,
   };
@@ -29,6 +30,7 @@ describe("CheckoutSettingsService", () => {
         shippingFee: "250.00",
         freeShippingThreshold: "5000.00",
         cashOnDeliveryLimit: null,
+        autoConfirmTrusted: true,
       });
       expect(prisma.checkoutSettings.upsert).toHaveBeenCalledWith({
         where: { id: 1 },
@@ -41,16 +43,26 @@ describe("CheckoutSettingsService", () => {
   describe("update", () => {
     it("saves every setting, null switching one off", async () => {
       prisma.checkoutSettings.upsert.mockResolvedValue(
-        row({ shippingFee: new Prisma.Decimal("150"), freeShippingThreshold: null }),
+        row({
+          shippingFee: new Prisma.Decimal("150"),
+          freeShippingThreshold: null,
+          autoConfirmTrusted: false,
+        }),
       );
 
       const result = await service.update({
         shippingFee: "150",
         freeShippingThreshold: null,
         cashOnDeliveryLimit: null,
+        autoConfirmTrusted: false,
       });
 
-      const data = { shippingFee: "150", freeShippingThreshold: null, cashOnDeliveryLimit: null };
+      const data = {
+        shippingFee: "150",
+        freeShippingThreshold: null,
+        cashOnDeliveryLimit: null,
+        autoConfirmTrusted: false,
+      };
       expect(prisma.checkoutSettings.upsert).toHaveBeenCalledWith({
         where: { id: 1 },
         create: { id: 1, ...data },
@@ -60,6 +72,7 @@ describe("CheckoutSettingsService", () => {
         shippingFee: "150.00",
         freeShippingThreshold: null,
         cashOnDeliveryLimit: null,
+        autoConfirmTrusted: false,
       });
     });
   });
