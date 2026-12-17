@@ -20,6 +20,7 @@ function buildService(overrides: Partial<Env> = {}): AppConfigService {
     SMTP_SECURE: false,
     STORE_URL: "http://localhost:3001",
     ADMIN_URL: "http://localhost:5173",
+    REVIEW_REMINDER_DAYS: 3,
     ...overrides,
   };
 
@@ -102,6 +103,10 @@ describe("AppConfigService", () => {
       buildService({ ORDER_NOTIFICATION_EMAILS: ["orders@kiranabar.pk"] }).orderNotificationEmails,
     ).toEqual(["orders@kiranabar.pk"]);
     expect(buildService().adminUrl).toBe("http://localhost:5173");
+  });
+
+  it("exposes how many days after delivery to ask for reviews", () => {
+    expect(buildService({ REVIEW_REMINDER_DAYS: 5 }).reviewReminderDays).toBe(5);
   });
 
   it("exposes log-to-files email, and a complete SMTP configuration", () => {

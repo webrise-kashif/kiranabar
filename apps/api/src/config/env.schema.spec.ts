@@ -144,6 +144,12 @@ describe("validateEnv", () => {
       ).toThrow(/ORDER_NOTIFICATION_EMAILS/);
     });
 
+    it("sends review reminders 3 days after delivery unless told otherwise", () => {
+      expect(validateEnv(baseEnv).REVIEW_REMINDER_DAYS).toBe(3);
+      expect(validateEnv({ ...baseEnv, REVIEW_REMINDER_DAYS: "5" }).REVIEW_REMINDER_DAYS).toBe(5);
+      expect(() => validateEnv({ ...baseEnv, REVIEW_REMINDER_DAYS: "0" })).toThrow();
+    });
+
     it("rejects an unknown provider", () => {
       expect(() => validateEnv({ ...baseEnv, EMAIL_PROVIDER: "carrier-pigeon" })).toThrow();
     });

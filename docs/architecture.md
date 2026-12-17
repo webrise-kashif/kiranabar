@@ -524,6 +524,13 @@ with). The provider is checked at startup like image storage's:
   `null` for statuses with nothing to say (PLACED, RETURNED). A guest's
   status emails link to Track your order: their access token is stored only
   as a hash, so it can't be included again.
+- **Review reminders run on a schedule** (`ReviewRemindersService`, hourly
+  via `@nestjs/schedule`): delivered account orders past
+  `REVIEW_REMINDER_DAYS` with no `reviewReminderSentAt`. Each order is
+  claimed with a conditional update before anything is sent, so it's
+  reminded at most once even across API instances; a failed send releases
+  the claim for the next run. `Order.deliveredAt` is set by the DELIVERED
+  move for this.
 - **A guest's email carries their access token** in its "View your order"
   link -- the token is otherwise shown only once, in checkout's response, so
   the email is how a guest keeps it.

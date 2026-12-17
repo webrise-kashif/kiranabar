@@ -464,6 +464,10 @@ export class OrdersService {
     if (targetStatus === "DELIVERED" && order.paymentMethod === "CASH_ON_DELIVERY") {
       data.paymentStatus = "PAID";
     }
+    // When it arrived: the review reminder goes out a few days later.
+    if (targetStatus === "DELIVERED") {
+      data.deliveredAt = new Date();
+    }
 
     const updated = await this.prisma.$transaction(async (tx) => {
       const moved = await tx.order

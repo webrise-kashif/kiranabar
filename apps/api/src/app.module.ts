@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { ScheduleModule } from "@nestjs/schedule";
 import { AuthModule } from "./auth/auth.module";
 import { CartModule } from "./cart/cart.module";
 import { CollectionsModule } from "./collections/collections.module";
@@ -20,6 +21,8 @@ import { UsersModule } from "./users/users.module";
 @Module({
   imports: [
     AppConfigModule,
+    // Timed jobs, e.g. the hourly review reminders (reviews/).
+    ScheduleModule.forRoot(),
     PrismaModule,
     HealthModule,
     // Domain foundations -- module boundaries only, no business logic yet.

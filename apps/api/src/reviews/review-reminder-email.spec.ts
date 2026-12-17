@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { reviewReminderEmail } from "./review-reminder-email";
+
+const INPUT = {
+  orderId: "01a1b2c3-0000-7000-8000-00001a2b3c4d",
+  email: "ayesha@example.com",
+  name: "Ayesha Khan",
+  products: [
+    { name: "Gold Bangle", slug: "gold-bangle" },
+    { name: "Steel Shower Set", slug: "steel-shower-set" },
+  ],
+  storeUrl: "https://kiranabar.pk",
+};
+
+describe("reviewReminderEmail", () => {
+  it("goes to the customer, asking about their order", () => {
+    const email = reviewReminderEmail(INPUT);
+
+    expect(email.to).toBe("ayesha@example.com");
+    expect(email.subject).toBe("How's your order #1A2B3C4D? Tell other shoppers");
+  });
+
+  it("asks for a review of each item, linking straight to its review form", () => {
+    const { html, text } = reviewReminderEmail(INPUT);
+
+    expect(html).toContain("Hi Ayesha Khan, we hope you're enjoying your order.");
+    expect(html).toContain('href="https://kiranabar.pk/products/gold-bangle#reviews"');
+    expect(html).toContain('href="https://kiranabar.pk/products/steel-shower-set#reviews"');
+    expect(html).toContain("Gold Bangle");
+    for (const line of [
+      "Gold Bangle: https://kiranabar.pk/products/gold-bangle#reviews",
+      "Steel Shower Set: https://kiranabar.pk/products/steel-shower-set#reviews",
+    ]) {
+      expect(text).toContain(line);
+    }
+  });
+
+  it("says it only takes a minute, and how to get help instead", () => {
+    const { html, text } = reviewReminderEmail(INPUT);
+
+    expect(text).toContain("It only takes a minute");
+    expect(html).toContain('href="https://wa.me/923344695252"');
+  });
+
+  it("escapes what the customer and staff typed", () => {
+    const { html } = reviewReminderEmail({
+      ...INPUT,
+      name: "<b>Ayesha</b>",
+      products: [{ name: "Pots & <Pans>", slug: "pots" }],
+    });
+
+    expect(html).not.toContain("<b>Ayesha</b>");
+    expect(html).toContain("Pots &amp; &lt;Pans&gt;");
+  });
+});

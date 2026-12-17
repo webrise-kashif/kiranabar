@@ -424,12 +424,19 @@ model Order {
   /// Optional even when a billing address is given; normalized like shippingPhone.
   billingPhone      String? @map("billing_phone")
 
+  /// Set when the order is marked DELIVERED.
+  deliveredAt          DateTime? @map("delivered_at")
+  /// Set once the "review what you bought" email has gone out (or the order
+  /// needed none), so each order gets at most one.
+  reviewReminderSentAt DateTime? @map("review_reminder_sent_at")
+
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([userId])
   @@index([status])
   @@index([shippingPhone])
+  @@index([reviewReminderSentAt, deliveredAt])
   @@map("orders")
 }
 
