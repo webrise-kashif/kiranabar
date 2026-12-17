@@ -18,4 +18,17 @@ describe("Privacy policy page", () => {
     expect(wrapper.text()).toContain("We never sell your information.");
     expect(wrapper.find("a[href='mailto:kiranabarofficial@gmail.com']").exists()).toBe(true);
   });
+
+  it("lists its sections at the top, each jumping to that section's heading", async () => {
+    const wrapper = await mountSuspended(PrivacyPage, { route: "/policies/privacy" });
+
+    const links = wrapper.findAll("nav[aria-label='On this page'] a");
+    expect(links.map((link) => link.text())).toEqual(
+      wrapper.findAll("article h2").map((heading) => heading.text()),
+    );
+    for (const link of links) {
+      const heading = wrapper.get(`article h2${link.attributes("href")}`);
+      expect(heading.text()).toBe(link.text());
+    }
+  });
 });
