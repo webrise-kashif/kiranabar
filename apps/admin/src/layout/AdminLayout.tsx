@@ -1,9 +1,11 @@
-import { NavLink, Outlet } from "react-router";
+import { Link, NavLink, Outlet } from "react-router";
 import { useAuth } from "../auth/auth-context";
 import { Logo } from "../components/Logo";
 import { UserMenu } from "./UserMenu";
 
 const NAV_LINKS = [
+  // `end`: only the dashboard itself, not every page under "/".
+  { to: "/", label: "Dashboard", end: true },
   { to: "/products", label: "Products" },
   { to: "/collections", label: "Collections" },
   { to: "/slides", label: "Slideshow" },
@@ -21,7 +23,9 @@ export function AdminLayout() {
     <div className="flex min-h-screen bg-gray-50">
       <aside className="flex w-60 shrink-0 flex-col bg-gray-900">
         <div className="flex h-16 items-center px-6">
-          <Logo light />
+          <Link to="/" aria-label="Kiranabar — dashboard">
+            <Logo light />
+          </Link>
         </div>
         <nav aria-label="Main" className="flex-1 px-3 py-4">
           <ul className="space-y-1">
@@ -29,6 +33,7 @@ export function AdminLayout() {
               <li key={link.to}>
                 <NavLink
                   to={link.to}
+                  end={link.end}
                   className={({ isActive }) =>
                     `block rounded-md px-3 py-2 text-sm font-medium transition-colors ${
                       isActive

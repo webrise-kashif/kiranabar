@@ -142,6 +142,37 @@ describe("App", () => {
     expect(await screen.findByRole("heading", { name: "Customer emails" })).toBeInTheDocument();
   });
 
+  it("leads back to the dashboard from anywhere: first in the sidebar, and the logo", async () => {
+    mockFetchRoutes({
+      "/auth/me": () => jsonResponse({ data: { user: ADMIN_USER } }),
+      "/dashboard": () => jsonResponse({ error: { code: "X", message: "Not needed here" } }, 500),
+      "/products": () => jsonResponse({ data: { items: [], total: 0, page: 1, pageSize: 20 } }),
+      "/collections": () => jsonResponse({ data: { items: [], total: 0, page: 1, pageSize: 100 } }),
+    });
+    window.history.pushState({}, "", "/");
+    renderApp();
+    const user = userEvent.setup();
+
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    const dashboard = within(nav).getAllByRole("link")[0]!;
+    expect(dashboard).toHaveTextContent("Dashboard");
+    expect(dashboard).toHaveAttribute("href", "/");
+    expect(dashboard).toHaveAttribute("aria-current", "page");
+
+    // Elsewhere, Dashboard isn't marked as the current page.
+    await user.click(within(nav).getByRole("link", { name: "Products" }));
+    await screen.findByRole("heading", { name: "Products" });
+    expect(within(nav).getByRole("link", { name: "Dashboard" })).not.toHaveAttribute(
+      "aria-current",
+    );
+
+    // The logo goes home too.
+    const logo = screen.getByRole("link", { name: "Kiranabar — dashboard" });
+    expect(logo).toHaveAttribute("href", "/");
+    await user.click(logo);
+    expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
+  });
+
   it("shows the Kiranabar logo in the signed-in sidebar", async () => {
     mockFetchRoutes({
       "/auth/me": () => jsonResponse({ data: { user: ADMIN_USER } }),
