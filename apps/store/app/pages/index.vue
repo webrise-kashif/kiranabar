@@ -25,20 +25,32 @@ const topCollections = computed(() =>
 
 // Only what the store really does -- no delivery times or guarantees it
 // can't back up.
+// Why shop here -- beyond cash on delivery, delivery and returns, which
+// the footer's strip just below already promises.
 const BENEFITS = [
   {
-    title: "Track every order",
-    text: "See every order and its status — placed, paid, shipped, delivered — under My orders.",
+    icon: "track",
+    title: "Track your order",
+    text: "Follow it from confirmed to shipped to delivered, with email updates at every step.",
+    link: { label: "Track order", to: "/track-order" },
   },
   {
-    title: "Cancel before it's paid",
-    text: "Changed your mind? Cancel an order yourself while it's still being placed.",
+    icon: "cancel",
+    title: "Change your mind?",
+    text: "Cancel your order yourself any time before it ships.",
   },
   {
-    title: "Your cart follows you",
-    text: "Shop as a guest, then sign in at checkout — everything in your cart comes with you.",
+    icon: "star",
+    title: "Reviews from real buyers",
+    text: "Only customers who received a product can review it, so you know what you're getting.",
   },
-];
+  {
+    icon: "chat",
+    title: "Help on WhatsApp",
+    text: `Talk to a real person, ${STORE_CONTACT.hours}.`,
+    link: { label: "Chat on WhatsApp", to: whatsappUrl(), external: true },
+  },
+] as const;
 </script>
 
 <template>
@@ -117,19 +129,45 @@ const BENEFITS = [
       </section>
 
       <section data-benefits>
-        <h2 class="text-center text-2xl font-bold tracking-tight text-gray-900">
-          Why shop with us
-        </h2>
-        <div class="mt-8 grid gap-6 md:grid-cols-3">
-          <div
+        <div class="text-center">
+          <h2 class="text-2xl font-bold tracking-tight text-gray-900">Why shop with us</h2>
+          <p class="mt-2 text-gray-600">Shopping online should feel as safe as your local store.</p>
+        </div>
+        <ul class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <li
             v-for="benefit in BENEFITS"
             :key="benefit.title"
-            class="rounded-lg border border-gray-200 bg-white p-6 text-center shadow-sm"
+            data-benefit
+            class="flex gap-4 rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:flex-col sm:gap-0 sm:p-6"
           >
-            <h3 class="font-semibold text-gray-900">{{ benefit.title }}</h3>
-            <p class="mt-2 text-sm text-gray-600">{{ benefit.text }}</p>
-          </div>
-        </div>
+            <!-- Beside the text on phones, above it from tablets up. -->
+            <span
+              class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
+            >
+              <BenefitIcon :name="benefit.icon" class="h-6 w-6" />
+            </span>
+            <div class="flex flex-1 flex-col">
+              <h3 class="font-semibold text-gray-900 sm:mt-4">{{ benefit.title }}</h3>
+              <p class="mt-1 text-sm leading-relaxed text-gray-600 sm:mt-2">{{ benefit.text }}</p>
+              <template v-if="'link' in benefit">
+                <a
+                  v-if="'external' in benefit.link"
+                  :href="benefit.link.to"
+                  target="_blank"
+                  rel="noopener"
+                  class="mt-auto pt-3 text-sm font-semibold text-primary hover:underline sm:pt-4"
+                  >{{ benefit.link.label }}</a
+                >
+                <NuxtLink
+                  v-else
+                  :to="benefit.link.to"
+                  class="mt-auto pt-3 text-sm font-semibold text-primary hover:underline sm:pt-4"
+                  >{{ benefit.link.label }}</NuxtLink
+                >
+              </template>
+            </div>
+          </li>
+        </ul>
       </section>
     </div>
   </main>

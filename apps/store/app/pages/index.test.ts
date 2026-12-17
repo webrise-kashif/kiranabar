@@ -219,7 +219,9 @@ describe("Landing page", () => {
     expect(cards[1]!.find("[data-sale]").exists()).toBe(false);
   });
 
-  it("explains, in three points, what the store actually offers", async () => {
+  // Its own reasons: the footer's strip just below already covers cash on
+  // delivery, delivery and returns.
+  it("gives four reasons to shop here, each with an icon and where to go next", async () => {
     mockFetchRoutes({
       "/collections": () => jsonResponse(page([])),
       "/products": () => jsonResponse(page([])),
@@ -227,10 +229,30 @@ describe("Landing page", () => {
 
     const wrapper = await mountLanding();
 
-    expect(wrapper.findAll("[data-benefits] h3").map((heading) => heading.text())).toEqual([
-      "Track every order",
-      "Cancel before it's paid",
-      "Your cart follows you",
+    const benefits = wrapper.findAll("[data-benefits] [data-benefit]");
+    expect(benefits.map((benefit) => benefit.find("h3").text())).toEqual([
+      "Track your order",
+      "Change your mind?",
+      "Reviews from real buyers",
+      "Help on WhatsApp",
+    ]);
+    for (const benefit of benefits) {
+      expect(benefit.find("svg[aria-hidden='true']").exists()).toBe(true);
+    }
+    expect(benefits[0]!.text()).toContain("email updates at every step");
+    expect(benefits[1]!.text()).toContain("Cancel your order yourself any time before it ships.");
+    expect(benefits[2]!.text()).toContain("Only customers who received a product can review it");
+    expect(benefits[3]!.text()).toContain("Monday to Saturday, 7:00 AM – 5:00 PM");
+    expect(
+      benefits.map((benefit) => {
+        const link = benefit.find("a");
+        return link.exists() ? [link.text(), link.attributes("href")] : null;
+      }),
+    ).toEqual([
+      ["Track order", "/track-order"],
+      null,
+      null,
+      ["Chat on WhatsApp", "https://wa.me/923344695252"],
     ]);
   });
 
