@@ -76,6 +76,10 @@ describe("DashboardPage", () => {
     expect(items[1]).toHaveTextContent("Gold Bangle");
     expect(items[1]).toHaveTextContent("2 left");
     expect(within(items[1]!).getByRole("link")).toHaveAttribute("href", "/products/p-bangle");
+    expect(within(low).getByRole("link", { name: "See all running low" })).toHaveAttribute(
+      "href",
+      "/products?stock=low",
+    );
   });
 
   it("says how many more are running low than it lists", async () => {

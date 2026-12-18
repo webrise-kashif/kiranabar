@@ -23,5 +23,14 @@ export const checkoutSettingsSchema = z.object({
    * refused or cancelled. Required, so saving never switches it back on.
    */
   autoConfirmTrusted: z.boolean(),
+  /**
+   * Staff are warned (dashboard, product badges, an email) when an on-sale
+   * item's stock falls to this or below. Required, like autoConfirmTrusted.
+   */
+  lowStockThreshold: z.coerce
+    .number()
+    .int("Use a whole number")
+    .min(1, "Use 1 or more")
+    .max(1000, "Use 1000 or less"),
 });
 export type CheckoutSettingsInput = z.infer<typeof checkoutSettingsSchema>;

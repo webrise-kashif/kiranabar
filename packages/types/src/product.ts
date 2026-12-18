@@ -87,8 +87,20 @@ export interface Product {
   variants: ProductVariant[];
   /** From the product's visible reviews. */
   rating: ProductRating;
+  /** Staff only (the admin's lists): stock on sale, against the warning level. */
+  stock?: ProductStock;
   createdAt: string;
   updatedAt: string;
+}
+
+/**
+ * Units on sale and how that compares with the staff's low-stock level. A
+ * product with on-sale variants is counted by them (its own stock is
+ * unused): LOW if any is at the level or below, OUT if all are sold out.
+ */
+export interface ProductStock {
+  available: number;
+  level: "OK" | "LOW" | "OUT";
 }
 
 /**

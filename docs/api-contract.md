@@ -616,3 +616,5 @@ rate on every order (no free-delivery amount) and there's no limit.
 Every future entry in this table must trace back to an item in
 `docs/requirements.md`. Do not add a row here to describe a hoped-for or assumed
 endpoint — add it once the endpoint is actually implemented.
+
+Staff product lists also carry `stock: { available, level: "OK" | "LOW" | "OUT" }` per product, against `CheckoutSettings.lowStockThreshold`, and accept `?stock=low` (on-sale products at or below it; a variant counts on its own). Shoppers get neither.

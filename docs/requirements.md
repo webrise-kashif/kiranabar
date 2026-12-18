@@ -108,8 +108,16 @@ at endpoints ahead of time.
 - **Dashboard**: the admin's landing page shows what needs attention --
   orders to confirm, to ship and out for delivery, and reviews written this
   week, each opening its list -- and what's running low: on-sale products
-  (or, for products with variants, each on-sale variant) with 5 or fewer
-  left, lowest first, each opening its product. Not a sales report:
+  (or, for products with variants, each on-sale variant) at or below the
+  low-stock level, lowest first, each opening its product.
+- **Low-stock warnings**: staff choose the level in Delivery & payment
+  ("Warn when stock falls to", 5 to start). The admin's Products list
+  shows each product's stock on sale (by its variants, when it has them)
+  with a "Low stock" or "Sold out" badge, and filters to "Running low"
+  (also from `/products?stock=low`). When an order takes an item down to
+  the level -- and again when it sells out -- the staff are emailed
+  (`ORDER_NOTIFICATION_EMAILS`), not on every order in between. The
+  store's "Hurry, only N left!" on product pages is separate (fixed at 5). Not a sales report:
   analytics stay out of scope.
 - **Refunds**: on a delivered (so paid) order, staff record money paid
   back -- any amount, several times, never more than was paid in all --

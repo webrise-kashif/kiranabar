@@ -1,6 +1,6 @@
 import type { Product, ProductStatus } from "@kiranabar/types";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { Field } from "../components/Field";
@@ -31,6 +31,9 @@ export function ProductsListPage() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<ProductStatus | "">("");
+  // ?stock=low opens it already narrowed (e.g. from the low-stock email).
+  const [searchParams] = useSearchParams();
+  const [stock, setStock] = useState<"" | "low">(searchParams.get("stock") === "low" ? "low" : "");
   const [actionError, setActionError] = useState<string | null>(null);
 
   const { data, loading, error, refetch } = usePaginatedList<Product>("/products", {
@@ -38,6 +41,7 @@ export function ProductsListPage() {
     pageSize: PAGE_SIZE,
     search: search || undefined,
     status: status || undefined,
+    stock: stock || undefined,
   });
 
   async function handleArchive(product: Product): Promise<void> {
@@ -114,6 +118,22 @@ export function ProductsListPage() {
             </select>
           </Field>
         </div>
+        <div className="w-48">
+          <Field label="Stock" htmlFor="product-stock">
+            <select
+              id="product-stock"
+              value={stock}
+              onChange={(event) => {
+                setStock(event.target.value as "" | "low");
+                setPage(1);
+              }}
+              className={inputClass}
+            >
+              <option value="">All</option>
+              <option value="low">Running low</option>
+            </select>
+          </Field>
+        </div>
       </form>
 
       {toastMessage && <Toast message={toastMessage} onClose={() => setToastMessage(null)} />}
@@ -160,7 +180,9 @@ export function ProductsListPage() {
                   <Td>
                     <Badge tone={catalogStatusTone(product.status)}>{product.status}</Badge>
                   </Td>
-                  <Td>{product.inventory?.quantityAvailable ?? "—"}</Td>
+                  <Td>
+                    <StockCell product={product} />
+                  </Td>
                   <Td>
                     <div className="flex gap-2">
                       {product.status !== "ARCHIVED" && (
@@ -196,5 +218,21 @@ export function ProductsListPage() {
         </>
       )}
     </>
+  );
+}
+
+/**
+ * Stock on sale, as the API counts it (a product with variants by its
+ * variants), flagged against the low-stock level in the settings.
+ */
+function StockCell({ product }: { product: Product }) {
+  if (!product.stock) return <>{product.inventory?.quantityAvailable ?? "—"}</>;
+  const { available, level } = product.stock;
+  return (
+    <span className="flex items-center gap-2">
+      {available}
+      {level === "LOW" && <Badge tone="amber">Low stock</Badge>}
+      {level === "OUT" && <Badge tone="red">Sold out</Badge>}
+    </span>
   );
 }

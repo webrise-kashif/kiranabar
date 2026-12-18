@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CollectionsService } from "../collections/collections.service";
 import type { PrismaService } from "../prisma/prisma.service";
+import type { CheckoutSettingsService } from "../settings/checkout-settings.service";
 import { ProductsService } from "./products.service";
 
 const DB_PRODUCT = {
@@ -90,14 +91,17 @@ function buildCollectionsServiceMock() {
 describe("ProductsService", () => {
   let prisma: ReturnType<typeof buildPrismaMock>;
   let collectionsService: ReturnType<typeof buildCollectionsServiceMock>;
+  let settings: { get: ReturnType<typeof vi.fn> };
   let service: ProductsService;
 
   beforeEach(() => {
     prisma = buildPrismaMock();
     collectionsService = buildCollectionsServiceMock();
+    settings = { get: vi.fn().mockResolvedValue({ lowStockThreshold: 5 }) };
     service = new ProductsService(
       prisma as unknown as PrismaService,
       collectionsService as unknown as CollectionsService,
+      settings as unknown as CheckoutSettingsService,
     );
   });
 
@@ -235,6 +239,61 @@ describe("ProductsService", () => {
 
       const call = prisma.product.findMany.mock.calls[0]?.[0] as { where: Record<string, unknown> };
       expect(call.where).not.toHaveProperty("status");
+    });
+
+    it("gives staff each product's stock against their warning level", async () => {
+      settings.get.mockResolvedValue({ lowStockThreshold: 25 });
+      prisma.product.findMany.mockResolvedValue([DB_PRODUCT]);
+      prisma.product.count.mockResolvedValue(1);
+
+      const result = await service.findMany({ page: 1, pageSize: 20 }, true);
+
+      expect(result.items[0]!.stock).toEqual({
+        available: DB_PRODUCT.inventory.quantityAvailable,
+        level: DB_PRODUCT.inventory.quantityAvailable <= 25 ? "LOW" : "OK",
+      });
+    });
+
+    it("leaves the stock summary out for shoppers", async () => {
+      prisma.product.findMany.mockResolvedValue([DB_PRODUCT]);
+      prisma.product.count.mockResolvedValue(1);
+
+      const result = await service.findMany({ page: 1, pageSize: 20 }, false);
+
+      expect(result.items[0]).not.toHaveProperty("stock");
+    });
+
+    it("narrows staff to on-sale products running low, counting variants on their own", async () => {
+      settings.get.mockResolvedValue({ lowStockThreshold: 7 });
+      prisma.product.findMany.mockResolvedValue([]);
+      prisma.product.count.mockResolvedValue(0);
+
+      await service.findMany({ page: 1, pageSize: 20, stock: "low" }, true);
+
+      const call = prisma.product.findMany.mock.calls[0]?.[0] as { where: Record<string, unknown> };
+      const low = { quantityAvailable: { lte: 7 } };
+      // Under AND, so it combines with the on-sale filter's own OR.
+      expect(call.where).toMatchObject({
+        status: "ACTIVE",
+        AND: [
+          {
+            OR: [
+              { variants: { none: { status: "ACTIVE" } }, inventory: { is: low } },
+              { variants: { some: { status: "ACTIVE", inventory: { is: low } } } },
+            ],
+          },
+        ],
+      });
+    });
+
+    it("ignores the low-stock filter for shoppers", async () => {
+      prisma.product.findMany.mockResolvedValue([]);
+      prisma.product.count.mockResolvedValue(0);
+
+      await service.findMany({ page: 1, pageSize: 20, stock: "low" }, false);
+
+      const call = prisma.product.findMany.mock.calls[0]?.[0] as { where: Record<string, unknown> };
+      expect(call.where).not.toHaveProperty("AND");
     });
   });
 

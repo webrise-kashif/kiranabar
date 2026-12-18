@@ -49,7 +49,7 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
     return extractCookies(res);
   }
 
-  async function setSettings(settings: Record<string, string | boolean | null>) {
+  async function setSettings(settings: Record<string, string | boolean | number | null>) {
     await api()
       .put("/api/v1/settings/checkout")
       .set("Cookie", adminCookies)
@@ -123,6 +123,7 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
       freeShippingThreshold: null,
       cashOnDeliveryLimit: null,
       autoConfirmTrusted: false,
+      lowStockThreshold: 5,
     });
   });
 
@@ -148,12 +149,14 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
         freeShippingThreshold: null,
         cashOnDeliveryLimit: null,
         autoConfirmTrusted: true,
+        lowStockThreshold: 5,
       });
       await setSettings({
         shippingFee: "0",
         freeShippingThreshold: null,
         cashOnDeliveryLimit: null,
         autoConfirmTrusted: false,
+        lowStockThreshold: 5,
       });
     });
 
@@ -164,6 +167,7 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
         freeShippingThreshold: null,
         cashOnDeliveryLimit: null,
         autoConfirmTrusted: false,
+        lowStockThreshold: 5,
       });
     });
 
@@ -186,6 +190,7 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
           freeShippingThreshold: null,
           cashOnDeliveryLimit: null,
           autoConfirmTrusted: false,
+          lowStockThreshold: 5,
         })
         .expect(400);
       expect(res.body.error).toBeDefined();
@@ -200,6 +205,7 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
           freeShippingThreshold: "5000",
           cashOnDeliveryLimit: "",
           autoConfirmTrusted: false,
+          lowStockThreshold: 5,
         })
         .expect(200);
       expect(res.body.data).toEqual({
@@ -207,6 +213,7 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
         freeShippingThreshold: "5000.00",
         cashOnDeliveryLimit: null,
         autoConfirmTrusted: false,
+        lowStockThreshold: 5,
       });
     });
   });
@@ -218,6 +225,7 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
         freeShippingThreshold: "5000",
         cashOnDeliveryLimit: null,
         autoConfirmTrusted: false,
+        lowStockThreshold: 5,
       });
       const guest = await guestWithCart(2);
 
@@ -244,6 +252,7 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
         freeShippingThreshold: "5000",
         cashOnDeliveryLimit: null,
         autoConfirmTrusted: false,
+        lowStockThreshold: 5,
       });
       const guest = await guestWithCart(1);
 
@@ -262,6 +271,7 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
         freeShippingThreshold: null,
         cashOnDeliveryLimit: null,
         autoConfirmTrusted: false,
+        lowStockThreshold: 5,
       });
     });
   });
@@ -273,6 +283,7 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
         freeShippingThreshold: null,
         cashOnDeliveryLimit: "1500",
         autoConfirmTrusted: false,
+        lowStockThreshold: 5,
       });
       const guest = await guestWithCart(2);
       const before = await stock();
@@ -295,6 +306,7 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
         freeShippingThreshold: null,
         cashOnDeliveryLimit: "1000",
         autoConfirmTrusted: false,
+        lowStockThreshold: 5,
       });
       await guestOrder(1);
       await setSettings({
@@ -302,6 +314,7 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
         freeShippingThreshold: null,
         cashOnDeliveryLimit: null,
         autoConfirmTrusted: false,
+        lowStockThreshold: 5,
       });
     });
   });

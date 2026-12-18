@@ -72,5 +72,6 @@ function toSettings(row: SettingsRow): CheckoutSettings {
     freeShippingThreshold: row.freeShippingThreshold?.toFixed(2) ?? null,
     cashOnDeliveryLimit: row.cashOnDeliveryLimit?.toFixed(2) ?? null,
     autoConfirmTrusted: row.autoConfirmTrusted,
+    lowStockThreshold: row.lowStockThreshold,
   };
 }

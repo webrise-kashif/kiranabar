@@ -23,12 +23,28 @@ function image(overrides: Record<string, unknown>) {
 
 const ARCHIVED_PRODUCT = { ...PRODUCT, status: "ARCHIVED" };
 
-function renderPage() {
+function renderPage(path = "/products") {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <ProductsListPage />
     </MemoryRouter>,
   );
+}
+
+/** The list endpoint's answer, and the query each request asked for. */
+function mockList(items: unknown[]) {
+  const queries: URLSearchParams[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      queries.push(url.searchParams);
+      return Promise.resolve(
+        jsonResponse({ data: { items, total: items.length, page: 1, pageSize: 20 } }),
+      );
+    }),
+  );
+  return queries;
 }
 
 describe("ProductsListPage", () => {
@@ -221,5 +237,44 @@ describe("ProductsListPage", () => {
       fetchMock.mock.calls.some(([url]) => (url as string).toString().includes("/permanent")),
     ).toBe(false);
     confirmSpy.mockRestore();
+  });
+
+  it("flags stock that's running low or sold out, counted the way the store sells it", async () => {
+    mockList([
+      { ...PRODUCT, id: "a", name: "Gold Bangle", stock: { available: 2, level: "LOW" } },
+      { ...PRODUCT, id: "b", name: "Hoodie", stock: { available: 0, level: "OUT" } },
+      { ...PRODUCT, id: "c", name: "Steel Pot", stock: { available: 40, level: "OK" } },
+    ]);
+
+    renderPage();
+
+    const row = async (name: string) =>
+      (await screen.findByRole("link", { name })).closest("tr") as HTMLElement;
+    expect(within(await row("Gold Bangle")).getByText("Low stock")).toBeInTheDocument();
+    expect(await row("Gold Bangle")).toHaveTextContent("2");
+    expect(within(await row("Hoodie")).getByText("Sold out")).toBeInTheDocument();
+    const plenty = await row("Steel Pot");
+    expect(plenty).toHaveTextContent("40");
+    expect(within(plenty).queryByText(/Low stock|Sold out/)).toBeNull();
+  });
+
+  it("narrows the list to what's running low", async () => {
+    const queries = mockList([PRODUCT]);
+    renderPage();
+    await screen.findByRole("link", { name: "Classic Tee" });
+
+    await userEvent.selectOptions(screen.getByLabelText("Stock"), "Running low");
+
+    await waitFor(() => expect(queries.at(-1)?.get("stock")).toBe("low"));
+  });
+
+  it("opens already narrowed to what's running low from a link (e.g. the warning email)", async () => {
+    const queries = mockList([PRODUCT]);
+
+    renderPage("/products?stock=low");
+
+    await screen.findByRole("link", { name: "Classic Tee" });
+    expect(screen.getByLabelText("Stock")).toHaveValue("low");
+    expect(queries[0]?.get("stock")).toBe("low");
   });
 });

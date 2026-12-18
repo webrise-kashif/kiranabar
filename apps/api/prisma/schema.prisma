@@ -623,6 +623,8 @@ model CheckoutSettings {
   /// Confirm orders from numbers with a clean record (delivered before,
   /// never refused or cancelled) without a confirmation call.
   autoConfirmTrusted    Boolean  @default(true) @map("auto_confirm_trusted")
+  /// Staff are warned when an on-sale item's stock falls to this or below.
+  lowStockThreshold     Int      @default(5) @map("low_stock_threshold")
   updatedAt             DateTime @updatedAt @map("updated_at")
 
   @@map("checkout_settings")

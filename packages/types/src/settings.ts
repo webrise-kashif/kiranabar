@@ -7,6 +7,8 @@ export interface CheckoutSettings {
   cashOnDeliveryLimit: string | null;
   /** Orders from numbers with a clean record (delivered before, never refused or cancelled) are confirmed without a call. */
   autoConfirmTrusted: boolean;
+  /** Staff are warned when an on-sale item's stock falls to this or below. */
+  lowStockThreshold: number;
 }
 
 /** A customer email whose wording staff can change. */

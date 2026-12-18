@@ -133,6 +133,8 @@ export const productQuerySchema = paginationQuerySchema.extend({
   onSale: z.stringbool().optional(),
   /** Only products added recently (the API decides how recent). */
   newArrivals: z.stringbool().optional(),
+  /** Staff only: on-sale products at or below the low-stock level (a variant counts on its own). */
+  stock: z.enum(["low"]).optional(),
 });
 export type ProductQuery = z.infer<typeof productQuerySchema>;
 
