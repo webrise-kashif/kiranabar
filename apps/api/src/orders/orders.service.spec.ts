@@ -197,6 +197,7 @@ function buildSettingsMock() {
       freeShippingThreshold: null,
       cashOnDeliveryLimit: null,
       autoConfirmTrusted: true,
+      lowStockThreshold: 5,
     }),
     quote: vi.fn((subtotal: Prisma.Decimal) =>
       Promise.resolve({
@@ -451,6 +452,70 @@ describe("OrdersService", () => {
       await expect(service.recordRefund("order-1", REFUND, "staff-1")).resolves.toMatchObject({
         refundedTotal: "20.00",
       });
+    });
+  });
+
+  describe("warning staff when stock runs low", () => {
+    /** Checkout of the cart's 2 Classic Tees, with this many in stock first. */
+    async function checkOutWithStock(quantityAvailable: number) {
+      readyToCheckOut();
+      prisma.tx.product.findUnique.mockResolvedValue({
+        ...DB_PRODUCT,
+        inventory: { quantityAvailable, version: 0 },
+      });
+      await service.checkout(CUSTOMER, CHECKOUT);
+    }
+    const subjects = () =>
+      email.send.mock.calls.map(([message]) => (message as { subject: string }).subject);
+
+    it("emails the staff when an order takes an item down to the warning level", async () => {
+      await checkOutWithStock(6);
+
+      await vi.waitFor(() => expect(subjects()).toContain("Running low: Classic Tee — 4 left"));
+      const warning = email.send.mock.calls
+        .map(([message]) => message as { to: string; subject: string })
+        .find((message) => message.subject.startsWith("Running low"))!;
+      expect(warning.to).toBe("orders@kiranabar.pk");
+    });
+
+    it("says when an order sells an item out", async () => {
+      await checkOutWithStock(2);
+
+      await vi.waitFor(() => expect(subjects()).toContain("Sold out: Classic Tee"));
+    });
+
+    it("doesn't warn again while it was already at the level or below", async () => {
+      await checkOutWithStock(5);
+
+      // The customer's confirmation and the store's new-order email only.
+      await vi.waitFor(() => expect(email.send).toHaveBeenCalledTimes(2));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(subjects().some((subject) => /Running low|Sold out/.test(subject))).toBe(false);
+    });
+
+    it("uses the level staff chose in the settings", async () => {
+      settings.get.mockResolvedValue({
+        shippingFee: "0.00",
+        freeShippingThreshold: null,
+        cashOnDeliveryLimit: null,
+        autoConfirmTrusted: true,
+        lowStockThreshold: 10,
+      });
+
+      await checkOutWithStock(11);
+
+      await vi.waitFor(() => expect(subjects()).toContain("Running low: Classic Tee — 9 left"));
+    });
+
+    it("still takes the order when the warning can't be sent", async () => {
+      email.send.mockImplementation((message: { subject: string }) =>
+        message.subject.startsWith("Running low")
+          ? Promise.reject(new Error("SMTP down"))
+          : Promise.resolve(),
+      );
+
+      await expect(checkOutWithStock(6)).resolves.toBeUndefined();
+      expect(prisma.tx.order.create).toHaveBeenCalled();
     });
   });
 

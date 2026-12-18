@@ -2,9 +2,8 @@ import { Injectable } from "@nestjs/common";
 import type { DashboardSummary, LowStockItem } from "@kiranabar/types";
 import { describeVariant } from "../orders/email-format";
 import { PrismaService } from "../prisma/prisma.service";
+import { CheckoutSettingsService } from "../settings/checkout-settings.service";
 
-/** "Running low" means this many left, or fewer (sold out included). */
-export const LOW_STOCK_AT = 5;
 /** How many of the lowest are listed; the count covers them all. */
 const LOW_STOCK_LISTED = 8;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -17,9 +16,14 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
  */
 @Injectable()
 export class DashboardService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: CheckoutSettingsService,
+  ) {}
 
   async summary(now: Date): Promise<DashboardSummary> {
+    // "Running low": the staff's chosen level or fewer (sold out included).
+    const { lowStockThreshold } = await this.settings.get();
     const [byStatus, reviewsThisWeek, lowRows] = await Promise.all([
       this.prisma.order.groupBy({
         by: ["status"],
@@ -30,7 +34,7 @@ export class DashboardService {
         where: { createdAt: { gte: new Date(now.getTime() - WEEK_MS) } },
       }),
       this.prisma.inventory.findMany({
-        where: { quantityAvailable: { lte: LOW_STOCK_AT } },
+        where: { quantityAvailable: { lte: lowStockThreshold } },
         select: {
           quantityAvailable: true,
           product: {
@@ -91,7 +95,7 @@ export class DashboardService {
         outForDelivery: waiting("SHIPPED"),
       },
       lowStock: {
-        threshold: LOW_STOCK_AT,
+        threshold: lowStockThreshold,
         count: low.length,
         items: low.slice(0, LOW_STOCK_LISTED),
       },

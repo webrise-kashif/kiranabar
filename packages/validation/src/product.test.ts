@@ -92,6 +92,11 @@ describe("createProductImageSchema", () => {
 });
 
 describe("productQuerySchema", () => {
+  it("lets staff narrow the list to what's running low", () => {
+    expect(productQuerySchema.parse({ stock: "low" })).toMatchObject({ stock: "low" });
+    expect(productQuerySchema.safeParse({ stock: "plenty" }).success).toBe(false);
+  });
+
   it("applies pagination defaults", () => {
     expect(productQuerySchema.parse({})).toMatchObject({ page: 1, pageSize: 20 });
   });

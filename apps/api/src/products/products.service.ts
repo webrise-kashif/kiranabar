@@ -24,6 +24,8 @@ import type {
 import { Prisma } from "@prisma/client";
 import { CollectionsService } from "../collections/collections.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { CheckoutSettingsService } from "../settings/checkout-settings.service";
+import { stockSummary } from "./stock-level";
 import {
   PRODUCT_INCLUDE,
   PUBLIC_PRODUCT_INCLUDE,
@@ -71,6 +73,7 @@ export class ProductsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly collectionsService: CollectionsService,
+    private readonly settings: CheckoutSettingsService,
   ) {}
 
   async create(input: CreateProductInput): Promise<Product> {
@@ -109,7 +112,15 @@ export class ProductsService {
     includeAllStatuses: boolean,
   ): Promise<PaginatedResult<Product>> {
     const { page, pageSize, collectionId, search, onSale, newArrivals } = query;
-    const statusFilter: ProductStatus | undefined = includeAllStatuses ? query.status : "ACTIVE";
+    // Staff only: running low means on sale, so it implies ACTIVE.
+    const lowStockOnly = includeAllStatuses && query.stock === "low";
+    const statusFilter: ProductStatus | undefined = lowStockOnly
+      ? "ACTIVE"
+      : includeAllStatuses
+        ? query.status
+        : "ACTIVE";
+    const { lowStockThreshold } = await this.settings.get();
+    const low = { quantityAvailable: { lte: lowStockThreshold } };
 
     const where: Prisma.ProductWhereInput = {
       ...(collectionId ? { collectionId } : {}),
@@ -135,6 +146,23 @@ export class ProductsService {
       ...(newArrivals
         ? { createdAt: { gte: new Date(Date.now() - NEW_ARRIVAL_DAYS * 24 * 60 * 60 * 1000) } }
         : {}),
+      // The store's stock rule (see stock-level.ts): a product sells from its
+      // on-sale variants if it has any, otherwise from its own stock. Under
+      // AND so it combines with onSale's OR.
+      ...(lowStockOnly
+        ? {
+            AND: [
+              {
+                OR: [
+                  { variants: { none: { status: "ACTIVE" as const } }, inventory: { is: low } },
+                  {
+                    variants: { some: { status: "ACTIVE" as const, inventory: { is: low } } },
+                  },
+                ],
+              },
+            ],
+          }
+        : {}),
     };
 
     const [items, total] = await Promise.all([
@@ -153,7 +181,13 @@ export class ProductsService {
       items.map((item) => item.id),
     );
     return {
-      items: items.map((item) => toProduct(item, ratings.get(item.id))),
+      items: items.map((item) => {
+        const product = toProduct(item, ratings.get(item.id));
+        // Staff see stock against their warning level; shoppers don't.
+        return includeAllStatuses
+          ? { ...product, stock: stockSummary(item, lowStockThreshold) }
+          : product;
+      }),
       total,
       page,
       pageSize,

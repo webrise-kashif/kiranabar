@@ -165,6 +165,14 @@ export function DashboardPage() {
                 And {summary.lowStock.count - summary.lowStock.items.length} more running low.
               </p>
             )}
+            {summary.lowStock.count > 0 && (
+              <Link
+                to="/products?stock=low"
+                className="mt-3 inline-block text-xs font-semibold text-primary hover:underline"
+              >
+                See all running low
+              </Link>
+            )}
           </section>
         </div>
       )}

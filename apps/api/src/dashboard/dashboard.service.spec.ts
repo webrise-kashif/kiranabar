@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PrismaService } from "../prisma/prisma.service";
-import { DashboardService, LOW_STOCK_AT } from "./dashboard.service";
+import type { CheckoutSettingsService } from "../settings/checkout-settings.service";
+import { DashboardService } from "./dashboard.service";
 
 const NOW = new Date("2026-12-20T12:00:00.000Z");
 
@@ -46,15 +47,20 @@ describe("DashboardService", () => {
     review: { count: ReturnType<typeof vi.fn> };
     inventory: { findMany: ReturnType<typeof vi.fn> };
   };
+  let settings: { get: ReturnType<typeof vi.fn> };
   let service: DashboardService;
 
   beforeEach(() => {
+    settings = { get: vi.fn().mockResolvedValue({ lowStockThreshold: 5 }) };
     prisma = {
       order: { groupBy: vi.fn().mockResolvedValue([]) },
       review: { count: vi.fn().mockResolvedValue(0) },
       inventory: { findMany: vi.fn().mockResolvedValue([]) },
     };
-    service = new DashboardService(prisma as unknown as PrismaService);
+    service = new DashboardService(
+      prisma as unknown as PrismaService,
+      settings as unknown as CheckoutSettingsService,
+    );
   });
 
   it("counts the orders waiting at each step", async () => {
@@ -95,7 +101,7 @@ describe("DashboardService", () => {
     const { lowStock } = await service.summary(NOW);
 
     expect(prisma.inventory.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { quantityAvailable: { lte: LOW_STOCK_AT } } }),
+      expect.objectContaining({ where: { quantityAvailable: { lte: 5 } } }),
     );
     expect(lowStock).toEqual({
       threshold: 5,
@@ -149,5 +155,17 @@ describe("DashboardService", () => {
     expect(lowStock.count).toBe(11);
     expect(lowStock.items).toHaveLength(8);
     expect(lowStock.items.map((item) => item.quantityAvailable)).toEqual([0, 0, 1, 1, 2, 2, 3, 3]);
+  });
+
+  it("uses the stock level staff chose in the settings", async () => {
+    settings.get.mockResolvedValue({ lowStockThreshold: 12 });
+    prisma.inventory.findMany.mockResolvedValue([productStock("Steel Pot", 11)]);
+
+    const { lowStock } = await service.summary(NOW);
+
+    expect(prisma.inventory.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { quantityAvailable: { lte: 12 } } }),
+    );
+    expect(lowStock).toMatchObject({ threshold: 12, count: 1 });
   });
 });

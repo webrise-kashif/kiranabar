@@ -9,6 +9,7 @@ const SETTINGS = {
   freeShippingThreshold: "5000.00",
   cashOnDeliveryLimit: null,
   autoConfirmTrusted: true,
+  lowStockThreshold: 5,
 };
 
 describe("CheckoutSettingsPage", () => {
@@ -38,6 +39,7 @@ describe("CheckoutSettingsPage", () => {
             freeShippingThreshold: null,
             cashOnDeliveryLimit: "30000.00",
             autoConfirmTrusted: true,
+            lowStockThreshold: 5,
           },
         });
       },
@@ -57,6 +59,7 @@ describe("CheckoutSettingsPage", () => {
       freeShippingThreshold: null,
       cashOnDeliveryLimit: "30000",
       autoConfirmTrusted: true,
+      lowStockThreshold: 5,
     });
     expect(await screen.findByRole("status")).toHaveTextContent("Settings saved.");
     expect(screen.getByLabelText("Cash-on-delivery limit")).toHaveValue("30000.00");
@@ -111,5 +114,30 @@ describe("CheckoutSettingsPage", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Settings saved.");
     expect(sent).toMatchObject({ autoConfirmTrusted: false });
     expect(toggle).not.toBeChecked();
+  });
+
+  it("sets the stock level at which staff are warned", async () => {
+    let sent: unknown;
+    mockFetchRoutes({
+      "GET /settings/checkout": () => jsonResponse({ data: SETTINGS }),
+      "PUT /settings/checkout": (init) => {
+        sent = JSON.parse(init?.body as string);
+        return jsonResponse({ data: { ...SETTINGS, lowStockThreshold: 10 } });
+      },
+    });
+    render(<CheckoutSettingsPage />);
+    const user = userEvent.setup();
+
+    const field = await screen.findByLabelText(/^Warn when stock falls to/);
+    expect(field).toHaveValue(5);
+    expect(field).toHaveAccessibleDescription(
+      "The dashboard, the Products list and an email to staff flag anything on sale with this many or fewer left.",
+    );
+    await user.clear(field);
+    await user.type(field, "10");
+    await user.click(screen.getByRole("button", { name: "Save settings" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Settings saved.");
+    expect(sent).toMatchObject({ lowStockThreshold: 10 });
   });
 });

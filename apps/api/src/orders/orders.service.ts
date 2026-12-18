@@ -29,6 +29,8 @@ import { AppConfigService } from "../config/app-config.service";
 import { EmailService } from "../email/email.service";
 import { CheckoutSettingsService } from "../settings/checkout-settings.service";
 import { EmailWordingService } from "../settings/email-wording.service";
+import { lowStockEmail, type RanLow } from "../inventory/low-stock-email";
+import { describeVariant } from "./email-format";
 import { newOrderEmail } from "./new-order-email";
 import { orderConfirmationEmail } from "./order-confirmation-email";
 import { orderStatusEmail, statusEmailKind } from "./order-status-email";
@@ -103,6 +105,9 @@ export class OrdersService {
 
     const accessToken = "userId" in shopper ? undefined : randomBytes(32).toString("hex");
     const autoConfirm = await this.shouldAutoConfirm(input.shippingAddress.phone);
+    // Items this order takes down to the staff's warning level (or sells out).
+    const { lowStockThreshold } = await this.checkoutSettings.get();
+    const ranLow: RanLow[] = [];
 
     const order = await this.prisma.$transaction(async (tx) => {
       const orderItemsData: Prisma.OrderItemCreateManyOrderInput[] = [];
@@ -153,6 +158,21 @@ export class OrdersService {
 
         if (decremented.count === 0) {
           throw new ConflictException(`Stock for "${product.name}" changed -- please try again`);
+        }
+
+        // Warn as it crosses the level, and again as it sells out -- not
+        // on every order in between.
+        const left = inventory.quantityAvailable - cartItem.quantity;
+        const crossesLevel =
+          inventory.quantityAvailable > lowStockThreshold && left <= lowStockThreshold;
+        if (crossesLevel || left === 0) {
+          ranLow.push({
+            productName: product.name,
+            // Written via productVariantAttributesSchema -- see order.mapper.ts.
+            variant: variant ? describeVariant(variant.attributes as Record<string, string>) : null,
+            sku: variant?.sku ?? product.sku,
+            left,
+          });
         }
 
         const unitPrice = variant
@@ -233,6 +253,7 @@ export class OrdersService {
     // a mail problem is logged, never turned into a failed order.
     void this.sendConfirmation(placed, accessToken);
     void this.notifyStore(placed);
+    if (ranLow.length > 0) void this.warnLowStock(ranLow, lowStockThreshold);
 
     return accessToken ? { ...placed, accessToken } : placed;
   }
@@ -264,6 +285,21 @@ export class OrdersService {
       this.logger.error(
         `Couldn't send the new-order email for order ${order.id}: ${String(error)}`,
       );
+    }
+  }
+
+  /** Tells the staff what this order took down to their low-stock level. */
+  private async warnLowStock(items: RanLow[], threshold: number): Promise<void> {
+    try {
+      await this.email.send(
+        lowStockEmail(items, {
+          to: this.config.orderNotificationEmails,
+          adminUrl: this.config.adminUrl,
+          threshold,
+        }),
+      );
+    } catch (error) {
+      this.logger.error(`Couldn't send the low-stock email: ${String(error)}`);
     }
   }
 

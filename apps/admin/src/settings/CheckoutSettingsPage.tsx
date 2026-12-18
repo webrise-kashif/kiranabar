@@ -5,17 +5,21 @@ import { Button } from "../components/Button";
 import { Field } from "../components/Field";
 import { MoneyInput } from "../components/MoneyInput";
 import { PageHeader } from "../components/PageHeader";
+import { inputClass } from "../lib/ui";
 import { fetchCheckoutSettings, saveCheckoutSettings } from "./api";
 
 type Key = keyof CheckoutSettings;
 /** The amounts as typed (blank = off), and the auto-confirm switch. */
-type Form = Record<Exclude<Key, "autoConfirmTrusted">, string> & { autoConfirmTrusted: boolean };
+type TextKey = Exclude<Key, "autoConfirmTrusted">;
+/** Amounts and the stock level as typed (blank amount = off), and the auto-confirm switch. */
+type Form = Record<TextKey, string> & { autoConfirmTrusted: boolean };
 
 const toForm = (settings: CheckoutSettings): Form => ({
   shippingFee: settings.shippingFee,
   freeShippingThreshold: settings.freeShippingThreshold ?? "",
   cashOnDeliveryLimit: settings.cashOnDeliveryLimit ?? "",
   autoConfirmTrusted: settings.autoConfirmTrusted,
+  lowStockThreshold: String(settings.lowStockThreshold),
 });
 
 /** Store-wide delivery fee, free-delivery threshold and cash-on-delivery limit. */
@@ -71,7 +75,7 @@ export function CheckoutSettingsPage() {
     }
   }
 
-  const set = (key: Exclude<Key, "autoConfirmTrusted">) => (value: string) =>
+  const set = (key: TextKey) => (value: string) =>
     setForm((current) => current && { ...current, [key]: value });
 
   return (
@@ -125,6 +129,26 @@ export function CheckoutSettingsPage() {
               onChange={set("cashOnDeliveryLimit")}
             />
             <FieldError message={errors.cashOnDeliveryLimit} />
+          </Field>
+
+          <Field label="Warn when stock falls to" htmlFor="low-stock" required>
+            <input
+              id="low-stock"
+              type="number"
+              min={1}
+              max={1000}
+              step={1}
+              value={form.lowStockThreshold}
+              onChange={(event) => set("lowStockThreshold")(event.target.value)}
+              aria-describedby="low-stock-hint"
+              className={`${inputClass} max-w-32`}
+            />
+            {/* Not Field's hint: the input names this one as its description. */}
+            <p id="low-stock-hint" className="text-xs text-gray-500">
+              The dashboard, the Products list and an email to staff flag anything on sale with this
+              many or fewer left.
+            </p>
+            <FieldError message={errors.lowStockThreshold} />
           </Field>
 
           <div className="flex gap-3">

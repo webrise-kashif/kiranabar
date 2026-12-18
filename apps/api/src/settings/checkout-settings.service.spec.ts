@@ -10,6 +10,7 @@ function row(overrides: Record<string, unknown> = {}) {
     freeShippingThreshold: new Prisma.Decimal("5000"),
     cashOnDeliveryLimit: null,
     autoConfirmTrusted: true,
+    lowStockThreshold: 5,
     updatedAt: new Date(),
     ...overrides,
   };
@@ -31,6 +32,7 @@ describe("CheckoutSettingsService", () => {
         freeShippingThreshold: "5000.00",
         cashOnDeliveryLimit: null,
         autoConfirmTrusted: true,
+        lowStockThreshold: 5,
       });
       expect(prisma.checkoutSettings.upsert).toHaveBeenCalledWith({
         where: { id: 1 },
@@ -47,6 +49,7 @@ describe("CheckoutSettingsService", () => {
           shippingFee: new Prisma.Decimal("150"),
           freeShippingThreshold: null,
           autoConfirmTrusted: false,
+          lowStockThreshold: 5,
         }),
       );
 
@@ -55,6 +58,7 @@ describe("CheckoutSettingsService", () => {
         freeShippingThreshold: null,
         cashOnDeliveryLimit: null,
         autoConfirmTrusted: false,
+        lowStockThreshold: 5,
       });
 
       const data = {
@@ -62,6 +66,7 @@ describe("CheckoutSettingsService", () => {
         freeShippingThreshold: null,
         cashOnDeliveryLimit: null,
         autoConfirmTrusted: false,
+        lowStockThreshold: 5,
       };
       expect(prisma.checkoutSettings.upsert).toHaveBeenCalledWith({
         where: { id: 1 },
@@ -73,6 +78,7 @@ describe("CheckoutSettingsService", () => {
         freeShippingThreshold: null,
         cashOnDeliveryLimit: null,
         autoConfirmTrusted: false,
+        lowStockThreshold: 5,
       });
     });
   });
