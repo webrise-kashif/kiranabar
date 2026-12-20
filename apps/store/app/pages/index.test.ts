@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { clearNuxtData } from "#imports";
 import { jsonResponse, mockFetchRoutes, requestedUrls } from "../test/mock-fetch";
 import LandingPage from "./index.vue";
+import { STORE_CONTACT_ROUTE, expectSavedContact } from "../test/store-contact";
 
 function collection(overrides: Partial<Collection> = {}): Collection {
   return {
@@ -373,5 +374,17 @@ describe("Landing page", () => {
     );
     expect(wrapper.find("[data-hero] h1").exists()).toBe(true);
     expect(wrapper.findAll("[data-collection-tile]")).toHaveLength(1);
+  });
+
+  it("gives the contact details saved in the admin", async () => {
+    mockFetchRoutes({
+      ...STORE_CONTACT_ROUTE,
+      "/collections": () => jsonResponse(page([])),
+      "/products": () => jsonResponse(page([])),
+    });
+
+    const wrapper = await mountLanding();
+
+    expectSavedContact(wrapper, ["whatsapp", "hours", "location"]);
   });
 });

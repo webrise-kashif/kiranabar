@@ -8,6 +8,7 @@ import {
   productTrail,
   storeJsonLd,
 } from "./seo";
+import { SAVED_CONTACT } from "../test/store-contact";
 
 function product(overrides: Partial<Product> = {}): Product {
   return {
@@ -304,7 +305,15 @@ describe("productTrail", () => {
 
 describe("storeJsonLd", () => {
   it("describes the store for Google: an online store in Islamabad, and its website", () => {
-    expect(storeJsonLd("https://kiranabar.pk")).toEqual({
+    expect(
+      storeJsonLd("https://kiranabar.pk", {
+        phone: "+923344695252",
+        whatsapp: "+923344695252",
+        email: "kiranabarofficial@gmail.com",
+        location: "Islamabad, Pakistan",
+        hours: "Monday to Saturday, 7:00 AM – 5:00 PM",
+      }),
+    ).toEqual({
       "@context": "https://schema.org",
       "@graph": [
         {
@@ -340,6 +349,19 @@ describe("storeJsonLd", () => {
           publisher: { "@id": "https://kiranabar.pk/#store" },
         },
       ],
+    });
+  });
+
+  it("gives the contact details and town saved in the admin", () => {
+    const store = (
+      storeJsonLd("https://kiranabar.pk", SAVED_CONTACT)["@graph"] as Record<string, unknown>[]
+    )[0]!;
+
+    expect(store).toMatchObject({
+      email: "hello@kiranabar.pk",
+      telephone: "+923001112222",
+      address: { addressLocality: "Lahore" },
+      contactPoint: { telephone: "+923001112222", email: "hello@kiranabar.pk" },
     });
   });
 });

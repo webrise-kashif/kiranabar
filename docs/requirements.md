@@ -46,7 +46,7 @@ at endpoints ahead of time.
 - **Wishlist**: save products to buy later, with or without an account
   (a guest's wishlist joins the account on sign-in, like the cart).
 - **Enquiry**: a WhatsApp chat link about the product, to the store's
-  number (`NUXT_PUBLIC_WHATSAPP_NUMBER`; hidden when unset).
+  WhatsApp number from Settings → Contact details.
 - **Cart**: add/remove/update line items, persisted for a logged-in customer,
   usable without an account. Shows the delivery fee and the total.
 - **Customer accounts**: register, log in, log out, view order history, manage a
@@ -133,6 +133,11 @@ at endpoints ahead of time.
   filterable by result, each with a preview in a sandboxed frame. An
   order's page lists its own emails. A guest's private order link is
   hidden in the stored copy (`token=[hidden]`).
+- **Contact details** (Settings → Contact details): the store's phone,
+  WhatsApp number (both Pakistani mobiles, stored as +92…), email,
+  location and opening hours. Shown in the store's footer, home, About,
+  Contact, FAQ, policy, track-order and order pages, in its search-engine
+  data, the product page's WhatsApp enquiry, and every customer email.
 - **Delivery & payment settings**: the delivery fee, the free-delivery
   amount, the cash-on-delivery limit, and whether returning customers
   with a clean record are confirmed automatically.
@@ -199,7 +204,7 @@ at endpoints ahead of time.
   matching the order), Privacy policy, Terms & conditions — written into
   the store's code, linked from the footer's Help column and checkout. The
   shipping page reads its charges from the checkout settings; the store's
-  contact details live in one place (`app/utils/store-info.ts`).
+  contact details come from Settings → Contact details.
 - **Search engines and link previews** (Web Store): every page has a title
   and description; product pages add their photo for WhatsApp/Facebook
   previews and schema.org Product data (price, stock, rating) for Google.

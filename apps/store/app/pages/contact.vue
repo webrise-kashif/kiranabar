@@ -1,7 +1,9 @@
 <script setup lang="ts">
+const { contact: storeContact, whatsappUrl } = useStoreContact();
 useSeoMeta({
   title: "Contact us",
-  description: `Contact ${SITE_NAME} on WhatsApp, by phone or email. ${STORE_CONTACT.hours}.`,
+  description: () =>
+    `Contact ${SITE_NAME} on WhatsApp, by phone or email. ${storeContact.value.hours}.`,
 });
 
 // Opens WhatsApp with the message already typed. Without JavaScript the
@@ -111,9 +113,9 @@ const QUICK_ANSWERS = [
             <div>
               <h2 class="text-sm font-semibold text-gray-900">Phone</h2>
               <a
-                :href="`tel:${STORE_CONTACT.phone}`"
+                :href="`tel:${storeContact.phone}`"
                 class="mt-1 block font-medium text-primary hover:text-primary-dark"
-                >{{ STORE_CONTACT.phoneDisplay }}</a
+                >{{ storeContact.phoneDisplay }}</a
               >
             </div>
           </li>
@@ -129,9 +131,9 @@ const QUICK_ANSWERS = [
             <div class="min-w-0">
               <h2 class="text-sm font-semibold text-gray-900">Email</h2>
               <a
-                :href="`mailto:${STORE_CONTACT.email}`"
+                :href="`mailto:${storeContact.email}`"
                 class="mt-1 block font-medium break-all text-primary hover:text-primary-dark"
-                >{{ STORE_CONTACT.email }}</a
+                >{{ storeContact.email }}</a
               >
             </div>
           </li>
@@ -146,7 +148,7 @@ const QUICK_ANSWERS = [
             </span>
             <div>
               <h2 class="text-sm font-semibold text-gray-900">Hours</h2>
-              <p class="mt-1 text-sm text-gray-700">{{ STORE_CONTACT.hours }}</p>
+              <p class="mt-1 text-sm text-gray-700">{{ storeContact.hours }}</p>
             </div>
           </li>
           <li
@@ -160,7 +162,7 @@ const QUICK_ANSWERS = [
             </span>
             <div>
               <h2 class="text-sm font-semibold text-gray-900">Location</h2>
-              <p class="mt-1 text-sm text-gray-700">{{ STORE_CONTACT.location }}</p>
+              <p class="mt-1 text-sm text-gray-700">{{ storeContact.location }}</p>
             </div>
           </li>
         </ul>

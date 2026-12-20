@@ -1,9 +1,15 @@
-import type { EmailWording, Order, OrderRefund, RefundMethod } from "@kiranabar/types";
+import type {
+  EmailWording,
+  Order,
+  OrderRefund,
+  RefundMethod,
+  StoreContact,
+} from "@kiranabar/types";
 import type { EmailMessage } from "../email/email.service";
 import { escapeHtml } from "../email/escape-html";
-import { STORE_DETAILS } from "../email/store-details";
+import { STORE_NAME } from "../email/store-details";
 import { fillWording, paragraphs } from "../settings/email-wording";
-import { describeVariant } from "./email-format";
+import { describeVariant, formatPhone } from "./email-format";
 import { formatRupees } from "./money";
 import { orderReference } from "./order.mapper";
 
@@ -23,8 +29,12 @@ const METHOD_LABELS: Record<RefundMethod, string> = {
 export function refundEmail(
   order: Order,
   refund: OrderRefund,
-  links: { storeUrl: string; wording: EmailWording },
+  links: { storeUrl: string; wording: EmailWording; contact: StoreContact },
 ): EmailMessage {
+  // The store's contact details, as saved in the admin.
+  const contact = links.contact;
+  const whatsappDigits = contact.whatsapp.replace(/^\+/, "");
+  const phoneDisplay = formatPhone(contact.phone);
   const reference = orderReference(order.id);
   const name = order.shippingAddress.recipientName;
   const fill = (text: string) => fillWording(text, { order: reference, name });
@@ -49,14 +59,14 @@ export function refundEmail(
   const orderUrl = order.isGuest
     ? `${links.storeUrl}/track-order?order=${encodeURIComponent(reference)}`
     : `${links.storeUrl}/orders/${order.id}`;
-  const whatsappUrl = `https://wa.me/${STORE_DETAILS.whatsapp}`;
+  const whatsappUrl = `https://wa.me/${whatsappDigits}`;
   const e = escapeHtml;
 
   const html = `<!doctype html>
 <html lang="en">
 <body style="margin:0;padding:0;background:#f3f4f6;">
 <div style="max-width:600px;margin:0 auto;padding:24px 16px;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#374151;">
-  <p style="margin:0 0 16px;font-size:20px;font-weight:700;color:#111827;">${e(STORE_DETAILS.name)}</p>
+  <p style="margin:0 0 16px;font-size:20px;font-weight:700;color:#111827;">${e(STORE_NAME)}</p>
   <div style="background:#ffffff;border-radius:8px;padding:24px;">
     <h1 style="margin:0 0 8px;font-size:20px;color:#111827;">${e(heading)}</h1>
     <p style="margin:0 0 4px;">Order <strong>${e(reference)}</strong></p>
@@ -67,7 +77,7 @@ export function refundEmail(
     <p style="margin:24px 0 0;"><a href="${e(orderUrl)}" style="display:inline-block;padding:10px 18px;border-radius:6px;background:#5a75bd;color:#ffffff;font-weight:600;text-decoration:none;">${order.isGuest ? "Track your order" : "View your order"}</a></p>
   </div>
 
-  <p style="margin:20px 0 0;line-height:1.6;">Questions about your refund? <a href="${e(whatsappUrl)}" style="color:#5a75bd;">WhatsApp us</a>, call ${e(STORE_DETAILS.phoneDisplay)} or email <a href="mailto:${e(STORE_DETAILS.email)}" style="color:#5a75bd;">${e(STORE_DETAILS.email)}</a> — ${e(STORE_DETAILS.hours)}.</p>
+  <p style="margin:20px 0 0;line-height:1.6;">Questions about your refund? <a href="${e(whatsappUrl)}" style="color:#5a75bd;">WhatsApp us</a>, call ${e(phoneDisplay)} or email <a href="mailto:${e(contact.email)}" style="color:#5a75bd;">${e(contact.email)}</a> — ${e(contact.hours)}.</p>
 </div>
 </body>
 </html>
@@ -85,7 +95,7 @@ export function refundEmail(
     "",
     `${order.isGuest ? "Track your order" : "View your order"}: ${orderUrl}`,
     "",
-    `Questions? WhatsApp ${whatsappUrl}, call ${STORE_DETAILS.phoneDisplay} or email ${STORE_DETAILS.email}.`,
+    `Questions? WhatsApp ${whatsappUrl}, call ${phoneDisplay} or email ${contact.email}.`,
     "",
   ].join("\n");
 

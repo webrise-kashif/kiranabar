@@ -144,14 +144,13 @@ async function toggleWishlist() {
   }
 }
 
-// A WhatsApp chat with the store, opened with a note about this product.
-const whatsappNumber = useRuntimeConfig().public.whatsappNumber as string;
+// A WhatsApp chat with the store (its saved number), opened with a note about this product.
+const { whatsappUrl } = useStoreContact();
 const requestUrl = useRequestURL();
 const enquiryLink = computed(() => {
-  if (!whatsappNumber || !product.value) return null;
+  if (!product.value) return null;
   const productUrl = `${requestUrl.origin}/products/${product.value.slug}`;
-  const text = `Hi, I have a question about "${product.value.name}": ${productUrl}`;
-  return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(text)}`;
+  return whatsappUrl(`Hi, I have a question about "${product.value.name}": ${productUrl}`);
 });
 
 const selectedImageId = ref<string | null>(null);

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { contact: storeContact, whatsappUrl } = useStoreContact();
 useSeoMeta({
   title: "Frequently asked questions",
   description:
@@ -9,7 +10,7 @@ useSeoMeta({
 type AnswerPart = string | { text: string; to: string };
 type Topic = { id: string; title: string; questions: { question: string; answer: AnswerPart[] }[] };
 
-const TOPICS: Topic[] = [
+const TOPICS = computed<Topic[]>(() => [
   {
     id: "ordering",
     title: "Ordering & payment",
@@ -123,14 +124,14 @@ const TOPICS: Topic[] = [
       {
         question: "How can I contact you?",
         answer: [
-          `On WhatsApp or by phone at ${STORE_CONTACT.phoneDisplay}, or by email — see our `,
+          `On WhatsApp or by phone at ${storeContact.value.phoneDisplay}, or by email — see our `,
           { text: "contact page", to: "/contact" },
-          `. We're available ${STORE_CONTACT.hours}.`,
+          `. We're available ${storeContact.value.hours}.`,
         ],
       },
     ],
   },
-];
+]);
 
 const answerText = (answer: AnswerPart[]) =>
   answer.map((part) => (typeof part === "string" ? part : part.text)).join("");
@@ -140,15 +141,17 @@ const answerText = (answer: AnswerPart[]) =>
 const query = ref("");
 const visibleTopics = computed(() => {
   const words = query.value.trim().toLowerCase();
-  if (!words) return TOPICS;
+  if (!words) return TOPICS.value;
   const matches = (text: string) => text.toLowerCase().includes(words);
-  return TOPICS.map((topic) => ({
-    ...topic,
-    // A topic's own name matching ("refunds") shows all of it.
-    questions: matches(topic.title)
-      ? topic.questions
-      : topic.questions.filter((item) => matches(`${item.question} ${answerText(item.answer)}`)),
-  })).filter((topic) => topic.questions.length > 0);
+  return TOPICS.value
+    .map((topic) => ({
+      ...topic,
+      // A topic's own name matching ("refunds") shows all of it.
+      questions: matches(topic.title)
+        ? topic.questions
+        : topic.questions.filter((item) => matches(`${item.question} ${answerText(item.answer)}`)),
+    }))
+    .filter((topic) => topic.questions.length > 0);
 });
 const searching = computed(() => query.value.trim() !== "");
 </script>
@@ -258,7 +261,7 @@ const searching = computed(() => query.value.trim() !== "");
       >
         <h2 class="text-xl font-bold tracking-tight text-gray-900">Still have a question?</h2>
         <p class="mt-2 text-gray-600">
-          A real person is happy to help on WhatsApp or phone, {{ STORE_CONTACT.hours }}.
+          A real person is happy to help on WhatsApp or phone, {{ storeContact.hours }}.
         </p>
         <div class="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
           <a

@@ -6,6 +6,7 @@ import { clearNuxtData } from "#imports";
 import { jsonResponse, mockFetchRoutes, requestedUrls } from "../test/mock-fetch";
 import { formatMoney } from "../utils/money";
 import TrackOrderPage from "./track-order.vue";
+import { STORE_CONTACT_ROUTE, expectSavedContact } from "../test/store-contact";
 
 const TRACKING: OrderTracking = {
   reference: "#1A2B3C4D",
@@ -218,5 +219,18 @@ describe("Track your order page", () => {
 
     // Shipped: two of the three gaps between the four steps are done.
     expect(wrapper.get("[data-progress-line]").attributes("data-filled")).toBe("2");
+  });
+
+  it("links to the WhatsApp number saved in the admin, before and after tracking", async () => {
+    mockFetchRoutes({
+      ...STORE_CONTACT_ROUTE,
+      "/orders/track": () => jsonResponse({ data: TRACKING }),
+    });
+    const wrapper = await mountPage();
+    expectSavedContact(wrapper, ["whatsapp"]);
+
+    await track(wrapper, "#1A2B3C4D", "300 1234567");
+
+    expectSavedContact(wrapper, ["whatsapp"]);
   });
 });

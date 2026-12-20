@@ -1,9 +1,10 @@
 import { mountSuspended } from "@nuxt/test-utils/runtime";
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { clearNuxtData, useRuntimeConfig } from "#imports";
+import { clearNuxtData } from "#imports";
 import { jsonResponse, mockFetchRoutes } from "../../test/mock-fetch";
 import ProductPage from "./[slug].vue";
+import { STORE_CONTACT_ROUTE } from "../../test/store-contact";
 
 function image(overrides: Record<string, unknown> = {}) {
   return {
@@ -445,12 +446,14 @@ describe("Product detail page", () => {
 
   describe("WhatsApp enquiry", () => {
     afterEach(() => {
-      useRuntimeConfig().public.whatsappNumber = "";
+      clearNuxtData("store-contact");
     });
 
-    it("opens a WhatsApp chat about this product with the store's number", async () => {
-      useRuntimeConfig().public.whatsappNumber = "923001234567";
-      mockFetchRoutes({ "/products/classic-tee": () => jsonResponse({ data: product() }) });
+    it("opens a WhatsApp chat about this product with the number saved in the admin", async () => {
+      mockFetchRoutes({
+        ...STORE_CONTACT_ROUTE,
+        "/products/classic-tee": () => jsonResponse({ data: product() }),
+      });
 
       const wrapper = await mountAt("classic-tee");
 
@@ -458,18 +461,19 @@ describe("Product detail page", () => {
       expect(link.text()).toBe("WhatsApp");
       expect(link.attributes()).toMatchObject({ target: "_blank", rel: "noopener noreferrer" });
       const url = new URL(link.attributes("href")!);
-      expect(url.origin + url.pathname).toBe("https://wa.me/923001234567");
+      expect(url.origin + url.pathname).toBe("https://wa.me/923009998888");
       const message = url.searchParams.get("text")!;
       expect(message).toContain("Classic Tee");
       expect(message).toMatch(/\/products\/classic-tee$/);
     });
 
-    it("isn't offered until a WhatsApp number is set", async () => {
+    it("still offers it with the store's original number if the saved one can't be loaded", async () => {
       mockFetchRoutes({ "/products/classic-tee": () => jsonResponse({ data: product() }) });
 
       const wrapper = await mountAt("classic-tee");
 
-      expect(wrapper.find("[data-enquiry]").exists()).toBe(false);
+      const url = new URL(wrapper.get("a[data-enquiry]").attributes("href")!);
+      expect(url.origin + url.pathname).toBe("https://wa.me/923344695252");
     });
   });
 

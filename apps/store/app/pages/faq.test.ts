@@ -1,6 +1,10 @@
 import { mountSuspended } from "@nuxt/test-utils/runtime";
 import { describe, expect, it } from "vitest";
 import FaqPage from "./faq.vue";
+import { mockFetchRoutes } from "../test/mock-fetch";
+import { flushPromises } from "@vue/test-utils";
+import { clearNuxtData } from "#imports";
+import { STORE_CONTACT_ROUTE, expectSavedContact } from "../test/store-contact";
 
 const mountFaq = () => mountSuspended(FaqPage, { route: "/faq" });
 
@@ -125,5 +129,17 @@ describe("FAQ page", () => {
     expect(question.text()).toContain(
       "Returning customers with a good record are often confirmed straight away, without a call.",
     );
+  });
+
+  it("shows the contact details saved in the admin", async () => {
+    clearNuxtData("store-contact");
+    mockFetchRoutes({ ...STORE_CONTACT_ROUTE });
+
+    const wrapper = await mountSuspended(FaqPage, { route: "/faq" });
+    await flushPromises();
+
+    expectSavedContact(wrapper, ["whatsapp", "hours"]);
+    expect(wrapper.text()).toContain("+92 300 1112222");
+    clearNuxtData("store-contact");
   });
 });

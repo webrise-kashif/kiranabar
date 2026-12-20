@@ -1,7 +1,7 @@
-import type { EmailWording } from "@kiranabar/types";
+import type { EmailWording, StoreContact } from "@kiranabar/types";
 import type { EmailMessage } from "../email/email.service";
 import { escapeHtml } from "../email/escape-html";
-import { STORE_DETAILS } from "../email/store-details";
+import { STORE_NAME } from "../email/store-details";
 import { fillWording, paragraphs } from "../settings/email-wording";
 import { orderReference } from "../orders/order.mapper";
 
@@ -18,7 +18,11 @@ export function reviewReminderEmail(input: {
   products: { name: string; slug: string }[];
   storeUrl: string;
   wording: EmailWording;
+  contact: StoreContact;
 }): EmailMessage {
+  // The store's contact details, as saved in the admin.
+  const contact = input.contact;
+  const whatsappDigits = contact.whatsapp.replace(/^\+/, "");
   const reference = orderReference(input.orderId);
   // The staff's wording, filled in for this customer.
   const fill = (text: string) => fillWording(text, { order: reference, name: input.name });
@@ -28,14 +32,14 @@ export function reviewReminderEmail(input: {
     name: product.name,
     url: `${input.storeUrl}/products/${product.slug}#reviews`,
   }));
-  const whatsappUrl = `https://wa.me/${STORE_DETAILS.whatsapp}`;
+  const whatsappUrl = `https://wa.me/${whatsappDigits}`;
   const e = escapeHtml;
 
   const html = `<!doctype html>
 <html lang="en">
 <body style="margin:0;padding:0;background:#f3f4f6;">
 <div style="max-width:600px;margin:0 auto;padding:24px 16px;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#374151;">
-  <p style="margin:0 0 16px;font-size:20px;font-weight:700;color:#111827;">${e(STORE_DETAILS.name)}</p>
+  <p style="margin:0 0 16px;font-size:20px;font-weight:700;color:#111827;">${e(STORE_NAME)}</p>
   <div style="background:#ffffff;border-radius:8px;padding:24px;">
     <h1 style="margin:0 0 8px;font-size:20px;color:#111827;">${e(heading)}</h1>
     ${message.map((line) => `<p style="margin:0 0 8px;line-height:1.6;">${e(line).replaceAll("\n", "<br>")}</p>`).join("\n    ")}
@@ -47,7 +51,7 @@ export function reviewReminderEmail(input: {
       .join("\n    ")}
     <p style="margin:16px 0 0;font-size:12px;color:#6b7280;">Order ${e(reference)}</p>
   </div>
-  <p style="margin:20px 0 0;line-height:1.6;">Something not right with your order? <a href="${e(whatsappUrl)}" style="color:#5a75bd;">WhatsApp us</a> or email <a href="mailto:${e(STORE_DETAILS.email)}" style="color:#5a75bd;">${e(STORE_DETAILS.email)}</a> — we'd rather fix it.</p>
+  <p style="margin:20px 0 0;line-height:1.6;">Something not right with your order? <a href="${e(whatsappUrl)}" style="color:#5a75bd;">WhatsApp us</a> or email <a href="mailto:${e(contact.email)}" style="color:#5a75bd;">${e(contact.email)}</a> — we'd rather fix it.</p>
 </div>
 </body>
 </html>
@@ -61,7 +65,7 @@ export function reviewReminderEmail(input: {
     ...links.map((link) => `${link.name}: ${link.url}`),
     "",
     `Order ${reference}`,
-    `Something not right? WhatsApp ${whatsappUrl} or email ${STORE_DETAILS.email}.`,
+    `Something not right? WhatsApp ${whatsappUrl} or email ${contact.email}.`,
     "",
   ].join("\n");
 

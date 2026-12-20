@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { OrderStatus, OrderTracking } from "@kiranabar/types";
 import { trackOrderSchema } from "@kiranabar/validation";
+const { whatsappUrl } = useStoreContact();
 
 const route = useRoute();
 const { trackOrder } = useOrders();

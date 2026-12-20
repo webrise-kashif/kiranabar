@@ -1,6 +1,10 @@
 import { mountSuspended } from "@nuxt/test-utils/runtime";
 import { describe, expect, it } from "vitest";
 import PrivacyPage from "./privacy.vue";
+import { mockFetchRoutes } from "../../test/mock-fetch";
+import { flushPromises } from "@vue/test-utils";
+import { clearNuxtData } from "#imports";
+import { STORE_CONTACT_ROUTE, expectSavedContact } from "../../test/store-contact";
 
 describe("Privacy policy page", () => {
   it("covers what's collected, why, who sees it and the shopper's choices", async () => {
@@ -30,5 +34,16 @@ describe("Privacy policy page", () => {
       const heading = wrapper.get(`article h2${link.attributes("href")}`);
       expect(heading.text()).toBe(link.text());
     }
+  });
+
+  it("shows the contact details saved in the admin", async () => {
+    clearNuxtData("store-contact");
+    mockFetchRoutes({ ...STORE_CONTACT_ROUTE });
+
+    const wrapper = await mountSuspended(PrivacyPage, { route: "/policies/privacy" });
+    await flushPromises();
+
+    expectSavedContact(wrapper, ["email"]);
+    clearNuxtData("store-contact");
   });
 });

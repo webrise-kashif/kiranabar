@@ -4,6 +4,7 @@ import { AppConfigService } from "../config/app-config.service";
 import { EmailService } from "../email/email.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { EmailWordingService } from "../settings/email-wording.service";
+import { StoreContactService } from "../settings/store-contact.service";
 import { reviewReminderEmail } from "./review-reminder-email";
 
 /** Orders handled per run; anything more waits for the next run. */
@@ -29,6 +30,7 @@ export class ReviewRemindersService {
     private readonly email: EmailService,
     private readonly config: AppConfigService,
     private readonly wording: EmailWordingService,
+    private readonly storeContact: StoreContactService,
   ) {}
 
   @Cron(CronExpression.EVERY_HOUR)
@@ -85,6 +87,7 @@ export class ReviewRemindersService {
       try {
         await this.email.send(
           reviewReminderEmail({
+            contact: await this.storeContact.get(),
             orderId: order.id,
             email: order.email,
             name: order.shippingRecipientName,

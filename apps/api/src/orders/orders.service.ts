@@ -29,6 +29,7 @@ import { AppConfigService } from "../config/app-config.service";
 import { EmailService } from "../email/email.service";
 import { CheckoutSettingsService } from "../settings/checkout-settings.service";
 import { EmailWordingService } from "../settings/email-wording.service";
+import { StoreContactService } from "../settings/store-contact.service";
 import { lowStockEmail, type RanLow } from "../inventory/low-stock-email";
 import { describeVariant } from "./email-format";
 import { newOrderEmail } from "./new-order-email";
@@ -78,6 +79,7 @@ export class OrdersService {
     private readonly email: EmailService,
     private readonly config: AppConfigService,
     private readonly wording: EmailWordingService,
+    private readonly storeContact: StoreContactService,
   ) {}
 
   private readonly logger = new Logger(OrdersService.name);
@@ -309,6 +311,7 @@ export class OrdersService {
     if (!kind) return;
     try {
       const message = orderStatusEmail(order, {
+        contact: await this.storeContact.get(),
         storeUrl: this.config.storeUrl,
         wording: await this.wording.forKind(kind),
       });
@@ -324,6 +327,7 @@ export class OrdersService {
     try {
       await this.email.send(
         orderConfirmationEmail(order, {
+          contact: await this.storeContact.get(),
           storeUrl: this.config.storeUrl,
           accessToken,
           wording: await this.wording.forKind("ORDER_PLACED"),
@@ -490,6 +494,7 @@ export class OrdersService {
     try {
       await this.email.send(
         refundEmail(order, refund, {
+          contact: await this.storeContact.get(),
           storeUrl: this.config.storeUrl,
           wording: await this.wording.forKind("REFUND_SENT"),
         }),

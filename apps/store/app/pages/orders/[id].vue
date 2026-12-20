@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ApiClientError } from "@kiranabar/api-client";
 import type { BillingAddress, ShippingAddress } from "@kiranabar/types";
+const { whatsappUrl } = useStoreContact();
 
 const route = useRoute();
 const orderId = computed(() => String(route.params.id));

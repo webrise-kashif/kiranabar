@@ -1,13 +1,17 @@
 <script setup lang="ts">
+const { contact: storeContact, whatsappUrl } = useStoreContact();
 const { fetchProducts, fetchCollections } = useCatalog();
 const { fetchSlides } = useSlides();
+
+// Read during setup: Nuxt's composables don't work inside a computed later on.
+const siteUrl = useRuntimeConfig().public.siteUrl;
 
 // The home page is the store itself: its own full title, not "… | Kiranabar".
 useHead({
   title: `${SITE_NAME} — Everything you need, all in one place`,
   titleTemplate: "%s",
   // Who the store is, for Google: name, logo, contact details, location.
-  script: [jsonLdScript(storeJsonLd(useRuntimeConfig().public.siteUrl))],
+  script: computed(() => [jsonLdScript(storeJsonLd(siteUrl, storeContact.value))]),
 });
 
 // Public catalog data: server-rendered (no session involved), and each
@@ -34,30 +38,33 @@ const aboutCollage = computed(() => {
 
 // Why shop here -- beyond cash on delivery, delivery and returns, which
 // the footer's strip just below already promises.
-const BENEFITS = [
-  {
-    icon: "track",
-    title: "Track your order",
-    text: "Follow it from confirmed to shipped to delivered, with email updates at every step.",
-    link: { label: "Track order", to: "/track-order" },
-  },
-  {
-    icon: "cancel",
-    title: "Change your mind?",
-    text: "Cancel your order yourself any time before it ships.",
-  },
-  {
-    icon: "star",
-    title: "Reviews from real buyers",
-    text: "Only customers who received a product can review it, so you know what you're getting.",
-  },
-  {
-    icon: "chat",
-    title: "Help on WhatsApp",
-    text: `Talk to a real person, ${STORE_CONTACT.hours}.`,
-    link: { label: "Chat on WhatsApp", to: whatsappUrl(), external: true },
-  },
-] as const;
+const BENEFITS = computed(
+  () =>
+    [
+      {
+        icon: "track",
+        title: "Track your order",
+        text: "Follow it from confirmed to shipped to delivered, with email updates at every step.",
+        link: { label: "Track order", to: "/track-order" },
+      },
+      {
+        icon: "cancel",
+        title: "Change your mind?",
+        text: "Cancel your order yourself any time before it ships.",
+      },
+      {
+        icon: "star",
+        title: "Reviews from real buyers",
+        text: "Only customers who received a product can review it, so you know what you're getting.",
+      },
+      {
+        icon: "chat",
+        title: "Help on WhatsApp",
+        text: `Talk to a real person, ${storeContact.value.hours}.`,
+        link: { label: "Chat on WhatsApp", to: whatsappUrl(), external: true },
+      },
+    ] as const,
+);
 </script>
 
 <template>
@@ -134,7 +141,7 @@ const BENEFITS = [
           <p>
             There's nothing to pay online: pay in cash when your parcel arrives, and follow your
             order at every step. If you have a question before or after you buy, a real person is on
-            WhatsApp and phone, {{ STORE_CONTACT.hours }}.
+            WhatsApp and phone, {{ storeContact.hours }}.
           </p>
         </div>
         <div class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -186,7 +193,7 @@ const BENEFITS = [
         <p class="text-white/90">Everything you need, all in one place.</p>
         <p class="flex items-center gap-1.5 text-sm text-white/75">
           <BenefitIcon name="track" class="h-4 w-4" />
-          {{ STORE_CONTACT.location }}
+          {{ storeContact.location }}
         </p>
       </div>
     </section>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { contact: storeContact, whatsappUrl } = useStoreContact();
 useSeoMeta({
   title: "About us",
   description: `${SITE_NAME} is an online store based in Islamabad, delivering everything you need across Pakistan with cash on delivery.`,
@@ -12,40 +13,43 @@ const mainCollections = computed(() =>
   (collections.value?.items ?? []).filter((collection) => collection.parentId === null).slice(0, 6),
 );
 
-const FACTS = [
-  { label: "Based in", value: STORE_CONTACT.location },
+const FACTS = computed(() => [
+  { label: "Based in", value: storeContact.value.location },
   { label: "We deliver to", value: "Every city in Pakistan" },
   { label: "Delivery time", value: "3–5 working days" },
   { label: "Payment", value: "Cash on delivery" },
-];
+]);
 
 // Only what the store really does; each card leads to the details.
-const PROMISES = [
-  {
-    icon: "cash",
-    title: "Cash on delivery",
-    text: "Pay the courier in cash when your order arrives — there's nothing to pay online.",
-    link: { label: "Payment questions", to: "/faq" },
-  },
-  {
-    icon: "truck",
-    title: "Delivery across Pakistan",
-    text: "One flat delivery charge, delivered in 3–5 working days, with email updates as your order moves.",
-    link: { label: "Shipping & delivery", to: "/policies/shipping" },
-  },
-  {
-    icon: "returns",
-    title: `${RETURN_DAYS}-day returns`,
-    text: `Return or exchange unused items within ${RETURN_DAYS} days of receiving them.`,
-    link: { label: "Returns & exchanges", to: "/policies/returns" },
-  },
-  {
-    icon: "chat",
-    title: "Real people to talk to",
-    text: `Questions before or after you buy? We're on WhatsApp and phone, ${STORE_CONTACT.hours}.`,
-    link: { label: "Contact us", to: "/contact" },
-  },
-] as const;
+const PROMISES = computed(
+  () =>
+    [
+      {
+        icon: "cash",
+        title: "Cash on delivery",
+        text: "Pay the courier in cash when your order arrives — there's nothing to pay online.",
+        link: { label: "Payment questions", to: "/faq" },
+      },
+      {
+        icon: "truck",
+        title: "Delivery across Pakistan",
+        text: "One flat delivery charge, delivered in 3–5 working days, with email updates as your order moves.",
+        link: { label: "Shipping & delivery", to: "/policies/shipping" },
+      },
+      {
+        icon: "returns",
+        title: `${RETURN_DAYS}-day returns`,
+        text: `Return or exchange unused items within ${RETURN_DAYS} days of receiving them.`,
+        link: { label: "Returns & exchanges", to: "/policies/returns" },
+      },
+      {
+        icon: "chat",
+        title: "Real people to talk to",
+        text: `Questions before or after you buy? We're on WhatsApp and phone, ${storeContact.value.hours}.`,
+        link: { label: "Contact us", to: "/contact" },
+      },
+    ] as const,
+);
 </script>
 
 <template>
@@ -149,7 +153,7 @@ const PROMISES = [
           <h2 class="text-2xl font-bold tracking-tight text-gray-900">Get in touch</h2>
           <p class="mt-3 leading-relaxed text-gray-600">
             We'd love to hear from you — about a product, an order, or anything else. WhatsApp is
-            the quickest way to reach us, {{ STORE_CONTACT.hours }}.
+            the quickest way to reach us, {{ storeContact.hours }}.
           </p>
           <a
             :href="whatsappUrl()"
@@ -165,9 +169,9 @@ const PROMISES = [
               >Phone</span
             >
             <a
-              :href="`tel:${STORE_CONTACT.phone}`"
+              :href="`tel:${storeContact.phone}`"
               class="font-medium text-primary hover:text-primary-dark"
-              >{{ STORE_CONTACT.phoneDisplay }}</a
+              >{{ storeContact.phoneDisplay }}</a
             >
           </p>
           <p>
@@ -175,9 +179,9 @@ const PROMISES = [
               >Email</span
             >
             <a
-              :href="`mailto:${STORE_CONTACT.email}`"
+              :href="`mailto:${storeContact.email}`"
               class="font-medium break-all text-primary hover:text-primary-dark"
-              >{{ STORE_CONTACT.email }}</a
+              >{{ storeContact.email }}</a
             >
           </p>
           <p class="pt-2">

@@ -4,6 +4,8 @@ import type { EmailService } from "../email/email.service";
 import type { PrismaService } from "../prisma/prisma.service";
 import { DEFAULT_EMAIL_WORDING } from "../settings/email-wording";
 import type { EmailWordingService } from "../settings/email-wording.service";
+import { DEFAULT_STORE_CONTACT } from "../email/store-details";
+import type { StoreContactService } from "../settings/store-contact.service";
 import { ReviewRemindersService } from "./review-reminders.service";
 
 const NOW = new Date("2026-12-20T09:00:00.000Z");
@@ -27,6 +29,7 @@ describe("ReviewRemindersService", () => {
   };
   let email: { send: ReturnType<typeof vi.fn> };
   let wording: { forKind: ReturnType<typeof vi.fn> };
+  let storeContact: { get: ReturnType<typeof vi.fn> };
   let service: ReviewRemindersService;
 
   beforeEach(() => {
@@ -45,11 +48,13 @@ describe("ReviewRemindersService", () => {
     };
     email = { send: vi.fn().mockResolvedValue(undefined) };
     wording = { forKind: vi.fn().mockResolvedValue(DEFAULT_EMAIL_WORDING.REVIEW_REMINDER) };
+    storeContact = { get: vi.fn().mockResolvedValue(DEFAULT_STORE_CONTACT) };
     service = new ReviewRemindersService(
       prisma as unknown as PrismaService,
       email as unknown as EmailService,
       { storeUrl: "https://kiranabar.pk", reviewReminderDays: 3 } as AppConfigService,
       wording as unknown as EmailWordingService,
+      storeContact as unknown as StoreContactService,
     );
   });
 
@@ -145,5 +150,14 @@ describe("ReviewRemindersService", () => {
     const [message] = email.send.mock.calls[0]! as [{ subject: string; html: string }];
     expect(message.subject).toBe("Rate order #1A2B3C4D");
     expect(message.html).toContain("Tell us, Ayesha Khan");
+  });
+
+  it("gives the store's saved contact details in the reminder", async () => {
+    storeContact.get.mockResolvedValue({ ...DEFAULT_STORE_CONTACT, email: "hello@kiranabar.pk" });
+
+    await service.sendDue(NOW);
+
+    const [message] = email.send.mock.calls[0]! as [{ html: string }];
+    expect(message.html).toContain("hello@kiranabar.pk");
   });
 });

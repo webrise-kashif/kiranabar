@@ -13,6 +13,7 @@ import { OrdersListPage } from "./orders/OrdersListPage";
 import { ProductFormPage } from "./products/ProductFormPage";
 import { ProductsListPage } from "./products/ProductsListPage";
 import { CheckoutSettingsPage } from "./settings/CheckoutSettingsPage";
+import { ContactDetailsPage } from "./settings/ContactDetailsPage";
 import { EmailPreviewPage } from "./emails/EmailPreviewPage";
 import { EmailsPage } from "./emails/EmailsPage";
 import { EmailWordingPage } from "./settings/EmailWordingPage";
@@ -96,6 +97,7 @@ export function App() {
           <Route path="/settings" element={<SettingsLayout />}>
             <Route index element={<CheckoutSettingsPage />} />
             <Route path="emails" element={<EmailWordingPage />} />
+            <Route path="contact" element={<ContactDetailsPage />} />
           </Route>
         </Route>
         {/* An address the admin doesn't have -- e.g. /login after signing in

@@ -4,6 +4,8 @@ import { clearNuxtData } from "#imports";
 import { jsonResponse, mockFetchRoutes } from "../../test/mock-fetch";
 import { formatMoney } from "../../utils/money";
 import ShippingPage from "./shipping.vue";
+import { flushPromises } from "@vue/test-utils";
+import { STORE_CONTACT_ROUTE, expectSavedContact } from "../../test/store-contact";
 
 const rs = (amount: string) => formatMoney(amount, "PKR");
 
@@ -155,5 +157,16 @@ describe("Shipping & delivery page", () => {
       ["Delivery questions", "/faq#delivery"],
       ["Ask us on WhatsApp", "https://wa.me/923344695252"],
     ]);
+  });
+
+  it("shows the contact details saved in the admin", async () => {
+    clearNuxtData("store-contact");
+    mockFetchRoutes({ ...STORE_CONTACT_ROUTE });
+
+    const wrapper = await mountSuspended(ShippingPage, { route: "/policies/shipping" });
+    await flushPromises();
+
+    expectSavedContact(wrapper, ["whatsapp", "hours"]);
+    clearNuxtData("store-contact");
   });
 });
