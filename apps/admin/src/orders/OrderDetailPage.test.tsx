@@ -193,6 +193,60 @@ describe("OrderDetailPage", () => {
     expect(within(refunds).getByRole("button", { name: "Record a refund" })).toBeInTheDocument();
   });
 
+  it("lists the emails this order sent, how each went, with a preview", async () => {
+    mockOrder(PLACED_ORDER, {
+      "GET /emails": () =>
+        jsonResponse({
+          data: {
+            items: [
+              {
+                id: "e1",
+                to: "ayesha@example.com",
+                subject: "We've received your order #O1",
+                kind: "ORDER_PLACED",
+                orderId: "o1",
+                status: "SENT",
+                error: null,
+                createdAt: "2026-01-01T00:01:00.000Z",
+              },
+              {
+                id: "e2",
+                to: "orders@kiranabar.pk",
+                subject: "New order #O1",
+                kind: "NEW_ORDER_TO_STORE",
+                orderId: "o1",
+                status: "FAILED",
+                error: "Invalid login",
+                createdAt: "2026-01-01T00:01:00.000Z",
+              },
+            ],
+            total: 2,
+            page: 1,
+            pageSize: 50,
+          },
+        }),
+    });
+
+    renderAt("/orders/o1");
+
+    const emails = await screen.findByRole("region", { name: "Emails" });
+    const [first, second] = within(emails).getAllByRole("listitem");
+    expect(first).toHaveTextContent("Order confirmation");
+    expect(first).toHaveTextContent("ayesha@example.com");
+    expect(first).toHaveTextContent("Sent");
+    expect(within(first!).getByRole("link", { name: "Preview" })).toHaveAttribute(
+      "href",
+      "/emails/e1",
+    );
+    expect(second).toHaveTextContent("Failed");
+    expect(second).toHaveTextContent("Invalid login");
+    const asked = vi
+      .mocked(fetch)
+      .mock.calls.map(([url]) => String(url))
+      .find((url) => url.includes("/emails?"));
+    expect(asked).toContain("orderId=o1");
+  });
+
   it("says when an order was confirmed automatically, so no one called", async () => {
     mockOrder({ ...PLACED_ORDER, status: "CONFIRMED", autoConfirmed: true });
 

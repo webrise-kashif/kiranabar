@@ -390,6 +390,7 @@ model Order {
   /// race -- see OrdersService.recordRefund.
   refundedTotal Decimal     @default(0) @map("refunded_total") @db.Decimal(12, 2)
   refunds       Refund[]
+  emails        EmailLog[]
 
   /// Sum of item lineTotals at placement time -- not recomputed from
   /// current Product prices. See "Future order history and price
@@ -653,4 +654,36 @@ model EmailWording {
   updatedAt DateTime  @updatedAt @map("updated_at")
 
   @@map("email_wording")
+}
+
+/// How an email attempt went.
+enum EmailStatus {
+  SENT
+  FAILED
+  /// Email is switched off (EMAIL_PROVIDER=none), so nothing went out.
+  NOT_SENT
+}
+
+/// Every email the store tried to send, for the admin's email log: who to,
+/// what (`kind`, e.g. ORDER_PLACED), about which order, and how it went.
+/// The body is kept for a preview, with a guest's private order link
+/// hidden (see EmailLogService).
+model EmailLog {
+  id      String      @id @default(uuid(7))
+  to      String
+  subject String
+  kind    String?
+  orderId String?     @map("order_id")
+  order   Order?      @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  status  EmailStatus
+  error   String?
+  html    String
+  text    String
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@index([orderId])
+  @@index([status, createdAt])
+  @@map("email_logs")
 }

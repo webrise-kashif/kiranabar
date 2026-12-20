@@ -222,4 +222,13 @@ describe("orderConfirmationEmail", () => {
       expect(body).not.toContain("to confirm your order");
     }
   });
+
+  it("is labelled for the email log: the order confirmation, for this order", () => {
+    expect(
+      orderConfirmationEmail(ORDER, {
+        storeUrl: STORE,
+        wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED,
+      }),
+    ).toMatchObject({ kind: "ORDER_PLACED", orderId: ORDER.id });
+  });
 });

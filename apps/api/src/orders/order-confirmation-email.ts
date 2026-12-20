@@ -128,5 +128,12 @@ export function orderConfirmationEmail(
     "",
   ].join("\n");
 
-  return { to: order.email, subject: fill(links.wording.subject), html, text };
+  return {
+    to: order.email,
+    subject: fill(links.wording.subject),
+    html,
+    text,
+    kind: "ORDER_PLACED",
+    orderId: order.id,
+  };
 }

@@ -170,4 +170,9 @@ describe("orderStatusEmail", () => {
     // The cash reminder is still added automatically while it's unpaid.
     expect(email.text).toMatch(/Cash on delivery/);
   });
+
+  it("is labelled for the email log with its status email and order", () => {
+    expect(at("SHIPPED")).toMatchObject({ kind: "ORDER_SHIPPED", orderId: ORDER.id });
+    expect(at("CANCELLED")).toMatchObject({ kind: "ORDER_CANCELLED", orderId: ORDER.id });
+  });
 });

@@ -70,5 +70,7 @@ export function reviewReminderEmail(input: {
     subject: fill(input.wording.subject),
     html,
     text,
+    kind: "REVIEW_REMINDER",
+    orderId: input.orderId,
   };
 }

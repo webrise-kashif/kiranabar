@@ -622,3 +622,5 @@ Staff product lists also carry `stock: { available, level: "OK" | "LOW" | "OUT" 
 `GET /users` (`ADMIN`, `SUPER_ADMIN`) also takes `?search=` (any part of an email, case-insensitive; a phone-looking search also matches accounts with an order to that number, by its last 10 digits) and `?role=`.
 
 `PATCH /users/:id/role` (`SUPER_ADMIN`) refuses with `409` a change to your own role, or one that would leave no Super admin; the check and the change run in one serializable transaction, so two concurrent demotions can't both pass (the loser gets `409`, "Someone else just changed roles"). Roles are read from the database on each request, so a change takes effect on the person's next request.
+
+`GET /emails` (`ADMIN`, `SUPER_ADMIN`): the email log, newest first, `?status=SENT|FAILED|NOT_SENT`, `?orderId=`; entries `{ id, to, subject, kind, orderId, status, error, createdAt }`. `GET /emails/:id` adds `html` and `text` (guest tokens hidden).

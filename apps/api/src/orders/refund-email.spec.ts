@@ -131,4 +131,8 @@ describe("refundEmail", () => {
     expect(html).not.toContain("<script>x</script>");
     expect(html).toContain("&lt;script&gt;");
   });
+
+  it("is labelled for the email log: a refund, for this order", () => {
+    expect(email()).toMatchObject({ kind: "REFUND_SENT", orderId: ORDER.id });
+  });
 });

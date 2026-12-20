@@ -127,6 +127,12 @@ at endpoints ahead of time.
   refund and what's left; the customer is emailed ("Refund sent", wording
   editable in Customer emails). A parcel refused at the door is RETURNED,
   never paid, so it has nothing to refund.
+- **Email log** (Emails in the admin): every email the store tries to
+  send -- recipient, subject, kind, order, time, and whether it was sent,
+  failed (with why) or not sent (email switched off) -- newest first,
+  filterable by result, each with a preview in a sandboxed frame. An
+  order's page lists its own emails. A guest's private order link is
+  hidden in the stored copy (`token=[hidden]`).
 - **Delivery & payment settings**: the delivery fee, the free-delivery
   amount, the cash-on-delivery limit, and whether returning customers
   with a clean record are confirmed automatically.

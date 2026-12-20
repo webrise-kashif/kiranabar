@@ -122,5 +122,12 @@ export function orderStatusEmail(
     "",
   ].join("\n");
 
-  return { to: order.email, subject: fill(links.wording.subject), html, text };
+  return {
+    to: order.email,
+    subject: fill(links.wording.subject),
+    html,
+    text,
+    kind: statusEmailKind(order.status) ?? undefined,
+    orderId: order.id,
+  };
 }

@@ -54,4 +54,11 @@ describe("lowStockEmail", () => {
 
     expect(html).toContain("Pots &amp; &lt;Pans&gt;");
   });
+
+  it("is labelled for the email log as a low-stock warning, about no one order", () => {
+    const email = lowStockEmail([BANGLE], OPTIONS);
+
+    expect(email.kind).toBe("LOW_STOCK");
+    expect(email.orderId).toBeUndefined();
+  });
 });

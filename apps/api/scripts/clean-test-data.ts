@@ -21,7 +21,7 @@ async function main(): Promise<void> {
   try {
     const removed = await cleanTestData(prisma);
     console.log(
-      `Removed test data: ${removed.products} products, ${removed.orders} orders, ${removed.users} shoppers.`,
+      `Removed test data: ${removed.products} products, ${removed.orders} orders, ${removed.users} shoppers, ${removed.emails} logged emails.`,
     );
   } finally {
     await prisma.$disconnect();

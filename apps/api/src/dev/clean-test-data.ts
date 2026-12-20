@@ -16,6 +16,18 @@ const TEST_PRODUCT: Prisma.ProductWhereInput = {
     { slug: { startsWith: "review-preview-" } },
   ],
 };
+/** The emails that are always about one order (low-stock warnings aren't). */
+const ORDER_EMAIL_KINDS = [
+  "ORDER_PLACED",
+  "ORDER_CONFIRMED",
+  "ORDER_SHIPPED",
+  "ORDER_DELIVERED",
+  "ORDER_CANCELLED",
+  "REVIEW_REMINDER",
+  "REFUND_SENT",
+  "NEW_ORDER_TO_STORE",
+];
+
 const TEST_USER: Prisma.UserWhereInput = {
   AND: [
     { OR: [{ email: { startsWith: "smoke-" } }, { email: { startsWith: "preview-" } }] },
@@ -32,12 +44,31 @@ const TEST_USER: Prisma.UserWhereInput = {
  * Deliberately conservative, in one transaction: an order goes only if
  * every line in it is a finished (archived) test product; a test product only once no order
  * line refers to it; a test shopper only once they have no orders. Their
- * carts, wishlists and reviews go with them (cascades).
+ * carts, wishlists and reviews go with them (cascades). The email log of
+ * the test orders it removes goes too, of emails to test shoppers, and of
+ * order emails whose order is already gone (removed by an e2e spec).
  */
 export async function cleanTestData(
   prisma: PrismaService,
-): Promise<{ orders: number; products: number; users: number }> {
+): Promise<{ orders: number; products: number; users: number; emails: number }> {
   return prisma.$transaction(async (tx) => {
+    // Before the orders: once an order goes, its log entries lose the link.
+    const emails = await tx.emailLog.deleteMany({
+      where: {
+        OR: [
+          { order: { items: { some: {}, every: { product: TEST_PRODUCT } } } },
+          {
+            AND: [
+              { OR: [{ to: { startsWith: "smoke-" } }, { to: { startsWith: "preview-" } }] },
+              { to: { endsWith: "@example.com" } },
+            ],
+          },
+          // An order email always has its order when it's logged, so one
+          // without is a test's: in development only tests delete orders.
+          { orderId: null, kind: { in: ORDER_EMAIL_KINDS } },
+        ],
+      },
+    });
     const orders = await tx.order.deleteMany({
       where: { items: { some: {}, every: { product: TEST_PRODUCT } } },
     });
@@ -47,6 +78,11 @@ export async function cleanTestData(
     const users = await tx.user.deleteMany({
       where: { AND: [TEST_USER, { orders: { none: {} } }] },
     });
-    return { orders: orders.count, products: products.count, users: users.count };
+    return {
+      orders: orders.count,
+      products: products.count,
+      users: users.count,
+      emails: emails.count,
+    };
   });
 }

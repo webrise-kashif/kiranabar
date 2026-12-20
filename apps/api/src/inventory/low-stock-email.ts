@@ -69,5 +69,5 @@ export function lowStockEmail(
     "",
   ].join("\n");
 
-  return { to: options.to.join(", "), subject, html, text };
+  return { to: options.to.join(", "), subject, html, text, kind: "LOW_STOCK" };
 }

@@ -89,5 +89,12 @@ export function refundEmail(
     "",
   ].join("\n");
 
-  return { to: order.email, subject: fill(links.wording.subject), html, text };
+  return {
+    to: order.email,
+    subject: fill(links.wording.subject),
+    html,
+    text,
+    kind: "REFUND_SENT",
+    orderId: order.id,
+  };
 }
