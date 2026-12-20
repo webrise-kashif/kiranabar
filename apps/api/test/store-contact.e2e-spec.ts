@@ -5,6 +5,8 @@ import { ZodValidationPipe } from "nestjs-zod";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../src/app.module";
+import { PrismaService } from "../src/prisma/prisma.service";
+import { StoreContactService } from "../src/settings/store-contact.service";
 import { HttpExceptionFilter } from "../src/common/filters/http-exception.filter";
 import { ResponseEnvelopeInterceptor } from "../src/common/interceptors/response-envelope.interceptor";
 
@@ -92,5 +94,20 @@ describe("Store contact details (e2e)", () => {
       phone: "+923001234567",
       hours: "Every day, 9 AM – 9 PM",
     });
+  });
+
+  it("survives many first reads at once, before the details were ever saved", async () => {
+    // A fresh database has no row yet; every store page asks at the same moment.
+    const prisma = app.get(PrismaService);
+    const service = app.get(StoreContactService);
+
+    // A race doesn't lose every time: start fresh a few times over.
+    for (let round = 0; round < 5; round++) {
+      await prisma.storeContact.deleteMany();
+      const reads = await Promise.allSettled(Array.from({ length: 30 }, () => service.get()));
+
+      expect(reads.filter((read) => read.status === "rejected")).toEqual([]);
+    }
+    expect(await prisma.storeContact.count()).toBe(1);
   });
 });

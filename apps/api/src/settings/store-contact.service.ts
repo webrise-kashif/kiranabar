@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import type { StoreContact } from "@kiranabar/types";
-import type { StoreContact as StoreContactRow } from "@prisma/client";
+import { Prisma, type StoreContact as StoreContactRow } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 
 /** There's exactly one row; it's created with the schema's defaults on first use. */
@@ -20,13 +20,24 @@ export class StoreContactService {
   constructor(private readonly prisma: PrismaService) {}
 
   async get(): Promise<StoreContact> {
-    return toContact(
-      await this.prisma.storeContact.upsert({
-        where: { id: CONTACT_ID },
-        create: { id: CONTACT_ID },
-        update: {},
-      }),
-    );
+    try {
+      return toContact(
+        await this.prisma.storeContact.upsert({
+          where: { id: CONTACT_ID },
+          create: { id: CONTACT_ID },
+          update: {},
+        }),
+      );
+    } catch (err) {
+      // On a fresh database every page asks at once, and all but one find
+      // the row was created a moment ago: read that one.
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+        return toContact(
+          await this.prisma.storeContact.findUniqueOrThrow({ where: { id: CONTACT_ID } }),
+        );
+      }
+      throw err;
+    }
   }
 
   async update(input: StoreContact): Promise<StoreContact> {

@@ -3,14 +3,15 @@ const { contact: storeContact, whatsappUrl } = useStoreContact();
 const { fetchProducts, fetchCollections } = useCatalog();
 const { fetchSlides } = useSlides();
 
+// Read during setup: Nuxt's composables don't work inside a computed later on.
+const siteUrl = useRuntimeConfig().public.siteUrl;
+
 // The home page is the store itself: its own full title, not "… | Kiranabar".
 useHead({
   title: `${SITE_NAME} — Everything you need, all in one place`,
   titleTemplate: "%s",
   // Who the store is, for Google: name, logo, contact details, location.
-  script: computed(() => [
-    jsonLdScript(storeJsonLd(useRuntimeConfig().public.siteUrl, storeContact.value)),
-  ]),
+  script: computed(() => [jsonLdScript(storeJsonLd(siteUrl, storeContact.value))]),
 });
 
 // Public catalog data: server-rendered (no session involved), and each
