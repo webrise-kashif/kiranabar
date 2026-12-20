@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { ApiClientError } from "@kiranabar/api-client";
-import type { BillingAddress, ShippingAddress } from "@kiranabar/types";
+import type {
+  BillingAddress,
+  OrderItem,
+  OrderRefund,
+  RefundMethod,
+  ShippingAddress,
+} from "@kiranabar/types";
 const { whatsappUrl } = useStoreContact();
 
 const route = useRoute();
@@ -13,6 +19,23 @@ const token = computed(() =>
 );
 
 const { getOrder, cancelOrder } = useOrders();
+
+/** How each refund reached the customer. */
+const REFUND_METHOD: Record<RefundMethod, string> = {
+  BANK_TRANSFER: "by bank transfer",
+  JAZZCASH: "to your JazzCash account",
+  EASYPAISA: "to your Easypaisa account",
+};
+
+/** A refund's lines -> "Classic Tee × 1, Hoodie × 2". */
+function returnedItems(lines: OrderRefund["items"], items: OrderItem[]): string {
+  return lines
+    .map((line) => {
+      const item = items.find((candidate) => candidate.id === line.orderItemId);
+      return `${item?.productName ?? "An item"} × ${line.quantity}`;
+    })
+    .join(", ");
+}
 
 // A shopper's own page (a guest's carries a private token): never in search.
 useSeoMeta({ title: () => `Order ${orderReference(orderId.value)}`, robots: "noindex" });
@@ -172,6 +195,12 @@ function addressLines(address: ShippingAddress | BillingAddress): string[] {
                 >({{ describeVariant(item.variantAttributes) }})</template
               >
               × {{ item.quantity }}
+              <span
+                v-if="item.returnedQuantity > 0"
+                data-returned
+                class="ml-1 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-gray-700"
+                >{{ item.returnedQuantity }} returned</span
+              >
               <!-- The product page's reviews take it from here (only buyers of delivered orders can review). -->
               <NuxtLink
                 v-if="order.status === 'DELIVERED'"
@@ -208,7 +237,38 @@ function addressLines(address: ShippingAddress | BillingAddress): string[] {
               {{ formatMoney(order.total, order.currency) }}
             </dd>
           </div>
+          <div v-if="Number(order.refundedTotal) > 0" class="flex justify-between">
+            <dt class="text-gray-600">Refunded</dt>
+            <dd data-refunded class="font-medium text-green-700">
+              −{{ formatMoney(order.refundedTotal, order.currency) }}
+            </dd>
+          </div>
         </dl>
+      </section>
+
+      <section
+        v-if="order.refunds.length > 0"
+        data-refunds
+        class="mt-6 rounded-lg border border-gray-200 bg-white p-6"
+      >
+        <h2 class="text-sm font-semibold text-gray-900">Money back</h2>
+        <ul class="mt-3 divide-y divide-gray-200">
+          <li v-for="refund in order.refunds" :key="refund.id" data-refund class="py-3 text-sm">
+            <p class="text-gray-900">
+              <span class="font-semibold">{{ formatMoney(refund.amount, order.currency) }}</span>
+              {{ REFUND_METHOD[refund.method] }} ·
+              <span class="whitespace-nowrap text-gray-600">{{
+                formatOrderDate(refund.createdAt)
+              }}</span>
+            </p>
+            <p v-if="refund.reference" class="mt-1 text-gray-600">
+              Transaction ID {{ refund.reference }}
+            </p>
+            <p v-if="refund.items.length > 0" class="mt-1 text-gray-600">
+              Returned: {{ returnedItems(refund.items, order.items) }}
+            </p>
+          </li>
+        </ul>
       </section>
 
       <div class="mt-6 grid gap-6 sm:grid-cols-2">
