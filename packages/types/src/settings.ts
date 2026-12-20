@@ -33,3 +33,26 @@ export interface EmailWordingSetting extends EmailWording {
   kind: EmailKind;
   isDefault: boolean;
 }
+
+/** How an email attempt went: sent, failed, or not sent because email is switched off. */
+export type EmailStatus = "SENT" | "FAILED" | "NOT_SENT";
+
+/** One email the store tried to send (`GET /emails`, staff only). */
+export interface EmailLogEntry {
+  id: string;
+  to: string;
+  subject: string;
+  /** e.g. "ORDER_PLACED", "NEW_ORDER_TO_STORE", "LOW_STOCK"; null if untagged. */
+  kind: string | null;
+  orderId: string | null;
+  status: EmailStatus;
+  /** Why it failed. */
+  error: string | null;
+  createdAt: string;
+}
+
+/** One email in full, to preview (`GET /emails/:id`). A guest's private order link is hidden. */
+export interface EmailLogDetail extends EmailLogEntry {
+  html: string;
+  text: string;
+}

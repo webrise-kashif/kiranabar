@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { EMAIL_KINDS, emailKindSchema, emailWordingSchema } from "./email-wording";
+import {
+  EMAIL_KINDS,
+  emailKindSchema,
+  emailLogQuerySchema,
+  emailWordingSchema,
+} from "./email-wording";
 
 const WORDING = {
   subject: "Your order {order} is on its way",
@@ -77,5 +82,23 @@ describe("emailWordingSchema", () => {
     expect(errors.subject).toEqual(["Keep it to 150 characters or fewer"]);
     expect(errors.heading).toEqual(["Keep it to 150 characters or fewer"]);
     expect(errors.message).toEqual(["Keep it to 2000 characters or fewer"]);
+  });
+});
+
+describe("emailLogQuerySchema", () => {
+  it("pages through the log, optionally one result or one order's emails", () => {
+    const order = "01938a4b-0000-7000-8000-000000000001";
+    expect(emailLogQuerySchema.parse({ status: "FAILED", orderId: order })).toEqual({
+      page: 1,
+      pageSize: 20,
+      status: "FAILED",
+      orderId: order,
+    });
+    expect(emailLogQuerySchema.parse({})).toEqual({ page: 1, pageSize: 20 });
+  });
+
+  it("rejects an unknown result and an order id that isn't one", () => {
+    expect(emailLogQuerySchema.safeParse({ status: "BOUNCED" }).success).toBe(false);
+    expect(emailLogQuerySchema.safeParse({ orderId: "nope" }).success).toBe(false);
   });
 });

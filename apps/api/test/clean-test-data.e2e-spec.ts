@@ -45,11 +45,13 @@ describe("cleanTestData (e2e)", () => {
     });
   }
 
+  function product(slug: string, status: "ACTIVE" | "ARCHIVED") {
+    return prisma.product.create({
+      data: { name: slug, slug, sku: slug.toUpperCase(), price: 100, currency: "PKR", status },
+    });
+  }
+
   beforeAll(async () => {
-    const product = (slug: string, status: "ACTIVE" | "ARCHIVED") =>
-      prisma.product.create({
-        data: { name: slug, slug, sku: slug.toUpperCase(), price: 100, currency: "PKR", status },
-      });
     realProductId = (await product(`clean-spec-real-${RUN}`, "ACTIVE")).id;
     testProductId = (await product(`smoke-clean-spec-${RUN}`, "ARCHIVED")).id;
     const testUser = await prisma.user.create({
@@ -107,5 +109,57 @@ describe("cleanTestData (e2e)", () => {
     expect(removed.products).toBeGreaterThanOrEqual(1);
     expect(await prisma.product.findUnique({ where: { id: testProductId } })).toBeNull();
     expect(await prisma.product.findUnique({ where: { id: realProductId } })).not.toBeNull();
+  });
+
+  it("removes the email log of the test orders it removes, and of emails to test shoppers", async () => {
+    // Its own finished test product and order, so earlier tests don't matter.
+    const mailProduct = await product(`smoke-clean-spec-mail-${RUN}`, "ARCHIVED");
+    const mailOrder = await order([{ productId: mailProduct.id, name: "test" }]);
+    const email = (to: string, orderId: string | null) =>
+      prisma.emailLog.create({
+        data: { to, subject: "Spec", status: "SENT", html: "", text: "", orderId },
+      });
+    const ofTestOrder = await email(`clean-spec-${RUN}@example.com`, mailOrder.id);
+    const toTestShopper = await email(`smoke-clean-spec-mail-${RUN}@example.com`, null);
+    const real = await email(`real-clean-spec-${RUN}@example.com`, null);
+
+    const removed = await cleanTestData(prisma);
+
+    expect(removed.emails).toBeGreaterThanOrEqual(2);
+    expect(await prisma.emailLog.findUnique({ where: { id: ofTestOrder.id } })).toBeNull();
+    expect(await prisma.emailLog.findUnique({ where: { id: toTestShopper.id } })).toBeNull();
+    expect(await prisma.emailLog.findUnique({ where: { id: real.id } })).not.toBeNull();
+    await prisma.emailLog.delete({ where: { id: real.id } });
+  });
+
+  it("removes order emails whose order is gone (only tests delete orders), keeping the rest", async () => {
+    const orphan = await prisma.emailLog.create({
+      data: {
+        to: `someone-${RUN}@example.com`,
+        subject: "Spec orphan",
+        kind: "ORDER_PLACED",
+        status: "SENT",
+        html: "",
+        text: "",
+        orderId: null,
+      },
+    });
+    // Never about one order: kept.
+    const lowStock = await prisma.emailLog.create({
+      data: {
+        to: `staff-${RUN}@example.com`,
+        subject: "Spec low stock",
+        kind: "LOW_STOCK",
+        status: "SENT",
+        html: "",
+        text: "",
+      },
+    });
+
+    await cleanTestData(prisma);
+
+    expect(await prisma.emailLog.findUnique({ where: { id: orphan.id } })).toBeNull();
+    expect(await prisma.emailLog.findUnique({ where: { id: lowStock.id } })).not.toBeNull();
+    await prisma.emailLog.delete({ where: { id: lowStock.id } });
   });
 });

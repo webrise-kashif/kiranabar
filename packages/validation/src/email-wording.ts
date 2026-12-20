@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { paginationQuerySchema } from "./pagination";
 
 /** The emails customers get, whose wording staff can change. (The new-order email to the store isn't one.) */
 export const EMAIL_KINDS = [
@@ -46,3 +47,10 @@ export const emailWordingSchema = z.object({
   message: part("a message", 2000, { oneLine: false }),
 });
 export type EmailWordingInput = z.infer<typeof emailWordingSchema>;
+
+/** The staff's email log: a page at a time, optionally one result or one order's emails. */
+export const emailLogQuerySchema = paginationQuerySchema.extend({
+  status: z.enum(["SENT", "FAILED", "NOT_SENT"]).optional(),
+  orderId: z.string().uuid().optional(),
+});
+export type EmailLogQuery = z.infer<typeof emailLogQuerySchema>;

@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import nodemailer, { type Transporter } from "nodemailer";
 import { AppConfigService } from "../config/app-config.service";
+import { EmailLogService, type EmailStatus } from "./email-log.service";
 import { escapeHtml } from "./escape-html";
 
 export interface EmailMessage {
@@ -13,6 +14,10 @@ export interface EmailMessage {
   text: string;
   /** Where a reply goes, when not back to the sender (e.g. the customer, for staff emails). */
   replyTo?: string;
+  /** For the admin's email log only (never sent): what kind of email this is. */
+  kind?: string;
+  /** For the admin's email log only (never sent): the order it's about. */
+  orderId?: string;
 }
 
 /** Where "log" mode saves emails; overridable for tests. */
@@ -31,16 +36,39 @@ export class EmailService {
 
   constructor(
     private readonly config: AppConfigService,
+    private readonly emailLog: EmailLogService,
     @Optional() @Inject(EMAIL_LOG_DIR) private readonly logDir: string = ".mail",
   ) {}
 
+  /**
+   * Sends one email, and records the attempt in the admin's email log --
+   * sent, failed (with why) or not sent (email switched off). A failure
+   * still reaches the caller; a log that can't be written never stops an
+   * email.
+   */
   async send(message: EmailMessage): Promise<void> {
+    if (this.config.email.provider === "none") {
+      await this.record(message, "NOT_SENT");
+      return;
+    }
+    try {
+      await this.deliver(message);
+    } catch (error) {
+      await this.record(message, "FAILED", error instanceof Error ? error.message : String(error));
+      throw error;
+    }
+    await this.record(message, "SENT");
+  }
+
+  private async deliver(message: EmailMessage): Promise<void> {
     const email = this.config.email;
+    // The log's labels stay here: they're not part of the email.
+    const { kind: _kind, orderId: _orderId, ...mail } = message;
     switch (email.provider) {
       case "none":
         return;
       case "log":
-        return this.saveToFile(message);
+        return this.saveToFile(mail);
       case "smtp":
         // One connection setup for the life of the app.
         this.transporter ??= nodemailer.createTransport({
@@ -49,8 +77,18 @@ export class EmailService {
           secure: email.secure,
           ...(email.user ? { auth: { user: email.user, pass: email.pass } } : {}),
         });
-        await this.transporter.sendMail({ from: email.from, ...message });
+        await this.transporter.sendMail({ from: email.from, ...mail });
         return;
+    }
+  }
+
+  private async record(message: EmailMessage, status: EmailStatus, error?: string) {
+    try {
+      await (error === undefined
+        ? this.emailLog.record(message, status)
+        : this.emailLog.record(message, status, error));
+    } catch (failure) {
+      this.logger.warn(`Couldn't record the email to ${message.to}: ${String(failure)}`);
     }
   }
 

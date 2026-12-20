@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppConfigService, EmailConfig } from "../config/app-config.service";
+import type { EmailLogService } from "./email-log.service";
 import { EmailService } from "./email.service";
 
 const { sendMail, createTransport } = vi.hoisted(() => {
@@ -18,15 +19,33 @@ const MESSAGE = {
   text: "Thank you",
 };
 
+/** Records each attempt for the admin's email log. */
+const emailLog = { record: vi.fn() };
+
 function service(email: EmailConfig, logDir?: string) {
-  return new EmailService({ email } as AppConfigService, logDir);
+  return new EmailService(
+    { email } as AppConfigService,
+    emailLog as unknown as EmailLogService,
+    logDir,
+  );
 }
+
+const SMTP: EmailConfig = {
+  provider: "smtp",
+  from: "shop@example.com",
+  host: "smtp.example.com",
+  port: 587,
+  secure: false,
+  user: "u",
+  pass: "p",
+};
 
 describe("EmailService", () => {
   let dir: string;
 
   beforeEach(() => {
     vi.clearAllMocks();
+    emailLog.record.mockResolvedValue(undefined);
     dir = mkdtempSync(join(tmpdir(), "kiranabar-mail-"));
   });
 
@@ -130,5 +149,49 @@ describe("EmailService", () => {
         pass: "p",
       }).send(MESSAGE),
     ).rejects.toThrow("Invalid login");
+  });
+
+  describe("the email log", () => {
+    const TAGGED = { ...MESSAGE, kind: "ORDER_PLACED", orderId: "order-1" };
+
+    it("records an email that went out", async () => {
+      await service(SMTP).send(TAGGED);
+
+      expect(emailLog.record).toHaveBeenCalledWith(TAGGED, "SENT");
+    });
+
+    it("never hands the log's labels to the mail server", async () => {
+      await service(SMTP).send(TAGGED);
+
+      const [mail] = sendMail.mock.calls[0]! as [Record<string, unknown>];
+      expect(mail).not.toHaveProperty("kind");
+      expect(mail).not.toHaveProperty("orderId");
+    });
+
+    it("records a failure with its reason, and still lets it reach the caller", async () => {
+      sendMail.mockRejectedValueOnce(new Error("Invalid login"));
+
+      await expect(service(SMTP).send(TAGGED)).rejects.toThrow("Invalid login");
+      expect(emailLog.record).toHaveBeenCalledWith(TAGGED, "FAILED", "Invalid login");
+    });
+
+    it("records what wasn't sent because email is switched off", async () => {
+      await service({ provider: "none" }).send(TAGGED);
+
+      expect(emailLog.record).toHaveBeenCalledWith(TAGGED, "NOT_SENT");
+    });
+
+    it("records an email saved to a file in development", async () => {
+      await service({ provider: "log" }, dir).send(TAGGED);
+
+      expect(emailLog.record).toHaveBeenCalledWith(TAGGED, "SENT");
+    });
+
+    it("still sends when the log can't be written", async () => {
+      emailLog.record.mockRejectedValue(new Error("database down"));
+
+      await expect(service(SMTP).send(TAGGED)).resolves.toBeUndefined();
+      expect(sendMail).toHaveBeenCalled();
+    });
   });
 });

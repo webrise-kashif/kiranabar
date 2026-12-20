@@ -548,6 +548,15 @@ with). The provider is checked at startup like image storage's:
   default is sent, so a customer still gets their email. Validation
   (`emailWordingSchema`) allows only `{order}`/`{name}` and keeps the
   subject to one line (a line break could forge email headers).
+- **Every send is logged** (`EmailLogService`, table `email_logs`):
+  `EmailService.send` records each attempt as SENT, FAILED (with the error)
+  or NOT_SENT (`EMAIL_PROVIDER=none`), with the builder's `kind` and
+  `orderId` labels (never passed to the mail server). Recording never
+  blocks an email. Bodies are stored with `?token=` values replaced, since
+  guest access tokens are otherwise kept only hashed. Staff read it via
+  `GET /emails` (`?status=`, `?orderId=`) and `GET /emails/:id`.
+  `db:clean-test-data` removes the log of test orders, of emails to test
+  shoppers, and order emails whose order is gone.
 - **The confirmation is sent after checkout's transaction commits**, and
   without awaiting it: the response doesn't wait on a mail server, and a
   sending failure is logged, never turned into a failed order.

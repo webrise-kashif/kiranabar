@@ -136,5 +136,7 @@ export function newOrderEmail(
     subject: `New order ${reference} — ${total} — ${address.recipientName}, ${address.city}`,
     html,
     text,
+    kind: "NEW_ORDER_TO_STORE",
+    orderId: order.id,
   };
 }

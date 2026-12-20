@@ -197,4 +197,11 @@ describe("newOrderEmail", () => {
     // A subject is plain text -- nothing to escape there.
     expect(subject).toContain("<b>Ayesha</b>");
   });
+
+  it("is labelled for the email log: the store's new-order email, for this order", () => {
+    expect(newOrderEmail(ORDER, OPTIONS)).toMatchObject({
+      kind: "NEW_ORDER_TO_STORE",
+      orderId: ORDER.id,
+    });
+  });
 });

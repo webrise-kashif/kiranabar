@@ -7,6 +7,7 @@ import { PageHeader } from "../components/PageHeader";
 import { Table, TableBody, TableHead, Td, Th, Tr } from "../components/Table";
 import { orderStatusTone } from "../lib/status-tones";
 import { fetchCustomerHistory, fetchOrder, updateOrderStatus } from "./api";
+import { OrderEmails } from "./OrderEmails";
 import { RefundsSection } from "./RefundsSection";
 import {
   CUSTOMER_EMAIL_NOTES,
@@ -114,6 +115,7 @@ export function OrderDetailPage() {
         </div>
       </section>
       <RefundsSection order={order} onRefunded={setOrder} />
+      <OrderEmails orderId={order.id} />
       {order.autoConfirmed && (
         <p className="mb-6 rounded-md border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-800">
           Confirmed automatically — a returning customer with a clean record, so no call was made.

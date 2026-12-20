@@ -73,4 +73,11 @@ describe("reviewReminderEmail", () => {
     // The review links are still added automatically.
     expect(email.html).toContain("/products/gold-bangle#reviews");
   });
+
+  it("is labelled for the email log: a review reminder, for this order", () => {
+    expect(reviewReminderEmail(INPUT)).toMatchObject({
+      kind: "REVIEW_REMINDER",
+      orderId: INPUT.orderId,
+    });
+  });
 });
