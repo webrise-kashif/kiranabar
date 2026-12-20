@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { paginationQuerySchema } from "./pagination";
 
 /**
  * Shared between the backend's registration/login DTOs and the frontend
@@ -40,6 +41,22 @@ export const refreshTokenBodySchema = z.object({
 export type RefreshTokenBody = z.infer<typeof refreshTokenBodySchema>;
 
 export const userRoleSchema = z.enum(["CUSTOMER", "ADMIN", "SUPER_ADMIN"]);
+
+/**
+ * The staff's list of accounts: a search (an email, or part of one, or a
+ * mobile number the account has ordered with -- the API decides how to
+ * match) and a role. A blank search is no search.
+ */
+export const listUsersQuerySchema = paginationQuerySchema.extend({
+  search: z
+    .string()
+    .trim()
+    .max(200)
+    .transform((value) => value || undefined)
+    .optional(),
+  role: userRoleSchema.optional(),
+});
+export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>;
 
 export const changeUserRoleSchema = z.object({
   role: userRoleSchema,

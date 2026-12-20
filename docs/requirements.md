@@ -137,7 +137,13 @@ at endpoints ahead of time.
   line break in a subject or heading, is refused. The order's details,
   buttons and the store's contact details are added automatically.
   "Reset to default" goes back to the built-in wording.
-- **Customer visibility**: view customer accounts and their order history
+- **Customer visibility**: view customer accounts and their order history; search accounts by
+  any part of an email or by a mobile number they ordered with (written
+  any common way -- accounts hold no phone, orders do), and narrow by role. A
+  Super admin changes roles from the list (asked to confirm) and can
+  remove someone's staff access, making them a customer again (account,
+  orders and reviews kept); nobody can change their own role, and the last
+  Super admin can't be moved off it
   (read-only for the MVP — no impersonation, no editing customer data).
 
 ### Cross-cutting

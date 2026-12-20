@@ -618,3 +618,7 @@ Every future entry in this table must trace back to an item in
 endpoint — add it once the endpoint is actually implemented.
 
 Staff product lists also carry `stock: { available, level: "OK" | "LOW" | "OUT" }` per product, against `CheckoutSettings.lowStockThreshold`, and accept `?stock=low` (on-sale products at or below it; a variant counts on its own). Shoppers get neither.
+
+`GET /users` (`ADMIN`, `SUPER_ADMIN`) also takes `?search=` (any part of an email, case-insensitive; a phone-looking search also matches accounts with an order to that number, by its last 10 digits) and `?role=`.
+
+`PATCH /users/:id/role` (`SUPER_ADMIN`) refuses with `409` a change to your own role, or one that would leave no Super admin; the check and the change run in one serializable transaction, so two concurrent demotions can't both pass (the loser gets `409`, "Someone else just changed roles"). Roles are read from the database on each request, so a change takes effect on the person's next request.
