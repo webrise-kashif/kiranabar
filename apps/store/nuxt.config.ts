@@ -36,9 +36,6 @@ export default defineNuxtConfig({
   runtimeConfig: {
     public: {
       apiBaseUrl: "http://localhost:3000/api/v1",
-      // The store's WhatsApp number in international form, digits only
-      // (e.g. 923001234567). Empty hides the product page's Enquiry link.
-      whatsappNumber: "",
       // The store's public address, no trailing slash -- for the official
       // (canonical) address of each page, link previews, robots.txt and the
       // sitemap. Set NUXT_PUBLIC_SITE_URL in production.

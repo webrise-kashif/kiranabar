@@ -46,7 +46,7 @@ at endpoints ahead of time.
 - **Wishlist**: save products to buy later, with or without an account
   (a guest's wishlist joins the account on sign-in, like the cart).
 - **Enquiry**: a WhatsApp chat link about the product, to the store's
-  number (`NUXT_PUBLIC_WHATSAPP_NUMBER`; hidden when unset).
+  WhatsApp number from Settings → Contact details.
 - **Cart**: add/remove/update line items, persisted for a logged-in customer,
   usable without an account. Shows the delivery fee and the total.
 - **Customer accounts**: register, log in, log out, view order history, manage a
@@ -137,8 +137,7 @@ at endpoints ahead of time.
   WhatsApp number (both Pakistani mobiles, stored as +92…), email,
   location and opening hours. Shown in the store's footer, home, About,
   Contact, FAQ, policy, track-order and order pages, in its search-engine
-  data, and in every customer email. (The product page's WhatsApp
-  enquiry button still uses `NUXT_PUBLIC_WHATSAPP_NUMBER`.)
+  data, the product page's WhatsApp enquiry, and every customer email.
 - **Delivery & payment settings**: the delivery fee, the free-delivery
   amount, the cash-on-delivery limit, and whether returning customers
   with a clean record are confirmed automatically.
