@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeUserRoleSchema, loginSchema, registerSchema } from "./auth";
+import { changeUserRoleSchema, listUsersQuerySchema, loginSchema, registerSchema } from "./auth";
 
 describe("registerSchema", () => {
   it("accepts a valid email/password and lowercases/trims the email", () => {
@@ -44,5 +44,26 @@ describe("changeUserRoleSchema", () => {
 
   it("rejects an unknown role", () => {
     expect(() => changeUserRoleSchema.parse({ role: "OWNER" })).toThrow();
+  });
+});
+
+describe("listUsersQuerySchema", () => {
+  it("pages through accounts, optionally searched and narrowed to a role", () => {
+    expect(listUsersQuerySchema.parse({ search: "  ayesha ", role: "ADMIN" })).toEqual({
+      page: 1,
+      pageSize: 20,
+      search: "ayesha",
+      role: "ADMIN",
+    });
+    expect(listUsersQuerySchema.parse({})).toEqual({ page: 1, pageSize: 20 });
+  });
+
+  it("treats a blank search as no search", () => {
+    expect(listUsersQuerySchema.parse({ search: "   " }).search).toBeUndefined();
+  });
+
+  it("rejects an unknown role and an over-long search", () => {
+    expect(listUsersQuerySchema.safeParse({ role: "OWNER" }).success).toBe(false);
+    expect(listUsersQuerySchema.safeParse({ search: "x".repeat(201) }).success).toBe(false);
   });
 });
