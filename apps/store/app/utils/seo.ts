@@ -1,5 +1,5 @@
-import type { Product } from "@kiranabar/types";
-import { RETURN_DAYS, STORE_CONTACT } from "./store-info";
+import type { Product, StoreContact } from "@kiranabar/types";
+import { RETURN_DAYS } from "./store-info";
 import { richTextToPlain } from "./rich-text";
 
 export const SITE_NAME = "Kiranabar";
@@ -204,11 +204,11 @@ export function productTrail(product: Product): { name: string; path: string }[]
 }
 
 /**
- * schema.org data about the store itself, for the home page: an online store
- * in Islamabad with its contact details, and its website. What Google can
+ * schema.org data about the store itself, for the home page: an online store,
+ * its town and contact details (as saved in the admin), and its website. What Google can
  * use for the panel about a business.
  */
-export function storeJsonLd(base: string): Record<string, unknown> {
+export function storeJsonLd(base: string, contact: StoreContact): Record<string, unknown> {
   const at = (path: string) => siteUrl(base, path);
   return {
     "@context": "https://schema.org",
@@ -221,14 +221,19 @@ export function storeJsonLd(base: string): Record<string, unknown> {
         logo: at("/kiranabar.svg"),
         image: at(DEFAULT_SHARE_IMAGE.path),
         description: SITE_DESCRIPTION,
-        email: STORE_CONTACT.email,
-        telephone: STORE_CONTACT.phone,
-        address: { "@type": "PostalAddress", addressLocality: "Islamabad", addressCountry: "PK" },
+        email: contact.email,
+        telephone: contact.phone,
+        address: {
+          "@type": "PostalAddress",
+          // "Islamabad, Pakistan" -> "Islamabad"
+          addressLocality: contact.location.split(",")[0]!.trim(),
+          addressCountry: "PK",
+        },
         contactPoint: {
           "@type": "ContactPoint",
           contactType: "customer service",
-          telephone: STORE_CONTACT.phone,
-          email: STORE_CONTACT.email,
+          telephone: contact.phone,
+          email: contact.email,
           areaServed: "PK",
           availableLanguage: ["English", "Urdu"],
         },

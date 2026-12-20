@@ -1,7 +1,16 @@
 import type { Order, OrderStatus } from "@kiranabar/types";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_EMAIL_WORDING } from "../settings/email-wording";
+import { DEFAULT_STORE_CONTACT } from "../email/store-details";
 import { orderStatusEmail, statusEmailKind } from "./order-status-email";
+
+const OTHER_CONTACT = {
+  phone: "+923001112222",
+  whatsapp: "+923009998888",
+  email: "hello@kiranabar.pk",
+  location: "Lahore, Pakistan",
+  hours: "Every day, 9:00 AM – 9:00 PM",
+};
 
 const ORDER: Order = {
   id: "01a1b2c3-0000-7000-8000-00001a2b3c4d",
@@ -54,6 +63,7 @@ const at = (status: OrderStatus, overrides: Partial<Order> = {}) =>
     { ...ORDER, status, ...overrides },
     {
       storeUrl: STORE,
+      contact: DEFAULT_STORE_CONTACT,
       wording: DEFAULT_EMAIL_WORDING[statusEmailKind(status) ?? "ORDER_CONFIRMED"],
     },
   );
@@ -154,6 +164,7 @@ describe("orderStatusEmail", () => {
       },
       {
         storeUrl: STORE,
+        contact: DEFAULT_STORE_CONTACT,
         wording: {
           subject: "{order} has left our shop",
           heading: "Good news, {name}",
@@ -174,5 +185,23 @@ describe("orderStatusEmail", () => {
   it("is labelled for the email log with its status email and order", () => {
     expect(at("SHIPPED")).toMatchObject({ kind: "ORDER_SHIPPED", orderId: ORDER.id });
     expect(at("CANCELLED")).toMatchObject({ kind: "ORDER_CANCELLED", orderId: ORDER.id });
+  });
+
+  it("gives the store's saved contact details: WhatsApp, phone, email and hours", () => {
+    const { html, text } = orderStatusEmail(
+      { ...ORDER, status: "SHIPPED" },
+      {
+        storeUrl: STORE,
+        contact: OTHER_CONTACT,
+        wording: DEFAULT_EMAIL_WORDING.ORDER_SHIPPED,
+      },
+    )!;
+
+    for (const body of [html, text]) {
+      expect(body).toContain("hello@kiranabar.pk");
+      expect(body).toContain("wa.me/923009998888");
+    }
+    expect(html).toContain("+92 300 1112222");
+    expect(html).not.toContain("kiranabarofficial@gmail.com");
   });
 });

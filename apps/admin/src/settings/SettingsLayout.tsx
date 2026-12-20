@@ -3,6 +3,7 @@ import { NavLink, Outlet } from "react-router";
 const TABS = [
   { to: "/settings", label: "Delivery & payment" },
   { to: "/settings/emails", label: "Customer emails" },
+  { to: "/settings/contact", label: "Contact details" },
 ];
 
 /** The settings pages, with tabs to move between them. */

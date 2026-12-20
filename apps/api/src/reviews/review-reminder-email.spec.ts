@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_STORE_CONTACT } from "../email/store-details";
 import { DEFAULT_EMAIL_WORDING } from "../settings/email-wording";
 import { reviewReminderEmail } from "./review-reminder-email";
 
@@ -11,6 +12,7 @@ const INPUT = {
     { name: "Steel Shower Set", slug: "steel-shower-set" },
   ],
   storeUrl: "https://kiranabar.pk",
+  contact: DEFAULT_STORE_CONTACT,
   wording: DEFAULT_EMAIL_WORDING.REVIEW_REMINDER,
 };
 
@@ -79,5 +81,24 @@ describe("reviewReminderEmail", () => {
       kind: "REVIEW_REMINDER",
       orderId: INPUT.orderId,
     });
+  });
+
+  it("gives the store's saved WhatsApp number and email", () => {
+    const { html, text } = reviewReminderEmail({
+      ...INPUT,
+      contact: {
+        phone: "+923001112222",
+        whatsapp: "+923009998888",
+        email: "hello@kiranabar.pk",
+        location: "Lahore, Pakistan",
+        hours: "Every day",
+      },
+    });
+
+    for (const body of [html, text]) {
+      expect(body).toContain("wa.me/923009998888");
+      expect(body).toContain("hello@kiranabar.pk");
+    }
+    expect(html).not.toContain("kiranabarofficial@gmail.com");
   });
 });

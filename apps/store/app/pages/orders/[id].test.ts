@@ -6,6 +6,7 @@ import { clearNuxtData } from "#imports";
 import { jsonResponse, mockFetchRoutes, requestedUrls } from "../../test/mock-fetch";
 import { formatMoney } from "../../utils/money";
 import OrderPage from "./[id].vue";
+import { STORE_CONTACT_ROUTE, expectSavedContact } from "../../test/store-contact";
 
 const ORDER: Order = {
   id: "01a1b2c3-0000-7000-8000-000000000001",
@@ -378,5 +379,16 @@ describe("Order confirmation page", () => {
       );
       expect(wrapper.text()).toContain("Status: Placed");
     });
+  });
+
+  it("links to the WhatsApp number saved in the admin", async () => {
+    mockFetchRoutes({
+      ...STORE_CONTACT_ROUTE,
+      [`/orders/${ORDER.id}`]: () => jsonResponse({ data: ORDER }),
+    });
+
+    const wrapper = await mountOrder(ORDER.id);
+
+    expectSavedContact(wrapper, ["whatsapp"]);
   });
 });

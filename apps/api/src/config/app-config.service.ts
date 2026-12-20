@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { StringValue } from "ms";
-import { STORE_DETAILS } from "../email/store-details";
+import { DEFAULT_STORE_CONTACT } from "../email/store-details";
 import type { Env } from "./env.schema";
 
 export type StorageConfig =
@@ -134,7 +134,9 @@ export class AppConfigService {
   /** Who's emailed about each new order: the configured staff, or the store's own address. */
   get orderNotificationEmails(): string[] {
     return (
-      this.configService.get("ORDER_NOTIFICATION_EMAILS", { infer: true }) ?? [STORE_DETAILS.email]
+      this.configService.get("ORDER_NOTIFICATION_EMAILS", { infer: true }) ?? [
+        DEFAULT_STORE_CONTACT.email,
+      ]
     );
   }
 

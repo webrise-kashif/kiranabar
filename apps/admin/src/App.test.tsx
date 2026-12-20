@@ -123,6 +123,16 @@ describe("App", () => {
           data: { shippingFee: "0.00", freeShippingThreshold: null, cashOnDeliveryLimit: null },
         }),
       "/settings/emails": () => jsonResponse({ data: [] }),
+      "/settings/contact": () =>
+        jsonResponse({
+          data: {
+            phone: "+923344695252",
+            whatsapp: "+923344695252",
+            email: "kiranabarofficial@gmail.com",
+            location: "Islamabad, Pakistan",
+            hours: "Monday to Saturday",
+          },
+        }),
     });
 
     renderApp();
@@ -137,9 +147,12 @@ describe("App", () => {
     ).toEqual([
       ["Delivery & payment", "/settings"],
       ["Customer emails", "/settings/emails"],
+      ["Contact details", "/settings/contact"],
     ]);
     await userEvent.setup().click(within(tabs).getByRole("link", { name: "Customer emails" }));
     expect(await screen.findByRole("heading", { name: "Customer emails" })).toBeInTheDocument();
+    await userEvent.setup().click(within(tabs).getByRole("link", { name: "Contact details" }));
+    expect(await screen.findByRole("heading", { name: "Contact details" })).toBeInTheDocument();
   });
 
   it("leads back to the dashboard from anywhere: first in the sidebar, and the logo", async () => {

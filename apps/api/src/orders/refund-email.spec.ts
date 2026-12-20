@@ -1,7 +1,16 @@
 import type { Order, OrderRefund } from "@kiranabar/types";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_EMAIL_WORDING } from "../settings/email-wording";
+import { DEFAULT_STORE_CONTACT } from "../email/store-details";
 import { refundEmail } from "./refund-email";
+
+const OTHER_CONTACT = {
+  phone: "+923001112222",
+  whatsapp: "+923009998888",
+  email: "hello@kiranabar.pk",
+  location: "Lahore, Pakistan",
+  hours: "Every day, 9:00 AM – 9:00 PM",
+};
 
 const ORDER = {
   id: "01a1b2c3-0000-7000-8000-00001a2b3c4d",
@@ -71,7 +80,11 @@ const REFUND: OrderRefund = {
 
 const STORE = "https://kiranabar.pk";
 const email = (order: Order = ORDER, refund: OrderRefund = REFUND) =>
-  refundEmail(order, refund, { storeUrl: STORE, wording: DEFAULT_EMAIL_WORDING.REFUND_SENT });
+  refundEmail(order, refund, {
+    storeUrl: STORE,
+    contact: DEFAULT_STORE_CONTACT,
+    wording: DEFAULT_EMAIL_WORDING.REFUND_SENT,
+  });
 
 describe("refundEmail", () => {
   it("tells the customer their refund is on its way, in the default wording", () => {
@@ -134,5 +147,20 @@ describe("refundEmail", () => {
 
   it("is labelled for the email log: a refund, for this order", () => {
     expect(email()).toMatchObject({ kind: "REFUND_SENT", orderId: ORDER.id });
+  });
+
+  it("gives the store's saved contact details: WhatsApp, phone, email and hours", () => {
+    const { html, text } = refundEmail(ORDER, REFUND, {
+      storeUrl: STORE,
+      contact: OTHER_CONTACT,
+      wording: DEFAULT_EMAIL_WORDING.REFUND_SENT,
+    });
+
+    for (const body of [html, text]) {
+      expect(body).toContain("hello@kiranabar.pk");
+      expect(body).toContain("wa.me/923009998888");
+    }
+    expect(html).toContain("+92 300 1112222");
+    expect(html).not.toContain("kiranabarofficial@gmail.com");
   });
 });

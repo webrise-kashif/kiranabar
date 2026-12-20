@@ -1,6 +1,6 @@
 import type { EmailMessage } from "../email/email.service";
 import { escapeHtml } from "../email/escape-html";
-import { STORE_DETAILS } from "../email/store-details";
+import { STORE_NAME } from "../email/store-details";
 
 /** An item an order just took down to the warning level or below. */
 export interface RanLow {
@@ -53,7 +53,7 @@ export function lowStockEmail(
     </table>
     <p style="margin:24px 0 0;"><a href="${e(listUrl)}" style="display:inline-block;padding:10px 18px;border-radius:6px;background:#5a75bd;color:#ffffff;font-weight:600;text-decoration:none;">See what's running low</a></p>
   </div>
-  <p style="margin:16px 0 0;font-size:12px;color:#6b7280;">${e(STORE_DETAILS.name)} admin</p>
+  <p style="margin:16px 0 0;font-size:12px;color:#6b7280;">${e(STORE_NAME)} admin</p>
 </div>
 </body>
 </html>

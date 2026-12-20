@@ -56,3 +56,12 @@ export interface EmailLogDetail extends EmailLogEntry {
   html: string;
   text: string;
 }
+
+/** How shoppers reach the store (`GET /settings/contact`); numbers as +92XXXXXXXXXX. */
+export interface StoreContact {
+  phone: string;
+  whatsapp: string;
+  email: string;
+  location: string;
+  hours: string;
+}

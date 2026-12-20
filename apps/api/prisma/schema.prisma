@@ -687,3 +687,18 @@ model EmailLog {
   @@index([status, createdAt])
   @@map("email_logs")
 }
+
+/// How shoppers reach the store, edited by staff (a single row, id 1,
+/// created with these defaults on first read). Shown across the store and
+/// in every email. Numbers as +92XXXXXXXXXX.
+model StoreContact {
+  id        Int      @id @default(1)
+  phone     String   @default("+923344695252")
+  whatsapp  String   @default("+923344695252")
+  email     String   @default("kiranabarofficial@gmail.com")
+  location  String   @default("Islamabad, Pakistan")
+  hours     String   @default("Monday to Saturday, 7:00 AM – 5:00 PM")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("store_contact")
+}

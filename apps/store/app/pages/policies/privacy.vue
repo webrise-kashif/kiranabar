@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { contact: storeContact } = useStoreContact();
 useSeoMeta({
   title: "Privacy policy",
   description: `What information ${SITE_NAME} collects, how it's used, who it's shared with, and your choices.`,
@@ -66,7 +67,7 @@ const SECTIONS = [
     <h2 id="contact">Contact us</h2>
     <p>
       For anything about your privacy, email
-      <a :href="`mailto:${STORE_CONTACT.email}`">{{ STORE_CONTACT.email }}</a> or see our
+      <a :href="`mailto:${storeContact.email}`">{{ storeContact.email }}</a> or see our
       <NuxtLink to="/contact">contact page</NuxtLink>.
     </p>
   </PolicyLayout>

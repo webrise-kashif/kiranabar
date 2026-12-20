@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { STORE_CURRENCY } from "@kiranabar/validation";
+const { contact: storeContact, whatsappUrl } = useStoreContact();
 
 const { getCheckoutSettings } = useCheckoutSettings();
 
@@ -168,7 +169,7 @@ useSeoMeta({
         <h2 class="text-xl font-bold tracking-tight text-gray-900">Questions about delivery?</h2>
         <p class="mt-2 text-gray-600">
           Check where your order is, read the common questions, or ask us,
-          {{ STORE_CONTACT.hours }}.
+          {{ storeContact.hours }}.
         </p>
         <div class="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
           <NuxtLink

@@ -1,6 +1,10 @@
 import { mountSuspended } from "@nuxt/test-utils/runtime";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ContactPage from "./contact.vue";
+import { mockFetchRoutes } from "../test/mock-fetch";
+import { flushPromises } from "@vue/test-utils";
+import { clearNuxtData } from "#imports";
+import { STORE_CONTACT_ROUTE, expectSavedContact } from "../test/store-contact";
 
 const mountContact = () => mountSuspended(ContactPage, { route: "/contact" });
 
@@ -92,5 +96,16 @@ describe("Contact page", () => {
       ["Returns & refunds", "/faq#returns"],
       ["All questions", "/faq"],
     ]);
+  });
+
+  it("shows the contact details saved in the admin", async () => {
+    clearNuxtData("store-contact");
+    mockFetchRoutes({ ...STORE_CONTACT_ROUTE });
+
+    const wrapper = await mountSuspended(ContactPage, { route: "/contact" });
+    await flushPromises();
+
+    expectSavedContact(wrapper, ["whatsapp", "phone", "email", "hours", "location"]);
+    clearNuxtData("store-contact");
   });
 });

@@ -624,3 +624,5 @@ Staff product lists also carry `stock: { available, level: "OK" | "LOW" | "OUT" 
 `PATCH /users/:id/role` (`SUPER_ADMIN`) refuses with `409` a change to your own role, or one that would leave no Super admin; the check and the change run in one serializable transaction, so two concurrent demotions can't both pass (the loser gets `409`, "Someone else just changed roles"). Roles are read from the database on each request, so a change takes effect on the person's next request.
 
 `GET /emails` (`ADMIN`, `SUPER_ADMIN`): the email log, newest first, `?status=SENT|FAILED|NOT_SENT`, `?orderId=`; entries `{ id, to, subject, kind, orderId, status, error, createdAt }`. `GET /emails/:id` adds `html` and `text` (guest tokens hidden).
+
+`GET /settings/contact` (public): the store's contact details `{ phone, whatsapp, email, location, hours }` (numbers as `+92XXXXXXXXXX`). `PUT /settings/contact` (`ADMIN`, `SUPER_ADMIN`) replaces them, validated by `storeContactSchema` (Pakistani mobile numbers, a real email, location and hours 1–120 characters).

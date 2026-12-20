@@ -4,6 +4,7 @@ import { flushPromises } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { jsonResponse, mockFetchRoutes } from "../test/mock-fetch";
 import AboutPage from "./about.vue";
+import { STORE_CONTACT_ROUTE, expectSavedContact } from "../test/store-contact";
 
 function collection(overrides: Partial<Collection> = {}): Collection {
   return {
@@ -135,5 +136,16 @@ describe("About page", () => {
       ["kiranabarofficial@gmail.com", "mailto:kiranabarofficial@gmail.com"],
       ["Start shopping", "/products"],
     ]);
+  });
+
+  it("shows the contact details saved in the admin", async () => {
+    clearNuxtData("store-contact");
+    mockFetchRoutes({ ...STORE_CONTACT_ROUTE });
+
+    const wrapper = await mountSuspended(AboutPage, { route: "/about" });
+    await flushPromises();
+
+    expectSavedContact(wrapper, ["whatsapp", "phone", "email", "hours", "location"]);
+    clearNuxtData("store-contact");
   });
 });

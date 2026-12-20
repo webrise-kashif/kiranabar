@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkoutSettingsSchema } from "./settings";
+import { checkoutSettingsSchema, storeContactSchema } from "./settings";
 
 describe("checkoutSettingsSchema", () => {
   it("accepts a delivery fee, a free-delivery threshold and a cash-on-delivery limit", () => {
@@ -104,5 +104,51 @@ describe("checkoutSettingsSchema", () => {
         false,
       );
     }
+  });
+});
+
+describe("storeContactSchema", () => {
+  const CONTACT = {
+    phone: "0334 4695252",
+    whatsapp: "+92 334 4695252",
+    email: "  KiranabarOfficial@Gmail.com ",
+    location: " Islamabad, Pakistan ",
+    hours: "Monday to Saturday, 7:00 AM – 5:00 PM",
+  };
+
+  it("takes the store's phone, WhatsApp number, email, location and hours, tidied", () => {
+    expect(storeContactSchema.parse(CONTACT)).toEqual({
+      phone: "+923344695252",
+      whatsapp: "+923344695252",
+      email: "kiranabarofficial@gmail.com",
+      location: "Islamabad, Pakistan",
+      hours: "Monday to Saturday, 7:00 AM – 5:00 PM",
+    });
+  });
+
+  it("needs Pakistani mobile numbers and a real email", () => {
+    const errors = storeContactSchema
+      .safeParse({
+        ...CONTACT,
+        phone: "12345",
+        whatsapp: "051 1234567",
+        email: "not-an-email",
+      })
+      .error?.flatten().fieldErrors;
+
+    expect(Object.keys(errors ?? {}).sort()).toEqual(["email", "phone", "whatsapp"]);
+  });
+
+  it("needs a location and hours, kept short", () => {
+    const errors = storeContactSchema
+      .safeParse({
+        ...CONTACT,
+        location: "  ",
+        hours: "x".repeat(121),
+      })
+      .error?.flatten().fieldErrors;
+
+    expect(errors?.location).toEqual(["Enter where the store is"]);
+    expect(errors?.hours).toEqual(["Keep it to 120 characters or fewer"]);
   });
 });

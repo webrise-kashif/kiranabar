@@ -11,6 +11,8 @@ import type { EmailService } from "../email/email.service";
 import type { CheckoutSettingsService } from "../settings/checkout-settings.service";
 import { DEFAULT_EMAIL_WORDING } from "../settings/email-wording";
 import type { EmailWordingService } from "../settings/email-wording.service";
+import { DEFAULT_STORE_CONTACT } from "../email/store-details";
+import type { StoreContactService } from "../settings/store-contact.service";
 import { OrdersService } from "./orders.service";
 
 const SHIPPING_ADDRESS: CheckoutInput["shippingAddress"] = {
@@ -222,6 +224,7 @@ describe("OrdersService", () => {
   let settings: ReturnType<typeof buildSettingsMock>;
   let email: { send: ReturnType<typeof vi.fn> };
   let wording: { forKind: ReturnType<typeof vi.fn> };
+  let storeContact: { get: ReturnType<typeof vi.fn> };
   let service: OrdersService;
 
   beforeEach(() => {
@@ -235,6 +238,7 @@ describe("OrdersService", () => {
         Promise.resolve(DEFAULT_EMAIL_WORDING[kind]),
       ),
     };
+    storeContact = { get: vi.fn().mockResolvedValue(DEFAULT_STORE_CONTACT) };
     service = new OrdersService(
       prisma as unknown as PrismaService,
       cartService as unknown as CartService,
@@ -246,6 +250,7 @@ describe("OrdersService", () => {
         orderNotificationEmails: ["orders@kiranabar.pk"],
       } as AppConfigService,
       wording as unknown as EmailWordingService,
+      storeContact as unknown as StoreContactService,
     );
   });
 
@@ -753,6 +758,21 @@ describe("OrdersService", () => {
       expect(message).toBeDefined();
       expect(message.subject).toBe("We've received your order #ORDER1");
       expect(message.html).toContain('href="https://kiranabar.pk/orders/order-1"');
+    });
+
+    it("gives the customer the store's saved contact details", async () => {
+      storeContact.get.mockResolvedValue({
+        ...DEFAULT_STORE_CONTACT,
+        whatsapp: "+923009998888",
+        email: "hello@kiranabar.pk",
+      });
+      readyToCheckOut();
+
+      await service.checkout(CUSTOMER, CHECKOUT);
+
+      const message = (await sentEmails()).find((sent) => sent.to === "ayesha@example.com")!;
+      expect(message.html).toContain("wa.me/923009998888");
+      expect(message.html).toContain("hello@kiranabar.pk");
     });
 
     it("words the confirmation the way staff set it", async () => {

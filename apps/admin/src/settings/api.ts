@@ -1,5 +1,14 @@
-import type { CheckoutSettings, EmailKind, EmailWordingSetting } from "@kiranabar/types";
-import type { CheckoutSettingsInput, EmailWordingInput } from "@kiranabar/validation";
+import type {
+  CheckoutSettings,
+  EmailKind,
+  EmailWordingSetting,
+  StoreContact,
+} from "@kiranabar/types";
+import type {
+  CheckoutSettingsInput,
+  EmailWordingInput,
+  StoreContactInput,
+} from "@kiranabar/validation";
 import { apiClient } from "../lib/api-client";
 
 export function fetchCheckoutSettings(): Promise<CheckoutSettings> {
@@ -24,4 +33,12 @@ export function saveEmailWording(
 /** Back to the default wording. */
 export function resetEmailWording(kind: EmailKind): Promise<EmailWordingSetting> {
   return apiClient.delete<EmailWordingSetting>(`/settings/emails/${kind}`);
+}
+
+export function fetchStoreContact(): Promise<StoreContact> {
+  return apiClient.get<StoreContact>("/settings/contact");
+}
+
+export function saveStoreContact(input: StoreContactInput): Promise<StoreContact> {
+  return apiClient.put<StoreContact>("/settings/contact", input);
 }

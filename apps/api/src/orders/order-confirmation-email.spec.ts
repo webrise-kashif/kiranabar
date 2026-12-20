@@ -1,7 +1,16 @@
 import type { Order } from "@kiranabar/types";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_EMAIL_WORDING } from "../settings/email-wording";
+import { DEFAULT_STORE_CONTACT } from "../email/store-details";
 import { orderConfirmationEmail } from "./order-confirmation-email";
+
+const OTHER_CONTACT = {
+  phone: "+923001112222",
+  whatsapp: "+923009998888",
+  email: "hello@kiranabar.pk",
+  location: "Lahore, Pakistan",
+  hours: "Every day, 9:00 AM – 9:00 PM",
+};
 
 const ORDER: Order = {
   id: "01a1b2c3-0000-7000-8000-00001a2b3c4d",
@@ -66,6 +75,7 @@ describe("orderConfirmationEmail", () => {
   it("goes to the order's email, naming the order", () => {
     const email = orderConfirmationEmail(ORDER, {
       storeUrl: STORE,
+      contact: DEFAULT_STORE_CONTACT,
       wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED,
     });
 
@@ -76,6 +86,7 @@ describe("orderConfirmationEmail", () => {
   it("thanks the customer and says what happens next", () => {
     const { html, text } = orderConfirmationEmail(ORDER, {
       storeUrl: STORE,
+      contact: DEFAULT_STORE_CONTACT,
       wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED,
     });
 
@@ -89,6 +100,7 @@ describe("orderConfirmationEmail", () => {
   it("lists the items and the money: subtotal, delivery, total and cash due", () => {
     const { html, text } = orderConfirmationEmail(ORDER, {
       storeUrl: STORE,
+      contact: DEFAULT_STORE_CONTACT,
       wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED,
     });
 
@@ -109,7 +121,11 @@ describe("orderConfirmationEmail", () => {
   it("says Free when delivery cost nothing", () => {
     const { html } = orderConfirmationEmail(
       { ...ORDER, shippingFee: "0.00", total: "4250.50" },
-      { storeUrl: STORE, wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED },
+      {
+        storeUrl: STORE,
+        contact: DEFAULT_STORE_CONTACT,
+        wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED,
+      },
     );
 
     expect(html).toMatch(/Delivery<\/td>\s*<td[^>]*>Free<\/td>/);
@@ -118,6 +134,7 @@ describe("orderConfirmationEmail", () => {
   it("shows where it's going, and a separate billing address when there is one", () => {
     const plain = orderConfirmationEmail(ORDER, {
       storeUrl: STORE,
+      contact: DEFAULT_STORE_CONTACT,
       wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED,
     });
     expect(plain.html).toContain("House 12, Street 4, Gulberg III");
@@ -138,7 +155,11 @@ describe("orderConfirmationEmail", () => {
           phone: null,
         },
       },
-      { storeUrl: STORE, wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED },
+      {
+        storeUrl: STORE,
+        contact: DEFAULT_STORE_CONTACT,
+        wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED,
+      },
     );
     expect(billed.html).toContain("Billing address");
     expect(billed.html).toContain("Khan Traders");
@@ -148,6 +169,7 @@ describe("orderConfirmationEmail", () => {
   it("links to the order and to tracking -- a guest's link carries their access token", () => {
     const account = orderConfirmationEmail(ORDER, {
       storeUrl: STORE,
+      contact: DEFAULT_STORE_CONTACT,
       wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED,
     });
     expect(account.html).toContain(`href="${STORE}/orders/${ORDER.id}"`);
@@ -155,7 +177,12 @@ describe("orderConfirmationEmail", () => {
 
     const guest = orderConfirmationEmail(
       { ...ORDER, isGuest: true },
-      { storeUrl: STORE, wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED, accessToken: "tok123" },
+      {
+        storeUrl: STORE,
+        contact: DEFAULT_STORE_CONTACT,
+        wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED,
+        accessToken: "tok123",
+      },
     );
     expect(guest.html).toContain(`href="${STORE}/orders/${ORDER.id}?token=tok123"`);
     expect(guest.text).toContain(`${STORE}/orders/${ORDER.id}?token=tok123`);
@@ -164,6 +191,7 @@ describe("orderConfirmationEmail", () => {
   it("ends with how to reach the store", () => {
     const { html, text } = orderConfirmationEmail(ORDER, {
       storeUrl: STORE,
+      contact: DEFAULT_STORE_CONTACT,
       wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED,
     });
 
@@ -179,7 +207,11 @@ describe("orderConfirmationEmail", () => {
         ...ORDER,
         shippingAddress: { ...ORDER.shippingAddress, recipientName: '<img src=x onerror="x">' },
       },
-      { storeUrl: STORE, wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED },
+      {
+        storeUrl: STORE,
+        contact: DEFAULT_STORE_CONTACT,
+        wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED,
+      },
     );
 
     expect(html).not.toContain("<img src=x");
@@ -191,6 +223,7 @@ describe("orderConfirmationEmail", () => {
       { ...ORDER, shippingAddress: { ...ORDER.shippingAddress, recipientName: "<b>Ayesha</b>" } },
       {
         storeUrl: STORE,
+        contact: DEFAULT_STORE_CONTACT,
         wording: {
           subject: "Thanks! Order {order} is in",
           heading: "Shukriya, {name}",
@@ -212,7 +245,11 @@ describe("orderConfirmationEmail", () => {
   it("tells a customer confirmed automatically that no call is coming", () => {
     const { html, text } = orderConfirmationEmail(
       { ...ORDER, status: "CONFIRMED", autoConfirmed: true },
-      { storeUrl: STORE, wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED },
+      {
+        storeUrl: STORE,
+        contact: DEFAULT_STORE_CONTACT,
+        wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED,
+      },
     );
 
     for (const body of [html, text]) {
@@ -227,8 +264,25 @@ describe("orderConfirmationEmail", () => {
     expect(
       orderConfirmationEmail(ORDER, {
         storeUrl: STORE,
+        contact: DEFAULT_STORE_CONTACT,
         wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED,
       }),
     ).toMatchObject({ kind: "ORDER_PLACED", orderId: ORDER.id });
+  });
+
+  it("gives the store's saved contact details: WhatsApp, phone, email and hours", () => {
+    const { html, text } = orderConfirmationEmail(ORDER, {
+      storeUrl: STORE,
+      contact: OTHER_CONTACT,
+      wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED,
+    });
+
+    for (const body of [html, text]) {
+      expect(body).toContain("hello@kiranabar.pk");
+      expect(body).toContain("wa.me/923009998888");
+    }
+    expect(html).toContain("+92 300 1112222");
+    expect(html).not.toContain("kiranabarofficial@gmail.com");
+    expect(text).toContain("Every day, 9:00 AM – 9:00 PM");
   });
 });

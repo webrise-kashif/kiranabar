@@ -1,6 +1,10 @@
 import { mountSuspended } from "@nuxt/test-utils/runtime";
 import { describe, expect, it } from "vitest";
 import ReturnsPage from "./returns.vue";
+import { mockFetchRoutes } from "../../test/mock-fetch";
+import { flushPromises } from "@vue/test-utils";
+import { clearNuxtData } from "#imports";
+import { STORE_CONTACT_ROUTE, expectSavedContact } from "../../test/store-contact";
 
 const mountReturns = () => mountSuspended(ReturnsPage, { route: "/policies/returns" });
 
@@ -87,5 +91,16 @@ describe("Returns & exchange policy page", () => {
       ["Returns questions", "/faq#returns"],
       ["Contact us", "/contact"],
     ]);
+  });
+
+  it("shows the contact details saved in the admin", async () => {
+    clearNuxtData("store-contact");
+    mockFetchRoutes({ ...STORE_CONTACT_ROUTE });
+
+    const wrapper = await mountSuspended(ReturnsPage, { route: "/policies/returns" });
+    await flushPromises();
+
+    expectSavedContact(wrapper, ["whatsapp", "phone", "email", "hours"]);
+    clearNuxtData("store-contact");
   });
 });

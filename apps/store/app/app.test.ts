@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { clearNuxtData, useRouter } from "#imports";
 import { jsonResponse, mockFetchRoutes } from "./test/mock-fetch";
 import App from "./app.vue";
+import { STORE_CONTACT_ROUTE, expectSavedContact } from "./test/store-contact";
 
 // Every App render now includes the catalog page (NuxtPage at "/"), so each
 // test needs its endpoints too -- otherwise the page would quietly fall into
@@ -286,5 +287,21 @@ describe("App", () => {
     await flushPromises();
 
     expect(wrapper.find("header a[href='/orders']").exists()).toBe(false);
+  });
+
+  it("gives the contact details saved in the admin in the footer", async () => {
+    mockFetchRoutes({
+      ...CATALOG_ROUTES,
+      ...STORE_CONTACT_ROUTE,
+      "/auth/me": () =>
+        jsonResponse({ error: { code: "UNAUTHORIZED", message: "No session" } }, 401),
+      "/auth/refresh": () =>
+        jsonResponse({ error: { code: "UNAUTHORIZED", message: "No session" } }, 401),
+    });
+
+    const wrapper = await mountSuspended(App, { route: "/" });
+    await flushPromises();
+
+    expectSavedContact(wrapper.get("footer"), ["whatsapp", "phone", "email", "hours"]);
   });
 });

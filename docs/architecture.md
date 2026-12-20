@@ -587,8 +587,11 @@ with). The provider is checked at startup like image storage's:
   `{ to, subject, html, text }`: tables with inline styles (mail apps ignore
   stylesheets), a plain-text version alongside, and everything a customer
   typed passed through `escapeHtml`. Links use `STORE_URL`. The store's
-  contact details live in `apps/api/src/email/store-details.ts`, mirroring
-  the Web Store's `app/utils/store-info.ts`.
+  contact details (phone, WhatsApp, email, location, hours) are staff-edited
+  (`StoreContactService`, a single `store_contact` row created with today's
+  details on first read): each email builder is given them, and the Web
+  Store loads them once per visit (`useStoreContact`, `GET
+/settings/contact`, falling back to the original details if it can't).
 
 ## Shared packages
 

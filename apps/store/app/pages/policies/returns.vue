@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { contact: storeContact, whatsappUrl } = useStoreContact();
 // The essentials, before the full policy below.
 const GLANCE = [
   { icon: "clock", label: "Return window", value: `${RETURN_DAYS} days` },
@@ -105,9 +106,9 @@ useSeoMeta({
           <li>
             Contact us within {{ RETURN_DAYS }} days of receiving your order, with your order
             number, the item, and whether you'd like a refund or an exchange:
-            <a :href="whatsappUrl()">WhatsApp</a>, <a :href="`tel:${STORE_CONTACT.phone}`">call</a>
-            {{ STORE_CONTACT.phoneDisplay }}, or email
-            <a :href="`mailto:${STORE_CONTACT.email}`">{{ STORE_CONTACT.email }}</a
+            <a :href="whatsappUrl()">WhatsApp</a>, <a :href="`tel:${storeContact.phone}`">call</a>
+            {{ storeContact.phoneDisplay }}, or email
+            <a :href="`mailto:${storeContact.email}`">{{ storeContact.email }}</a
             >.
           </li>
           <li>
@@ -131,7 +132,7 @@ useSeoMeta({
         <h2>Questions</h2>
         <p>
           Get in touch any time on our <NuxtLink to="/contact">contact page</NuxtLink>. We're
-          available {{ STORE_CONTACT.hours }}.
+          available {{ storeContact.hours }}.
         </p>
       </article>
 
@@ -142,7 +143,7 @@ useSeoMeta({
         <h2 class="text-xl font-bold tracking-tight text-gray-900">Want to return something?</h2>
         <p class="mt-2 text-gray-600">
           Message us with your order number and we'll take it from there,
-          {{ STORE_CONTACT.hours }}.
+          {{ storeContact.hours }}.
         </p>
         <div class="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
           <a
