@@ -78,6 +78,10 @@ describe("Low-stock warnings (e2e)", () => {
     await prisma.order.deleteMany({ where: { email: buyerEmail } });
     await prisma.user.deleteMany({ where: { email: buyerEmail } });
     await prisma.product.deleteMany({ where: { slug: { in: Object.values(slugs) } } });
+    // Its warning is logged, about no one order, so the clean-up keeps it.
+    await prisma.emailLog.deleteMany({
+      where: { kind: "LOW_STOCK", subject: { contains: `Low Stock Spec crossing ${RUN}` } },
+    });
     await restoreAutoConfirm();
     await app.close();
   });
