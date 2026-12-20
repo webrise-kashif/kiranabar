@@ -125,7 +125,10 @@ at endpoints ahead of time.
   transaction reference, and the items that came back, which go back into
   stock (never more units than were ordered). The order page shows every
   refund and what's left; the customer is emailed ("Refund sent", wording
-  editable in Customer emails). A parcel refused at the door is RETURNED,
+  editable in Customer emails). The customer's own order page in the store
+  shows each refund too (amount, how and when it was paid back, its
+  transaction ID, what came back), a Refunded line under the total, and
+  "N returned" on items sent back. A parcel refused at the door is RETURNED,
   never paid, so it has nothing to refund.
 - **Email log** (Emails in the admin): every email the store tries to
   send -- recipient, subject, kind, order, time, and whether it was sent,

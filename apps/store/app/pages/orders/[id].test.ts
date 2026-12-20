@@ -391,4 +391,72 @@ describe("Order confirmation page", () => {
 
     expectSavedContact(wrapper, ["whatsapp"]);
   });
+
+  describe("refunds", () => {
+    const REFUNDED: Order = {
+      ...ORDER,
+      status: "DELIVERED",
+      refundedTotal: "79.98",
+      items: [{ ...ORDER.items[0]!, returnedQuantity: 1 }, ORDER.items[1]!],
+      refunds: [
+        {
+          id: "r1",
+          amount: "24.99",
+          method: "EASYPAISA",
+          reference: "EP-123",
+          items: [{ orderItemId: "item-1", quantity: 1 }],
+          createdAt: "2026-01-05T10:00:00.000Z",
+        },
+        {
+          id: "r2",
+          amount: "54.99",
+          method: "BANK_TRANSFER",
+          reference: null,
+          items: [],
+          createdAt: "2026-01-07T10:00:00.000Z",
+        },
+      ],
+    };
+
+    it("lists each refund: how much, how it was paid, when, its transaction ID and what came back", async () => {
+      mockFetchRoutes({ [`/orders/${ORDER.id}`]: () => jsonResponse({ data: REFUNDED }) });
+
+      const wrapper = await mountOrder(ORDER.id);
+
+      const section = wrapper.get("[data-refunds]");
+      expect(section.get("h2").text()).toBe("Money back");
+      const refunds = section.findAll("[data-refund]").map((refund) => refund.text());
+      expect(refunds).toHaveLength(2);
+      expect(refunds[0]).toContain(formatMoney("24.99", "USD"));
+      expect(refunds[0]).toContain("to your Easypaisa account");
+      expect(refunds[0]).toContain("Jan 5, 2026");
+      expect(refunds[0]).toContain("Transaction ID EP-123");
+      expect(refunds[0]).toContain("Returned: Classic Tee × 1");
+      expect(refunds[1]).toContain(formatMoney("54.99", "USD"));
+      expect(refunds[1]).toContain("by bank transfer");
+      expect(refunds[1]).not.toContain("Transaction ID");
+      expect(refunds[1]).not.toContain("Returned:");
+    });
+
+    it("adds what was paid back to the totals, and marks the items that came back", async () => {
+      mockFetchRoutes({ [`/orders/${ORDER.id}`]: () => jsonResponse({ data: REFUNDED }) });
+
+      const wrapper = await mountOrder(ORDER.id);
+
+      expect(wrapper.get("[data-refunded]").text()).toBe(`−${formatMoney("79.98", "USD")}`);
+      const lines = wrapper.findAll("[data-order-line]");
+      expect(lines[0]!.get("[data-returned]").text()).toBe("1 returned");
+      expect(lines[1]!.find("[data-returned]").exists()).toBe(false);
+    });
+
+    it("says nothing about refunds when there are none", async () => {
+      mockFetchRoutes({ [`/orders/${ORDER.id}`]: () => jsonResponse({ data: ORDER }) });
+
+      const wrapper = await mountOrder(ORDER.id);
+
+      expect(wrapper.find("[data-refunds]").exists()).toBe(false);
+      expect(wrapper.find("[data-refunded]").exists()).toBe(false);
+      expect(wrapper.find("[data-returned]").exists()).toBe(false);
+    });
+  });
 });
