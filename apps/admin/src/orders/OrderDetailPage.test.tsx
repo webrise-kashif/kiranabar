@@ -128,6 +128,47 @@ describe("OrderDetailPage", () => {
     expect(within(customer).getByText(/Lahore, Punjab/)).toBeInTheDocument();
   });
 
+  it("offers a WhatsApp chat with the buyer next to their number, about this order", async () => {
+    mockOrder({ ...PLACED_ORDER, id: "01938a4b-0000-7000-8000-00001a2b3c4d" });
+
+    renderAt("/orders/o1");
+
+    const customer = await screen.findByRole("region", { name: "Customer" });
+    const whatsapp = within(customer).getByRole("link", {
+      name: "WhatsApp Ayesha Khan on +92 300 1234567",
+    });
+    expect(whatsapp).toHaveTextContent("WhatsApp");
+    const url = new URL(whatsapp.getAttribute("href") ?? "");
+    expect(url.origin + url.pathname).toBe("https://wa.me/923001234567");
+    // wa.me can't carry buttons: the buyer replies YES or NO, and staff
+    // confirm or cancel here.
+    expect(url.searchParams.get("text")).toBe(
+      "Hi Ayesha Khan, this is Kiranabar about your order #1A2B3C4D " +
+        "(Rs 4,750, cash on delivery). Please confirm your order: " +
+        "reply YES to confirm or NO to cancel.",
+    );
+    // A new tab, so the order stays open here.
+    expect(whatsapp).toHaveAttribute("target", "_blank");
+    expect(whatsapp).toHaveAttribute("rel", "noopener noreferrer");
+    // The number itself still places a call.
+    expect(within(customer).getByRole("link", { name: "+92 300 1234567" })).toHaveAttribute(
+      "href",
+      "tel:+923001234567",
+    );
+  });
+
+  it("asks for confirmation on WhatsApp only while the order waits for it", async () => {
+    mockOrder({ ...PLACED_ORDER, id: "01938a4b-0000-7000-8000-00001a2b3c4d", status: "SHIPPED" });
+
+    renderAt("/orders/o1");
+
+    const customer = await screen.findByRole("region", { name: "Customer" });
+    const whatsapp = within(customer).getByRole("link", { name: /^WhatsApp Ayesha Khan/ });
+    expect(new URL(whatsapp.getAttribute("href") ?? "").searchParams.get("text")).toBe(
+      "Hi Ayesha Khan, this is Kiranabar about your order #1A2B3C4D.",
+    );
+  });
+
   it("shows the billing address, or that it's the same as delivery", async () => {
     mockOrder(PLACED_ORDER);
     const { unmount } = renderAt("/orders/o1");

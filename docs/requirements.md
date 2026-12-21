@@ -103,7 +103,13 @@ at endpoints ahead of time.
   "Shop by collection" tiles.
 - **Order management**: view orders (filter by status, e.g. those waiting
   to be confirmed), see the customer's phone and email with the history of
-  other orders to the same phone (delivered / returned / cancelled), and
+  other orders to the same phone (delivered / returned / cancelled) -- the
+  number places a call, and a WhatsApp button next to it opens a chat with
+  the buyer. While the order waits for confirmation, the message asks for
+  it ("…your order #… (Rs …, cash on delivery). Please confirm your order:
+  reply YES to confirm or NO to cancel."); staff then confirm or cancel
+  here. A wa.me link can't carry buttons -- that needs the WhatsApp
+  Business API. Later the message is just a greeting about the order -- and
   confirm, ship, deliver, cancel or mark returned. Cancelling and returning
   put the stock back.
 - **Dashboard**: the admin's landing page shows what needs attention --
@@ -133,7 +139,8 @@ at endpoints ahead of time.
   never paid, so it has nothing to refund.
 - **Email log** (Emails in the admin): every email the store tries to
   send -- recipient, subject, kind, order, time, and whether it was sent,
-  failed (with why) or not sent (email switched off) -- newest first,
+  saved to a file (development), failed (with why) or not sent (email
+  switched off) -- newest first,
   filterable by result, each with a preview in a sandboxed frame. An
   order's page lists its own emails. A guest's private order link is
   hidden in the stored copy (`token=[hidden]`).
