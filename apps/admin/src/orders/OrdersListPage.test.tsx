@@ -118,4 +118,21 @@ describe("OrdersListPage", () => {
       expect(requestedQueries().some((query) => query.get("userId") === "user-1")).toBe(true);
     });
   });
+
+  it("names each value after its column, for the cards a phone shows instead of the table", async () => {
+    mockFetchRoutes({
+      "GET /orders": () =>
+        jsonResponse({ data: { items: [ORDER], total: 1, page: 1, pageSize: 20 } }),
+    });
+
+    renderPage();
+
+    const row = (await screen.findByText("Ayesha Khan")).closest("tr")!;
+    expect(row).toHaveAttribute("data-card");
+    expect(
+      within(row)
+        .getAllByRole("cell")
+        .map((cell) => cell.getAttribute("data-label")),
+    ).toEqual(["Ordered", "Customer", "Status", "Payment", "Total", null]);
+  });
 });

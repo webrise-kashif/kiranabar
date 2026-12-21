@@ -89,7 +89,7 @@ export function OrdersListPage() {
 
       {data && (
         <>
-          <Table>
+          <Table cards>
             <TableHead>
               <tr>
                 <Th>Ordered</Th>
@@ -104,9 +104,9 @@ export function OrdersListPage() {
               {data.items.map((order) => {
                 const address = order.shippingAddress;
                 return (
-                  <Tr key={order.id}>
-                    <Td>{new Date(order.createdAt).toLocaleString()}</Td>
-                    <Td>
+                  <Tr key={order.id} card>
+                    <Td label="Ordered">{new Date(order.createdAt).toLocaleString()}</Td>
+                    <Td label="Customer">
                       <div className="flex items-center gap-2 font-medium text-gray-900">
                         {address.recipientName}
                         {order.isGuest && <Badge tone="gray">Guest</Badge>}
@@ -117,13 +117,13 @@ export function OrdersListPage() {
                           .join(" · ")}
                       </div>
                     </Td>
-                    <Td>
+                    <Td label="Status">
                       <Badge tone={orderStatusTone(order.status)}>
                         {ORDER_STATUS_LABELS[order.status]}
                       </Badge>
                     </Td>
-                    <Td>{order.paymentStatus === "PAID" ? "Paid" : "Unpaid"}</Td>
-                    <Td>
+                    <Td label="Payment">{order.paymentStatus === "PAID" ? "Paid" : "Unpaid"}</Td>
+                    <Td label="Total">
                       {order.total} {order.currency}
                     </Td>
                     <Td>

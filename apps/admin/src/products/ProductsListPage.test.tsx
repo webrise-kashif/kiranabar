@@ -277,4 +277,22 @@ describe("ProductsListPage", () => {
     expect(screen.getByLabelText("Stock")).toHaveValue("low");
     expect(queries[0]?.get("stock")).toBe("low");
   });
+
+  it("names each value after its column, for the cards a phone shows instead of the table", async () => {
+    mockFetchRoutes({
+      "GET /products": () =>
+        jsonResponse({ data: { items: [PRODUCT], total: 1, page: 1, pageSize: 20 } }),
+    });
+
+    renderPage();
+
+    const row = (await screen.findByText("Classic Tee")).closest("tr")!;
+    expect(row).toHaveAttribute("data-card");
+    // The photo and the name lead the card; the buttons end it, both unlabelled.
+    expect(
+      within(row)
+        .getAllByRole("cell")
+        .map((cell) => cell.getAttribute("data-label")),
+    ).toEqual([null, null, "Price", "Status", "Stock", null]);
+  });
 });
