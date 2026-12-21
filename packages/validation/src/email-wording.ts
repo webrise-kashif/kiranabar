@@ -50,7 +50,7 @@ export type EmailWordingInput = z.infer<typeof emailWordingSchema>;
 
 /** The staff's email log: a page at a time, optionally one result or one order's emails. */
 export const emailLogQuerySchema = paginationQuerySchema.extend({
-  status: z.enum(["SENT", "FAILED", "NOT_SENT"]).optional(),
+  status: z.enum(["SENT", "SAVED", "FAILED", "NOT_SENT"]).optional(),
   orderId: z.string().uuid().optional(),
 });
 export type EmailLogQuery = z.infer<typeof emailLogQuerySchema>;

@@ -549,8 +549,10 @@ with). The provider is checked at startup like image storage's:
   (`emailWordingSchema`) allows only `{order}`/`{name}` and keeps the
   subject to one line (a line break could forge email headers).
 - **Every send is logged** (`EmailLogService`, table `email_logs`):
-  `EmailService.send` records each attempt as SENT, FAILED (with the error)
-  or NOT_SENT (`EMAIL_PROVIDER=none`), with the builder's `kind` and
+  `EmailService.send` records each attempt as SENT, SAVED (written to a
+  file by `EMAIL_PROVIDER=log` -- the admin shows "Saved to file", so a
+  development email isn't mistaken for one that went out), FAILED (with
+  the error) or NOT_SENT (`EMAIL_PROVIDER=none`), with the builder's `kind` and
   `orderId` labels (never passed to the mail server). Recording never
   blocks an email. Bodies are stored with `?token=` values replaced, since
   guest access tokens are otherwise kept only hashed. Staff read it via

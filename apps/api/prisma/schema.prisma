@@ -683,6 +683,8 @@ enum EmailStatus {
   FAILED
   /// Email is switched off (EMAIL_PROVIDER=none), so nothing went out.
   NOT_SENT
+  /// Written to a file instead of sent (EMAIL_PROVIDER=log, development).
+  SAVED
 }
 
 /// Every email the store tried to send, for the admin's email log: who to,

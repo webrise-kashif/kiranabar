@@ -115,8 +115,9 @@ describe("Email log (e2e)", () => {
 
     const confirmation = items.find((item) => item.kind === "ORDER_PLACED")!;
     expect(confirmation).toMatchObject({ to: guestEmail, orderId });
-    // SENT where EMAIL_PROVIDER=log (saved to a file), NOT_SENT where it's none.
-    expect(["SENT", "NOT_SENT"]).toContain(confirmation.status);
+    // SAVED where EMAIL_PROVIDER=log (saved to a file), NOT_SENT where it's
+    // none -- never SENT, since no email leaves a test run.
+    expect(["SAVED", "NOT_SENT"]).toContain(confirmation.status);
   });
 
   it("shows one in full, with the guest's private order link hidden", async () => {

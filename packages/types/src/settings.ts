@@ -35,7 +35,8 @@ export interface EmailWordingSetting extends EmailWording {
 }
 
 /** How an email attempt went: sent, failed, or not sent because email is switched off. */
-export type EmailStatus = "SENT" | "FAILED" | "NOT_SENT";
+/** SAVED: written to a file instead of sent (EMAIL_PROVIDER=log, development). */
+export type EmailStatus = "SENT" | "SAVED" | "FAILED" | "NOT_SENT";
 
 /** One email the store tried to send (`GET /emails`, staff only). */
 export interface EmailLogEntry {

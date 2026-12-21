@@ -5,7 +5,7 @@ import type { EmailLog } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import type { EmailMessage } from "./email.service";
 
-export type EmailStatus = "SENT" | "FAILED" | "NOT_SENT";
+export type EmailStatus = "SENT" | "SAVED" | "FAILED" | "NOT_SENT";
 
 /**
  * A guest's order link carries a one-time access token, which the
