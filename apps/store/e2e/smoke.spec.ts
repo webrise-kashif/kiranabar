@@ -587,7 +587,16 @@ test("the home page is titled and described, private pages stay out of search, a
   expect(home).toContain("<title>Kiranabar — Everything you need, all in one place</title>");
   expect(home).toMatch(/<meta name="description" content="Shop online at Kiranabar[^"]*">/);
   expect(home).toContain(`<link rel="canonical" href="${STORE_URL}/">`);
-  expect(home).toContain('<link rel="icon" type="image/svg+xml" href="/favicon.svg">');
+  // The favicon at 1x, 2x and 4x; the browser picks the size it needs.
+  expect(home).toContain('<link rel="icon" type="image/png" sizes="16x16" href="/favicon.png">');
+  expect(home).toContain('<link rel="icon" type="image/png" sizes="32x32" href="/favicon-2x.png">');
+  expect(home).toContain('<link rel="icon" type="image/png" sizes="64x64" href="/favicon-4x.png">');
+  expect(home).not.toContain("favicon.svg");
+  for (const icon of ["/favicon.png", "/favicon-2x.png", "/favicon-4x.png"]) {
+    const res = await request.get(icon);
+    expect(res.status(), icon).toBe(200);
+    expect(res.headers()["content-type"]).toBe("image/png");
+  }
   expect(home).not.toContain('name="robots"');
   // The store itself, for Google, and a share image for link previews.
   expect(home).toContain('"@type":"OnlineStore"');
