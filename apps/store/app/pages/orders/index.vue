@@ -95,9 +95,17 @@ function itemCount(order: Order): string {
                 class="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-700"
                 >{{ statusLabel(order.status) }}</span
               >
-              <span class="font-semibold text-gray-900">{{
-                formatMoney(order.total, order.currency)
-              }}</span>
+              <div class="text-right">
+                <span class="font-semibold text-gray-900">{{
+                  formatMoney(order.total, order.currency)
+                }}</span>
+                <span
+                  v-if="Number(order.refundedTotal) > 0"
+                  data-refunded
+                  class="block text-xs font-medium text-green-700"
+                  >Refunded {{ formatMoney(order.refundedTotal, order.currency) }}</span
+                >
+              </div>
             </div>
           </NuxtLink>
         </li>

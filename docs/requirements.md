@@ -191,8 +191,10 @@ at endpoints ahead of time.
   an "Open in admin" link. Replies go to the customer.
 - **Track your order** (Web Store, `/track-order`): anyone with an order's
   number (#1A2B3C4D) and its mobile number sees its progress (placed →
-  confirmed → shipped → delivered, or cancelled/returned), items, total and
-  payment — no account or link needed, nothing personal shown. Linked from
+  confirmed → shipped → delivered, or cancelled/returned), items, total,
+  payment and any amount refunded — no account or link needed, nothing
+  personal shown. My orders notes "Refunded Rs …" under a refunded order's
+  total. Linked from
   the footer's Help column, the FAQ and the shipping page.
 - **Collection pages** (Web Store): each collection has its own page at
   `/collections/:slug` — name, description, breadcrumb, subcollections and

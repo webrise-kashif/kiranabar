@@ -168,6 +168,13 @@ describe("Refunds (e2e)", () => {
     // The customer sees it on their own order too.
     const own = await api().get(`/api/v1/orders/${order.id}`).set("Cookie", buyer).expect(200);
     expect(own.body.data.refundedTotal).toBe("1000.00");
+    // And anyone tracking it (order number + mobile) sees the amount, not how or where to.
+    const tracked = await api()
+      .post("/api/v1/orders/track")
+      .send({ reference: order.id.replaceAll("-", "").slice(-8), phone: "0300 1234567" })
+      .expect(200);
+    expect(tracked.body.data.refundedTotal).toBe("1000.00");
+    expect(tracked.body.data).not.toHaveProperty("refunds");
   });
 
   it("refuses more than was paid, and anything on an order that wasn't", async () => {

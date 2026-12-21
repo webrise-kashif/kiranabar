@@ -272,6 +272,16 @@ const inputState = (field: Field) =>
             formatMoney(result.total, result.currency)
           }}</span>
         </div>
+        <div
+          v-if="Number(result.refundedTotal) > 0"
+          data-refunded
+          class="mt-1 flex justify-between text-sm"
+        >
+          <span class="text-gray-600">Refunded</span>
+          <span class="font-medium text-green-700"
+            >−{{ formatMoney(result.refundedTotal, result.currency) }}</span
+          >
+        </div>
         <p class="mt-2 text-sm text-gray-500">
           Cash on delivery ·
           <template v-if="result.paymentStatus === 'PAID'">Paid</template>

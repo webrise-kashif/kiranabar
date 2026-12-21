@@ -524,6 +524,7 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
         paymentStatus: "UNPAID",
         items: [{ productName: `Checkout Spec ${RUN_ID}`, variantAttributes: null, quantity: 2 }],
         total: expect.any(String),
+        refundedTotal: "0.00",
         currency: "PKR",
         city: "Lahore",
         createdAt: expect.any(String),

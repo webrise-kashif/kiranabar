@@ -1482,11 +1482,27 @@ describe("OrdersService", () => {
         paymentStatus: "UNPAID",
         items: [{ productName: "Classic Tee", variantAttributes: null, quantity: 2 }],
         total: "40.00",
+        refundedTotal: "0.00",
         currency: "PKR",
         city: "Lahore",
         createdAt: "2026-01-01T00:00:00.000Z",
         updatedAt: "2026-01-01T00:00:00.000Z",
       });
+    });
+
+    it("says how much has been paid back, but not how or where to", async () => {
+      prisma.order.findFirst.mockResolvedValue(
+        buildOrderRow({
+          id: "01a1b2c3-0000-7000-8000-00001a2b3c4d",
+          status: "DELIVERED",
+          refundedTotal: new Prisma.Decimal("25.50"),
+        }),
+      );
+
+      const result = await service.trackOrder({ reference: "1a2b3c4d", phone: "+923001234567" });
+
+      expect(result.refundedTotal).toBe("25.50");
+      expect(result).not.toHaveProperty("refunds");
     });
 
     it("404s when nothing matches both", async () => {

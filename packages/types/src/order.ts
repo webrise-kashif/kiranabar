@@ -131,6 +131,8 @@ export interface OrderTracking {
     quantity: number;
   }[];
   total: string;
+  /** Paid back so far ("0.00" when nothing) -- the amount only, not how or where to. */
+  refundedTotal: string;
   currency: string;
   /** Where it's going, at city level only. */
   city: string;
