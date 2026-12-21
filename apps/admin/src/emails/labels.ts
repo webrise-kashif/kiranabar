@@ -12,6 +12,7 @@ export const EMAIL_KIND_LABELS: Record<string, string> = {
   REFUND_SENT: "Refund sent",
   NEW_ORDER_TO_STORE: "New order (to you)",
   LOW_STOCK: "Low stock (to you)",
+  PASSWORD_RESET: "Password reset",
 };
 
 export const kindLabel = (kind: string | null) => (kind && EMAIL_KIND_LABELS[kind]) || "Email";

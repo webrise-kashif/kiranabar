@@ -556,7 +556,9 @@ with). The provider is checked at startup like image storage's:
   guest access tokens are otherwise kept only hashed. Staff read it via
   `GET /emails` (`?status=`, `?orderId=`) and `GET /emails/:id`.
   `db:clean-test-data` removes the log of test orders, of emails to test
-  shoppers, and order emails whose order is gone.
+  shoppers, and order emails whose order is gone. The password reset email
+  (`PASSWORD_RESET`, see `docs/authentication.md`) is logged too, its link
+  hidden the same way.
 - **The confirmation is sent after checkout's transaction commits**, and
   without awaiting it: the response doesn't wait on a mail server, and a
   sending failure is logged, never turned into a failed order.

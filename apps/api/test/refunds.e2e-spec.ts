@@ -3,6 +3,7 @@ import { Test } from "@nestjs/testing";
 import cookieParser from "cookie-parser";
 import { ZodValidationPipe } from "nestjs-zod";
 import request from "supertest";
+import type { Prisma } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../src/app.module";
 import { HttpExceptionFilter } from "../src/common/filters/http-exception.filter";
@@ -17,6 +18,12 @@ describe("Refunds (e2e)", () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let restoreAutoConfirm: () => Promise<void>;
+  /** The store's delivery settings before the spec, to put back. */
+  let savedDelivery: {
+    shippingFee: Prisma.Decimal;
+    freeShippingThreshold: Prisma.Decimal | null;
+    cashOnDeliveryLimit: Prisma.Decimal | null;
+  };
   let adminCookies: string[];
   let customerCookies: string[];
   let adminId: string;
@@ -74,6 +81,16 @@ describe("Refunds (e2e)", () => {
     await app.init();
     prisma = app.get(PrismaService);
     restoreAutoConfirm = await withoutAutoConfirm(prisma);
+    // The amounts below assume Rs 300 delivery on every order, whatever the
+    // store's own settings are (specs run one at a time).
+    savedDelivery = await prisma.checkoutSettings.findUniqueOrThrow({
+      where: { id: 1 },
+      select: { shippingFee: true, freeShippingThreshold: true, cashOnDeliveryLimit: true },
+    });
+    await prisma.checkoutSettings.update({
+      where: { id: 1 },
+      data: { shippingFee: "300", freeShippingThreshold: null, cashOnDeliveryLimit: null },
+    });
 
     const admin = await api()
       .post("/api/v1/auth/login")
@@ -114,6 +131,7 @@ describe("Refunds (e2e)", () => {
     await prisma.user.deleteMany({ where: { email: buyerEmail } });
     await prisma.product.deleteMany({ where: { slug } });
     await restoreAutoConfirm();
+    await prisma.checkoutSettings.update({ where: { id: 1 }, data: savedDelivery });
     await app.close();
   });
 

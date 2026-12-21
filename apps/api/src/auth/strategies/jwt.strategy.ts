@@ -5,11 +5,12 @@ import type { Request } from "express";
 import { ExtractJwt, Strategy } from "passport-jwt";
 import { AppConfigService } from "../../config/app-config.service";
 import { UsersService } from "../../users/users.service";
-import { ACCESS_TOKEN_COOKIE } from "../cookie.util";
+import { authCookieNames, clientAppOf } from "../cookie.util";
 import type { JwtPayload } from "../types/jwt-payload";
 
+/** The calling app's own access token cookie (see clientAppOf). */
 function cookieExtractor(req: Request): string | null {
-  return req.cookies?.[ACCESS_TOKEN_COOKIE] ?? null;
+  return req.cookies?.[authCookieNames(clientAppOf(req)).access] ?? null;
 }
 
 @Injectable()

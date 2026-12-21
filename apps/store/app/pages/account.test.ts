@@ -112,6 +112,18 @@ describe("Account page", () => {
       expect(wrapper.find("button[type=submit]").text()).toBe("Create account");
     });
 
+    it("offers a way back in when the password is forgotten, only when signing in", async () => {
+      mockFetchRoutes({ "/auth/me": SIGNED_OUT, "/auth/refresh": NO_REFRESH });
+      const wrapper = await mountAccount();
+
+      const forgot = wrapper.find("a[href='/forgot-password']");
+      expect(forgot.text()).toBe("Forgot password?");
+
+      await tab(wrapper, "Create account").trigger("click");
+
+      expect(wrapper.find("a[href='/forgot-password']").exists()).toBe(false);
+    });
+
     it("says what an account is for", async () => {
       mockFetchRoutes({ "/auth/me": SIGNED_OUT, "/auth/refresh": NO_REFRESH });
       const wrapper = await mountAccount();

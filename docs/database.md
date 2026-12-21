@@ -19,24 +19,25 @@ and `docs/authentication.md` for the auth design this schema supports.
 
 ## Entities
 
-| Model              | Table               | Purpose                                                                                                             |
-| ------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `User`             | `users`             | An account with a single role and a hashed password.                                                                |
-| `RefreshToken`     | `refresh_tokens`    | One row per issued refresh token (hash only, never the raw value).                                                  |
-| `Collection`       | `collections`       | A catalog collection, optionally nested under a parent, and its image URL.                                          |
-| `Product`          | `products`          | A sellable item's structural/catalog data, and its own price/sku/stock.                                             |
-| `ProductVariant`   | `product_variants`  | Optional, additive: one specific variant (color/size/...) of a product.                                             |
-| `ProductImage`     | `product_images`    | An ordered image reference (URL only) for a product or one of its variants.                                         |
-| `Inventory`        | `inventories`       | Stock counts for a product _or_ a variant, kept separate from either.                                               |
-| `Cart`             | `carts`             | One cart per identity -- a `User` or an anonymous guest, never both.                                                |
-| `CartItem`         | `cart_items`        | A product (+ optional variant) and quantity in a cart. No price -- see below.                                       |
-| `Wishlist`         | `wishlists`         | Saved products for a `User` or a guest (the cart's guest token), never both.                                        |
-| `WishlistItem`     | `wishlist_items`    | One saved product (no variant) in a wishlist, at most once per wishlist.                                            |
-| `Slide`            | `slides`            | A home page slide: images, optional text/button, order, on/off, schedule.                                           |
-| `Review`           | `reviews`           | A buyer's product review: stars, optional title/text, shown name, reply, status. One per user per product (unique). |
-| `Order`            | `orders`            | A placed order (account's or guest's): status, payment, subtotal/fee/total, email, snapshotted shipping address.    |
-| `OrderItem`        | `order_items`       | A line item with its price/name/SKU (+ optional variant) frozen at checkout.                                        |
-| `CheckoutSettings` | `checkout_settings` | One row: delivery fee, free-delivery threshold, cash-on-delivery limit.                                             |
+| Model                | Table                   | Purpose                                                                                                             |
+| -------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `User`               | `users`                 | An account with a single role and a hashed password.                                                                |
+| `RefreshToken`       | `refresh_tokens`        | One row per issued refresh token (hash only, never the raw value).                                                  |
+| `PasswordResetToken` | `password_reset_tokens` | One row per emailed "forgot password?" link (hash only; one hour, single use).                                      |
+| `Collection`         | `collections`           | A catalog collection, optionally nested under a parent, and its image URL.                                          |
+| `Product`            | `products`              | A sellable item's structural/catalog data, and its own price/sku/stock.                                             |
+| `ProductVariant`     | `product_variants`      | Optional, additive: one specific variant (color/size/...) of a product.                                             |
+| `ProductImage`       | `product_images`        | An ordered image reference (URL only) for a product or one of its variants.                                         |
+| `Inventory`          | `inventories`           | Stock counts for a product _or_ a variant, kept separate from either.                                               |
+| `Cart`               | `carts`                 | One cart per identity -- a `User` or an anonymous guest, never both.                                                |
+| `CartItem`           | `cart_items`            | A product (+ optional variant) and quantity in a cart. No price -- see below.                                       |
+| `Wishlist`           | `wishlists`             | Saved products for a `User` or a guest (the cart's guest token), never both.                                        |
+| `WishlistItem`       | `wishlist_items`        | One saved product (no variant) in a wishlist, at most once per wishlist.                                            |
+| `Slide`              | `slides`                | A home page slide: images, optional text/button, order, on/off, schedule.                                           |
+| `Review`             | `reviews`               | A buyer's product review: stars, optional title/text, shown name, reply, status. One per user per product (unique). |
+| `Order`              | `orders`                | A placed order (account's or guest's): status, payment, subtotal/fee/total, email, snapshotted shipping address.    |
+| `OrderItem`          | `order_items`           | A line item with its price/name/SKU (+ optional variant) frozen at checkout.                                        |
+| `CheckoutSettings`   | `checkout_settings`     | One row: delivery fee, free-delivery threshold, cash-on-delivery limit.                                             |
 
 Enums back these: `Role` (`CUSTOMER` / `ADMIN` / `SUPER_ADMIN`),
 `ProductStatus`, `CollectionStatus` (both `DRAFT` / `ACTIVE` / `ARCHIVED`),
@@ -50,6 +51,7 @@ variants" below.
 
 ```
 User ──┬── 1:N ── RefreshToken (owned child -- deleted with the user)
+       ├── 1:N ── PasswordResetToken (owned child -- deleted with the user)
        ├── 1:1 ── Cart (optional -- only once the user has added something)
        └── 1:N ── Order (optional -- null for a guest order; RESTRICT -- a financial record outlives account deletion attempts)
 
@@ -120,6 +122,16 @@ clean these up, not orphan them).
   table supports.
 - Indexed on `userId` (revoke-all-for-user queries) and `expiresAt`
   (a future cleanup job for expired rows).
+
+### PasswordResetToken
+
+One row per emailed "forgot password?" link, `onDelete: Cascade` from
+`User`. Like `RefreshToken`, only a SHA-256 hash of the token is stored
+(`tokenHash`, unique). `expiresAt` is an hour after it's sent; `usedAt` is
+set when the link sets a password -- and on every other open link the
+account has at the same time. Indexed on `(userId, createdAt)` for the "one
+email every 2 minutes" check. See `docs/authentication.md`'s "Password
+reset".
 
 ### Collections
 
@@ -534,6 +546,6 @@ which is exactly the case optimistic concurrency exists to protect.
   delivery needs none; they come with JazzCash/Easypaisa or a gateway.
 - A `CHECK` constraint on `Inventory`'s quantity columns.
 - Many-to-many `Product`↔`Collection`.
-- Any further auth surface beyond `passwordHash`/`RefreshToken` — no
-  password-reset tokens, email-verification tokens, or 2FA secrets; see
+- Any further auth surface beyond `passwordHash`/`RefreshToken`/
+  `PasswordResetToken` — no email-verification tokens or 2FA secrets; see
   `docs/authentication.md`'s "Deliberately out of scope."

@@ -17,10 +17,10 @@ import { AppConfigService } from "../config/app-config.service";
 import { GUEST_CART_TOKEN_COOKIE, readGuestCartToken } from "../cart/guest-cart-cookie.util";
 import { AuthService, type AuthSession } from "./auth.service";
 import {
-  ACCESS_TOKEN_COOKIE,
+  authCookieNames,
   buildAccessTokenCookieOptions,
   buildRefreshTokenCookieOptions,
-  REFRESH_TOKEN_COOKIE,
+  clientAppOf,
 } from "./cookie.util";
 import {
   CurrentClientPlatform,
@@ -28,9 +28,12 @@ import {
 } from "./decorators/current-client-platform.decorator";
 import { CurrentUser } from "./decorators/current-user.decorator";
 import { Public } from "./decorators/public.decorator";
+import { ForgotPasswordDto } from "./dto/forgot-password.dto";
 import { LoginDto } from "./dto/login.dto";
 import { RefreshDto } from "./dto/refresh.dto";
 import { RegisterDto } from "./dto/register.dto";
+import { ResetPasswordDto } from "./dto/reset-password.dto";
+import { PasswordResetService } from "./password-reset.service";
 
 interface AuthResponseBody {
   user: PublicUser;
@@ -42,6 +45,7 @@ interface AuthResponseBody {
 export class AuthController {
   constructor(
     private readonly authService: AuthService,
+    private readonly passwordReset: PasswordResetService,
     private readonly cartService: CartService,
     private readonly wishlistService: WishlistService,
     private readonly config: AppConfigService,
@@ -58,7 +62,7 @@ export class AuthController {
   ): Promise<AuthResponseBody> {
     const session = await this.authService.register(dto.email, dto.password);
     await this.mergeGuestCart(req, res, session.user.id);
-    return this.respondWithSession(session, platform, res);
+    return this.respondWithSession(session, platform, req, res);
   }
 
   @Public()
@@ -72,7 +76,7 @@ export class AuthController {
   ): Promise<AuthResponseBody> {
     const session = await this.authService.login(dto.email, dto.password);
     await this.mergeGuestCart(req, res, session.user.id);
-    return this.respondWithSession(session, platform, res);
+    return this.respondWithSession(session, platform, req, res);
   }
 
   @Public()
@@ -91,7 +95,7 @@ export class AuthController {
     }
 
     const session = await this.authService.refresh(presented);
-    return this.respondWithSession(session, platform, res);
+    return this.respondWithSession(session, platform, req, res);
   }
 
   /**
@@ -112,9 +116,32 @@ export class AuthController {
     const presented = this.extractRefreshToken(req, dto);
     await this.authService.logout(presented);
 
-    res.clearCookie(ACCESS_TOKEN_COOKIE, { path: "/" });
-    res.clearCookie(REFRESH_TOKEN_COOKIE, { path: "/api/v1/auth" });
+    // Only this app's cookies: the other app stays signed in.
+    const names = authCookieNames(clientAppOf(req));
+    res.clearCookie(names.access, { path: "/" });
+    res.clearCookie(names.refresh, { path: "/api/v1/auth" });
 
+    return { success: true };
+  }
+
+  /**
+   * Emails a reset link if the email has an account. The answer is the same
+   * either way, so the form can't be used to find out who has an account.
+   */
+  @Public()
+  @Post("forgot-password")
+  @HttpCode(HttpStatus.OK)
+  async forgotPassword(@Body() dto: ForgotPasswordDto): Promise<{ success: true }> {
+    await this.passwordReset.request(dto.email);
+    return { success: true };
+  }
+
+  /** Sets a new password from the emailed link; the customer then signs in with it. */
+  @Public()
+  @Post("reset-password")
+  @HttpCode(HttpStatus.OK)
+  async resetPassword(@Body() dto: ResetPasswordDto): Promise<{ success: true }> {
+    await this.passwordReset.reset(dto.token, dto.password);
     return { success: true };
   }
 
@@ -124,7 +151,7 @@ export class AuthController {
   }
 
   private extractRefreshToken(req: Request, dto: RefreshDto): string | undefined {
-    return req.cookies?.[REFRESH_TOKEN_COOKIE] ?? dto.refreshToken;
+    return req.cookies?.[authCookieNames(clientAppOf(req)).refresh] ?? dto.refreshToken;
   }
 
   /**
@@ -134,6 +161,11 @@ export class AuthController {
    * X-Guest-Cart-Token header (mobile), and is cleared once both are merged.
    */
   private async mergeGuestCart(req: Request, res: Response, userId: string): Promise<void> {
+    // The guest cart belongs to the store: signing in to the admin leaves it.
+    if (clientAppOf(req) === "admin") {
+      return;
+    }
+
     const guestToken = readGuestCartToken(req);
 
     if (!guestToken) {
@@ -148,18 +180,12 @@ export class AuthController {
   private respondWithSession(
     session: AuthSession,
     platform: ClientPlatform,
+    req: Request,
     res: Response,
   ): AuthResponseBody {
-    res.cookie(
-      ACCESS_TOKEN_COOKIE,
-      session.accessToken,
-      buildAccessTokenCookieOptions(this.config),
-    );
-    res.cookie(
-      REFRESH_TOKEN_COOKIE,
-      session.refreshToken,
-      buildRefreshTokenCookieOptions(this.config),
-    );
+    const names = authCookieNames(clientAppOf(req));
+    res.cookie(names.access, session.accessToken, buildAccessTokenCookieOptions(this.config));
+    res.cookie(names.refresh, session.refreshToken, buildRefreshTokenCookieOptions(this.config));
 
     if (platform === "mobile") {
       return session;

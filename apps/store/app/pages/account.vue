@@ -359,9 +359,17 @@ function inputState(field: Field) {
           </label>
 
           <div>
-            <label for="account-password" class="block text-sm font-medium text-gray-700"
-              >Password</label
-            >
+            <div class="flex items-baseline justify-between gap-4">
+              <label for="account-password" class="block text-sm font-medium text-gray-700"
+                >Password</label
+              >
+              <NuxtLink
+                v-if="mode === 'login'"
+                to="/forgot-password"
+                class="text-sm font-medium text-primary hover:text-primary-dark"
+                >Forgot password?</NuxtLink
+              >
+            </div>
             <div class="relative mt-1">
               <input
                 id="account-password"

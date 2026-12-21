@@ -84,6 +84,25 @@ describe("createApiClient", () => {
     expect(requestInit.credentials).toBe("include");
   });
 
+  it("sends the client's own headers with every request, under any per-request ones", async () => {
+    // A fresh response each call: a body can only be read once.
+    const fetchMock = vi.fn(() => Promise.resolve(jsonResponse({ data: null })));
+    const client = createApiClient({
+      baseUrl: "https://api.test",
+      fetch: fetchMock,
+      headers: { "X-Client-App": "admin" },
+    });
+
+    await client.get("/me");
+    await client.post("/things", {}, { headers: { "X-Extra": "1" } });
+
+    for (const [, requestInit] of fetchMock.mock.calls as [string, RequestInit][]) {
+      expect(requestInit.headers).toMatchObject({ "X-Client-App": "admin" });
+    }
+    const [, second] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(second.headers).toMatchObject({ "X-Extra": "1" });
+  });
+
   it("calls onUnauthorized when the backend responds 401", async () => {
     const onUnauthorized = vi.fn();
     const fetchMock = vi
@@ -141,6 +160,24 @@ describe("createApiClient", () => {
         "https://api.test/auth/refresh",
         "https://api.test/widgets/1",
       ]);
+    });
+
+    it("sends the client's own headers with the refresh too", async () => {
+      const fetchMock = buildFetchMock();
+      const client = createApiClient({
+        baseUrl: "https://api.test",
+        fetch: fetchMock,
+        useCredentials: true,
+        autoRefresh: true,
+        headers: { "X-Client-App": "admin" },
+      });
+
+      await client.get("/widgets/1");
+
+      const refresh = fetchMock.mock.calls.find(([url]) =>
+        (url as string).toString().endsWith("/auth/refresh"),
+      ) as [string, RequestInit];
+      expect(refresh[1].headers).toMatchObject({ "X-Client-App": "admin" });
     });
 
     it("falls back to onUnauthorized when the refresh itself fails", async () => {

@@ -1,7 +1,7 @@
 import type { UserRole } from "@kiranabar/types";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { useAuth } from "./auth/auth-context";
-import { LoginForm } from "./auth/LoginForm";
+import { SignedOutScreen } from "./auth/SignedOutScreen";
 import { Button } from "./components/Button";
 import { Logo } from "./components/Logo";
 import { CollectionsListPage } from "./collections/CollectionsListPage";
@@ -44,16 +44,7 @@ export function App() {
   }
 
   if (!user) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
-        <div className="w-full max-w-sm rounded-lg border border-gray-200 bg-white p-8 shadow-sm">
-          <h1 className="mb-6 flex flex-col items-center gap-2 text-sm font-medium text-gray-500">
-            <Logo /> Admin
-          </h1>
-          <LoginForm />
-        </div>
-      </div>
-    );
+    return <SignedOutScreen />;
   }
 
   if (!STAFF_ROLES.has(user.role)) {
