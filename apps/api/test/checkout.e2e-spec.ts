@@ -589,8 +589,14 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
         const order = await guestOrder();
         const refused = await guestOrder();
         const reference = `#${order.id.replaceAll("-", "").slice(-8).toUpperCase()}`;
+        // Only emails about these two orders: an earlier test's emails are sent
+        // after its response, and can still be arriving now.
+        const ours = () =>
+          send.mock.calls
+            .map(([email]) => email)
+            .filter((email) => email.orderId === order.id || email.orderId === refused.id);
         // The placement emails (customer + store, for each order) aren't what this is about.
-        await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(4));
+        await vi.waitFor(() => expect(ours()).toHaveLength(4));
         send.mockClear();
 
         for (const status of ["CONFIRMED", "SHIPPED", "DELIVERED"]) {
@@ -600,8 +606,8 @@ describe("Checkout: cash on delivery and guests (e2e)", () => {
           await moveTo(refused.id, status).expect(200);
         }
 
-        await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(5));
-        const sent = send.mock.calls.map(([email]) => email);
+        await vi.waitFor(() => expect(ours()).toHaveLength(5));
+        const sent = ours();
         expect(sent.every((email) => email.to === guestEmail)).toBe(true);
         expect(
           sent.filter((email) => email.subject.includes(reference)).map((email) => email.subject),
