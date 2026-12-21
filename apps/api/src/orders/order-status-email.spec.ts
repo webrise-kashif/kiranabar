@@ -204,4 +204,15 @@ describe("orderStatusEmail", () => {
     expect(html).toContain("+92 300 1112222");
     expect(html).not.toContain("kiranabarofficial@gmail.com");
   });
+
+  it("opens with the store's logo, linked to the store", () => {
+    const { html } = at("SHIPPED")!;
+
+    // The logo (2x image shown at half size), linking home; its alt text is the
+    // name, for mail apps that hide images. It replaces the old text header.
+    expect(html).toMatch(
+      /<a href="https:\/\/kiranabar\.pk\/"[^>]*><img src="https:\/\/kiranabar\.pk\/email-logo\.png" width="110" height="14" alt="Kiranabar"/,
+    );
+    expect(html).not.toContain(">Kiranabar</p>");
+  });
 });

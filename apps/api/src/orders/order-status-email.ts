@@ -1,7 +1,7 @@
 import type { EmailKind, EmailWording, Order, OrderStatus, StoreContact } from "@kiranabar/types";
 import type { EmailMessage } from "../email/email.service";
 import { escapeHtml } from "../email/escape-html";
-import { STORE_NAME } from "../email/store-details";
+import { emailLogo } from "../email/store-details";
 import { fillWording, paragraphs } from "../settings/email-wording";
 import { describeVariant, formatPhone } from "./email-format";
 import { formatRupees } from "./money";
@@ -78,7 +78,7 @@ export function orderStatusEmail(
 <html lang="en">
 <body style="margin:0;padding:0;background:#f3f4f6;">
 <div style="max-width:600px;margin:0 auto;padding:24px 16px;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#374151;">
-  <p style="margin:0 0 16px;font-size:20px;font-weight:700;color:#111827;">${e(STORE_NAME)}</p>
+  ${emailLogo(links.storeUrl)}
   <div style="background:#ffffff;border-radius:8px;padding:24px;">
     <h1 style="margin:0 0 8px;font-size:20px;color:#111827;">${e(heading)}</h1>
     <p style="margin:0 0 4px;">Order <strong>${e(reference)}</strong></p>
