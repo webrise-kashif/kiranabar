@@ -586,7 +586,12 @@ with). The provider is checked at startup like image storage's:
 - **Templates are plain functions** (`order-confirmation-email.ts`) returning
   `{ to, subject, html, text }`: tables with inline styles (mail apps ignore
   stylesheets), a plain-text version alongside, and everything a customer
-  typed passed through `escapeHtml`. Links use `STORE_URL`. The store's
+  typed passed through `escapeHtml`. Links use `STORE_URL`. Customer
+  emails open with the logo (`emailLogo()`): the Web Store's
+  `public/email-logo.png` (220×28, shown at 110×14), loaded from
+  `STORE_URL` -- so in production that must be the store's public
+  address, or the image can't load (the alt text "Kiranabar" shows
+  instead). Staff emails (new order, low stock) have no logo. The store's
   contact details (phone, WhatsApp, email, location, hours) are staff-edited
   (`StoreContactService`, a single `store_contact` row created with today's
   details on first read): each email builder is given them, and the Web

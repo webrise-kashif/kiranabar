@@ -285,4 +285,19 @@ describe("orderConfirmationEmail", () => {
     expect(html).not.toContain("kiranabarofficial@gmail.com");
     expect(text).toContain("Every day, 9:00 AM – 9:00 PM");
   });
+
+  it("opens with the store's logo, linked to the store", () => {
+    const { html } = orderConfirmationEmail(ORDER, {
+      storeUrl: STORE,
+      contact: DEFAULT_STORE_CONTACT,
+      wording: DEFAULT_EMAIL_WORDING.ORDER_PLACED,
+    });
+
+    // The logo (2x image shown at half size), linking home; its alt text is the
+    // name, for mail apps that hide images. It replaces the old text header.
+    expect(html).toMatch(
+      /<a href="https:\/\/kiranabar\.pk\/"[^>]*><img src="https:\/\/kiranabar\.pk\/email-logo\.png" width="110" height="14" alt="Kiranabar"/,
+    );
+    expect(html).not.toContain(">Kiranabar</p>");
+  });
 });
