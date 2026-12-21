@@ -151,7 +151,7 @@ export function ProductsListPage() {
 
       {data && (
         <>
-          <Table>
+          <Table cards>
             <TableHead>
               <tr>
                 <Th>Image</Th>
@@ -164,7 +164,7 @@ export function ProductsListPage() {
             </TableHead>
             <TableBody>
               {data.items.map((product) => (
-                <Tr key={product.id}>
+                <Tr key={product.id} card>
                   <Td>
                     <Thumbnail src={primaryImage(product)?.url} alt={product.name} />
                   </Td>
@@ -176,11 +176,11 @@ export function ProductsListPage() {
                       {product.name}
                     </Link>
                   </Td>
-                  <Td>{product.salePrice ?? product.price}</Td>
-                  <Td>
+                  <Td label="Price">{product.salePrice ?? product.price}</Td>
+                  <Td label="Status">
                     <Badge tone={catalogStatusTone(product.status)}>{product.status}</Badge>
                   </Td>
-                  <Td>
+                  <Td label="Stock">
                     <StockCell product={product} />
                   </Td>
                   <Td>
