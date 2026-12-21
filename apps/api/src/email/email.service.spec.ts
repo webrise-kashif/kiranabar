@@ -181,10 +181,10 @@ describe("EmailService", () => {
       expect(emailLog.record).toHaveBeenCalledWith(TAGGED, "NOT_SENT");
     });
 
-    it("records an email saved to a file in development", async () => {
+    it("records an email saved to a file in development as saved, not sent", async () => {
       await service({ provider: "log" }, dir).send(TAGGED);
 
-      expect(emailLog.record).toHaveBeenCalledWith(TAGGED, "SENT");
+      expect(emailLog.record).toHaveBeenCalledWith(TAGGED, "SAVED");
     });
 
     it("still sends when the log can't be written", async () => {

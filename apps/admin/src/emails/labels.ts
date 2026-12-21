@@ -20,5 +20,6 @@ export const kindLabel = (kind: string | null) => (kind && EMAIL_KIND_LABELS[kin
 export const EMAIL_STATUS: Record<EmailStatus, { label: string; tone: BadgeTone }> = {
   SENT: { label: "Sent", tone: "green" },
   FAILED: { label: "Failed", tone: "red" },
+  SAVED: { label: "Saved to file", tone: "blue" },
   NOT_SENT: { label: "Not sent", tone: "gray" },
 };

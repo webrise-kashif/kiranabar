@@ -115,6 +115,33 @@ describe("EmailsPage", () => {
     await waitFor(() => expect(queries.at(-1)?.get("status")).toBe("FAILED"));
   });
 
+  it("shows an email saved to a file as such, and says it wasn't sent to anyone", async () => {
+    mockLog([entry({ status: "SAVED" })]);
+
+    renderPage();
+
+    const row = within(
+      (await screen.findByText("We've received your order #1A2B3C4D")).closest("tr") as HTMLElement,
+    );
+    expect(row.getByText("Saved to file")).toBeInTheDocument();
+    expect(row.queryByText("Sent")).toBeNull();
+    expect(
+      screen.getByText(
+        /Emails marked "Saved to file" were saved on the server for testing \(EMAIL_PROVIDER=log\), not sent to anyone/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("filters to the emails saved to a file", async () => {
+    const queries = mockLog([entry({})]);
+    renderPage();
+    await screen.findByText("We've received your order #1A2B3C4D");
+
+    await userEvent.selectOptions(screen.getByLabelText("Result"), "Saved to file");
+
+    await waitFor(() => expect(queries.at(-1)?.get("status")).toBe("SAVED"));
+  });
+
   it("says when email is switched off, so nothing is going out", async () => {
     mockLog([entry({ status: "NOT_SENT" })]);
 

@@ -97,6 +97,10 @@ describe("emailLogQuerySchema", () => {
     expect(emailLogQuerySchema.parse({})).toEqual({ page: 1, pageSize: 20 });
   });
 
+  it("filters to the emails saved to a file instead of sent", () => {
+    expect(emailLogQuerySchema.parse({ status: "SAVED" })).toMatchObject({ status: "SAVED" });
+  });
+
   it("rejects an unknown result and an order id that isn't one", () => {
     expect(emailLogQuerySchema.safeParse({ status: "BOUNCED" }).success).toBe(false);
     expect(emailLogQuerySchema.safeParse({ orderId: "nope" }).success).toBe(false);

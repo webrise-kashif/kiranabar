@@ -57,7 +57,8 @@ export class EmailService {
       await this.record(message, "FAILED", error instanceof Error ? error.message : String(error));
       throw error;
     }
-    await this.record(message, "SENT");
+    // In development ("log") the email is only written to a file.
+    await this.record(message, this.config.email.provider === "log" ? "SAVED" : "SENT");
   }
 
   private async deliver(message: EmailMessage): Promise<void> {

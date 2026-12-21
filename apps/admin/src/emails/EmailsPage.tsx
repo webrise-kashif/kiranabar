@@ -49,6 +49,12 @@ export function EmailsPage() {
         </Field>
       </div>
 
+      {data?.items.some((item) => item.status === "SAVED") && (
+        <p className="mb-4 rounded-md border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
+          Emails marked "Saved to file" were saved on the server for testing (EMAIL_PROVIDER=log),
+          not sent to anyone. Set up SMTP to send them.
+        </p>
+      )}
       {data?.items.some((item) => item.status === "NOT_SENT") && (
         <p className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           Emails marked "Not sent" didn't go out because email isn't set up (EMAIL_PROVIDER=none).
