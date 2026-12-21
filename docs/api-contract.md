@@ -580,7 +580,7 @@ status or restocking twice.
     "reference": "#1A2B3C4D", "status": "SHIPPED",
     "paymentMethod": "CASH_ON_DELIVERY", "paymentStatus": "UNPAID",
     "items": [{ "productName": "Steel Pot", "variantAttributes": null, "quantity": 2 }],
-    "total": "4150.00", "currency": "PKR", "city": "Lahore",
+    "total": "4150.00", "refundedTotal": "0.00", "currency": "PKR", "city": "Lahore",
     "createdAt": "...", "updatedAt": "..."
   }
 }
@@ -593,7 +593,8 @@ status or restocking twice.
 order's id, in any case, with or without `#` or spaces. `phone` is any
 spelling of the order's mobile number (normalized like checkout's). Both
 must match. The response deliberately leaves out the address, email and
-phone, so knowing an order number reveals nothing personal. It's a `POST`
+phone, so knowing an order number reveals nothing personal; `refundedTotal`
+is the amount paid back so far, without how or to which account. It's a `POST`
 so the phone number never appears in a URL or access log.
 
 ### Checkout settings

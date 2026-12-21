@@ -114,6 +114,7 @@ export function toOrderTracking(order: PrismaOrder & { items: PrismaOrderItem[] 
       quantity: item.quantity,
     })),
     total: order.total.toFixed(2),
+    refundedTotal: order.refundedTotal.toFixed(2),
     currency: order.currency,
     city: order.shippingCity,
     createdAt: order.createdAt.toISOString(),

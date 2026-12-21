@@ -4,6 +4,7 @@ import { flushPromises } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { clearNuxtData, useState } from "#imports";
 import { jsonResponse, mockFetchRoutes, requestedUrls } from "../../test/mock-fetch";
+import { formatMoney } from "../../utils/money";
 import OrdersPage from "./index.vue";
 
 const USER: PublicUser = {
@@ -163,5 +164,26 @@ describe("Order history page", () => {
     expect(requestedUrls(fetchMock, "/orders").at(-1)?.searchParams.get("page")).toBe("2");
     expect(wrapper.find("nav[aria-label=Pagination]").text()).toContain("Page 2 of 3");
     expect(wrapper.find("[data-order-row] a").attributes("href")).toBe("/orders/order-on-page-2");
+  });
+
+  it("notes when money has been paid back on an order", async () => {
+    mockFetchRoutes({
+      "/auth/me": SIGNED_IN,
+      "/orders": () =>
+        jsonResponse(
+          page([
+            order({ status: "DELIVERED", refundedTotal: "1500.00" }),
+            order({ id: "01a1b2c3-0000-7000-8000-0000000000ff" }),
+          ]),
+        ),
+    });
+
+    const wrapper = await mountOrders();
+
+    const rows = wrapper.findAll("[data-order-row]");
+    expect(rows[0]!.get("[data-refunded]").text()).toBe(
+      `Refunded ${formatMoney("1500.00", "USD")}`,
+    );
+    expect(rows[1]!.find("[data-refunded]").exists()).toBe(false);
   });
 });

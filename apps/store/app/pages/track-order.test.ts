@@ -18,6 +18,7 @@ const TRACKING: OrderTracking = {
     { productName: "Hoodie", variantAttributes: { color: "Red", size: "M" }, quantity: 1 },
   ],
   total: "4150.00",
+  refundedTotal: "0.00",
   currency: "PKR",
   city: "Lahore",
   createdAt: "2026-12-01T12:00:00.000Z",
@@ -232,5 +233,33 @@ describe("Track your order page", () => {
     await track(wrapper, "#1A2B3C4D", "300 1234567");
 
     expectSavedContact(wrapper, ["whatsapp"]);
+  });
+
+  it("says how much has been paid back, once anything has", async () => {
+    mockFetchRoutes({
+      "/orders/track": () =>
+        jsonResponse({ data: { ...TRACKING, status: "DELIVERED", refundedTotal: "1500.00" } }),
+    });
+    const wrapper = await mountPage();
+
+    await track(wrapper, "#1A2B3C4D", "300 1234567");
+
+    // The label on the left, the amount on the right.
+    expect(
+      wrapper
+        .get("[data-refunded]")
+        .findAll("span")
+        .map((part) => part.text()),
+    ).toEqual(["Refunded", `−${formatMoney("1500.00", "PKR")}`]);
+  });
+
+  it("says nothing about refunds when there are none", async () => {
+    mockFetchRoutes({ "/orders/track": () => jsonResponse({ data: TRACKING }) });
+    const wrapper = await mountPage();
+
+    await track(wrapper, "#1A2B3C4D", "300 1234567");
+
+    expect(wrapper.find("[data-tracking]").exists()).toBe(true);
+    expect(wrapper.find("[data-refunded]").exists()).toBe(false);
   });
 });
