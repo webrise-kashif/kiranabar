@@ -79,6 +79,10 @@ docker-compose.yml   # local PostgreSQL for development
   tokens delivered as a JSON payload (`X-Client-Platform: mobile` header),
   stored in secure device storage (Keychain/Keystore). `createApiClient()`'s
   `getAccessToken` option exists specifically for this.
+- The Web Store and Admin Portal keep **separate sessions** in one browser:
+  the Admin Portal sends `X-Client-App: admin` and gets its own cookies
+  (`admin_access_token`/`admin_refresh_token`), so signing in or out of
+  one never touches the other.
 - Both flows go through the same `AuthService`/`AuthController` and the same
   `User`/`RefreshToken` tables — only the token _transport_ differs per
   client type, decided by the `X-Client-Platform` request header.
@@ -266,7 +270,7 @@ Scope any command to one package with `pnpm --filter <name> <script>`, e.g.
 
 ## What's deliberately not built yet
 
-Authentication (registration, login, logout, refresh, roles — see
+Authentication (registration, login, logout, refresh, roles, password reset by email — see
 `docs/authentication.md`), the product catalog (collections, products,
 images, inventory — full CRUD for `ADMIN`/`SUPER_ADMIN`, public role-aware
 browsing for everyone else), cart (works with or without an account,

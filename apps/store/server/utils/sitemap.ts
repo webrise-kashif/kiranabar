@@ -1,5 +1,13 @@
 /** Pages shoppers keep to themselves -- nothing there for search engines. */
-const PRIVATE_PATHS = ["/cart", "/checkout", "/account", "/orders", "/wishlist"];
+const PRIVATE_PATHS = [
+  "/cart",
+  "/checkout",
+  "/account",
+  "/orders",
+  "/wishlist",
+  "/forgot-password",
+  "/reset-password",
+];
 
 export interface SitemapEntry {
   /** The page's full address. */

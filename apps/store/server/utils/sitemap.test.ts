@@ -37,6 +37,8 @@ describe("robotsTxt", () => {
         "Disallow: /account",
         "Disallow: /orders",
         "Disallow: /wishlist",
+        "Disallow: /forgot-password",
+        "Disallow: /reset-password",
         "",
         "Sitemap: https://kiranabar.pk/sitemap.xml",
         "",

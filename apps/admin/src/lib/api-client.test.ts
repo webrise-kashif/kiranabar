@@ -45,3 +45,25 @@ describe("onSessionExpired", () => {
     expect(listener).not.toHaveBeenCalled();
   });
 });
+
+describe("apiClient", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("tells the API it's the admin, so the admin has a session of its own", async () => {
+    const fetchMock = vi.fn(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ data: null }), {
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await apiClient.get("/auth/me");
+
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.headers).toMatchObject({ "X-Client-App": "admin" });
+  });
+});

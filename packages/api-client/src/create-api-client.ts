@@ -23,6 +23,12 @@ export interface ApiClientOptions {
    * latest token (e.g. from secure device storage).
    */
   getAccessToken?: () => string | null | Promise<string | null>;
+  /**
+   * Headers sent with every request (and the refresh), e.g. the Admin
+   * Portal's `X-Client-App: admin`, which gives it a session of its own.
+   * A request's own headers are added on top.
+   */
+  headers?: Record<string, string>;
   /** Invoked when the backend responds 401 and (if `autoRefresh` was attempted) refreshing didn't recover the session, so the caller can react (redirect to login, clear stored tokens, etc). */
   onUnauthorized?: () => void | Promise<void>;
   /**
@@ -81,7 +87,11 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   function refreshAccessToken(): Promise<boolean> {
     refreshPromise ??= getFetchImpl()(buildUrl(options.baseUrl, "/auth/refresh"), {
       method: "POST",
-      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        ...options.headers,
+      },
       credentials: options.useCredentials ? "include" : "same-origin",
       body: "{}",
     })
@@ -103,6 +113,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   ): Promise<T> {
     const headers: Record<string, string> = {
       Accept: "application/json",
+      ...options.headers,
       ...requestOptions?.headers,
     };
 

@@ -34,6 +34,23 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
+/** "Forgot password?": where to send the reset link. */
+export const forgotPasswordSchema = z.object({
+  email: emailSchema,
+});
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+
+/**
+ * Choosing a new password from the emailed link. The new password follows
+ * the same rules as registering; the token is the link's (64 hex
+ * characters today -- the cap only stops oversized input).
+ */
+export const resetPasswordSchema = z.object({
+  token: z.string().min(1, "This reset link is incomplete").max(200),
+  password: passwordSchema,
+});
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
 /** Sent by mobile clients (which have no cookie jar) to identify which refresh token to revoke/rotate. */
 export const refreshTokenBodySchema = z.object({
   refreshToken: z.string().min(1).optional(),

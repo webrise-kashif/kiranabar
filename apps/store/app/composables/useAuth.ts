@@ -1,5 +1,10 @@
 import type { PublicUser } from "@kiranabar/types";
-import type { LoginInput, RegisterInput } from "@kiranabar/validation";
+import type {
+  ForgotPasswordInput,
+  LoginInput,
+  RegisterInput,
+  ResetPasswordInput,
+} from "@kiranabar/validation";
 
 /**
  * Thin wrapper around the auth endpoints -- holds the current user as
@@ -30,6 +35,16 @@ export function useAuth() {
     user.value = null;
   }
 
+  /** Emails a reset link if the email has an account (the API never says which). */
+  async function requestPasswordReset(input: ForgotPasswordInput): Promise<void> {
+    await apiClient.post("/auth/forgot-password", input);
+  }
+
+  /** Sets the new password from the emailed link; the shopper then signs in. */
+  async function resetPassword(input: ResetPasswordInput): Promise<void> {
+    await apiClient.post("/auth/reset-password", input);
+  }
+
   async function fetchCurrentUser(): Promise<PublicUser | null> {
     try {
       const result = await apiClient.get<{ user: PublicUser }>("/auth/me");
@@ -40,5 +55,5 @@ export function useAuth() {
     return user.value;
   }
 
-  return { user, register, login, logout, fetchCurrentUser };
+  return { user, register, login, logout, fetchCurrentUser, requestPasswordReset, resetPassword };
 }

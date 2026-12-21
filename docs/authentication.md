@@ -2,10 +2,10 @@
 
 This documents the authentication system implemented in `apps/api/src/auth`
 and `apps/api/src/users`. It covers registration, login, logout, the current
-authenticated user, refresh, and role-based authorization — the scope
-defined in `docs/requirements.md`. Password reset, email verification, 2FA,
-OAuth/social login, and account deletion are explicitly **not** implemented;
-see "Deliberately out of scope" below.
+authenticated user, refresh, role-based authorization, and password reset
+by email ("forgot password?") — the scope defined in `docs/requirements.md`.
+Email verification, 2FA, OAuth/social login, and account deletion are
+explicitly **not** implemented; see "Deliberately out of scope" below.
 
 ## Goals
 
@@ -136,6 +136,30 @@ to `web` (the safer behavior) for any missing/unrecognized value:
 Cookies are set for both platforms unconditionally (harmless for mobile,
 which has no jar to store them in); only the _body_ shape differs.
 
+### Separate store and admin sessions
+
+The Web Store and the Admin Portal call the same API, so one browser keeps
+one cookie jar for both -- which used to mean one session: signing in to
+the admin signed you in to the store too, and signing out of either signed
+out both. The Admin Portal's API client now sends `X-Client-App: admin` on
+every request (and its refresh), and the API keeps that app's session in
+cookies of its own (`cookie.util.ts`'s `clientAppOf`/`authCookieNames`):
+
+| App          | Access token cookie  | Refresh token cookie  |
+| ------------ | -------------------- | --------------------- |
+| Web Store    | `access_token`       | `refresh_token`       |
+| Admin Portal | `admin_access_token` | `admin_refresh_token` |
+
+Login, register and refresh set the calling app's cookies; `JwtStrategy`
+reads only the calling app's access token; logout revokes and clears only
+the calling app's session. Signing in to the admin doesn't merge the
+store's guest cart (it stays with the store). The header grants nothing: it
+only picks which cookie is read -- the session must still be valid and
+every route still checks the user's role. Anything without the header is
+the store, so the store and the future mobile app (bearer tokens, no
+cookies) are unchanged. Proven by `test/app-sessions.e2e-spec.ts` and the
+store's browser smoke test.
+
 ### GET /auth/me and role freshness
 
 `JwtStrategy.validate()` re-fetches the user by id from the database on
@@ -155,6 +179,33 @@ the refresh token identifies which session to revoke. It's idempotent: it
 always returns `{ success: true }` and clears both cookies, even if there
 was no valid session to revoke (e.g. calling it twice, or with an already-
 expired session).
+
+## Password reset
+
+"Forgot password?" on the store's sign-in page and the admin's log in form
+(`PasswordResetService`, `apps/api/src/auth/password-reset.service.ts`):
+
+- **Asking** (`POST /auth/forgot-password`, public) answers
+  `{ success: true }` whether or not the email has an account, so the form
+  can't be used to find out who shops here. For an account it creates a
+  `PasswordResetToken` and emails a link: the store's
+  `/reset-password?token=...` for a customer, the admin's (`ADMIN_URL`) for
+  staff. The token is 32 random bytes; like a refresh token, only its
+  SHA-256 hash is stored, and the email log hides it (`?token=`).
+- **At most one email per account every 2 minutes**, so the form can't
+  flood an inbox. An email that fails to send isn't reported to the caller
+  (that would reveal the account); it's in the admin's email log.
+- **A link lasts 1 hour and works once.** `POST /auth/reset-password`
+  (public) checks the new password with `passwordSchema` (the registration
+  rules), then claims the link with a conditional update inside a
+  transaction -- two simultaneous uses of one link can't both win (the
+  same pattern as refresh token rotation). Using a link closes every other
+  open link the account has, and revokes all its refresh tokens, so
+  whoever knew the old password is signed out. An unknown, used or expired
+  link is a `400` with a message for shoppers.
+- **No automatic sign-in** after a reset: the customer signs in with the
+  new password. The reset email's wording is fixed (not staff-edited) --
+  it's a security email.
 
 ## Role-based authorization
 
@@ -222,9 +273,10 @@ true }` at the query level — the hash never leaves the database layer on
 Per the task's explicit exclusions — not implemented, and not silently
 half-built:
 
-- Password reset, email verification, 2FA/MFA, OAuth/social login, account
-  deletion.
-- **Login rate limiting / brute-force protection.** A real gap before a
+- Email verification, 2FA/MFA, OAuth/social login, account deletion.
+  (Password reset by email is implemented -- see "Password reset".)
+- **Login rate limiting / brute-force protection.** (Reset emails alone are
+  limited, to one per account every 2 minutes.) A real gap before a
   production launch, but out of the requested scope for this task and would
   mean adding `@nestjs/throttler` as a new dependency for a concern that
   wasn't asked for. Flagged here so it isn't forgotten.
@@ -283,6 +335,26 @@ password.
 //          { "refreshToken": "..." } for mobile
 // 200, always
 { "data": { "success": true } }
+```
+
+### `POST /api/v1/auth/forgot-password`
+
+```json
+// Request
+{ "email": "jane@example.com" }
+// 200, whether or not there's an account (400 for something that isn't an email)
+{ "data": { "success": true } }
+```
+
+### `POST /api/v1/auth/reset-password`
+
+```json
+// Request: the emailed link's token, and the new password (registration rules)
+{ "token": "...", "password": "a new password" }
+// 200 -- every session is signed out; sign in with the new password
+{ "data": { "success": true } }
+// 400 -- unknown, used or expired link
+{ "error": { "code": "BAD_REQUEST", "message": "This reset link has expired or was already used. Ask for a new one." } }
 ```
 
 ### `GET /api/v1/auth/me`

@@ -50,7 +50,8 @@ at endpoints ahead of time.
 - **Cart**: add/remove/update line items, persisted for a logged-in customer,
   usable without an account. Shows the delivery fee and the total.
 - **Customer accounts**: register, log in, log out, view order history, manage a
-  shipping address.
+  shipping address. "Forgot password?" emails a link (one hour, works once)
+  to choose a new password; staff get the same on the admin's log in form.
 - **Checkout**: with or without an account. A guest gives an email; a
   signed-in customer's account email is used. A guest can tick "Save this
   information for next time" (unticked by default): their email and

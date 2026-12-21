@@ -99,7 +99,10 @@ it means for the wire contract:
   globally-registered guard, not opt-in per route.
 - Web Store & Admin Portal: httpOnly, secure cookies. Future React Native
   app: `Authorization: Bearer <token>`, negotiated via the
-  `X-Client-Platform` request header (see `docs/authentication.md`).
+  `X-Client-Platform` request header (see `docs/authentication.md`). The
+  Admin Portal also sends `X-Client-App: admin`, which keeps its session in
+  cookies of its own (`admin_access_token`/`admin_refresh_token`), apart
+  from the Web Store's -- see "Separate store and admin sessions" there.
 - One token format, one user/session model — the transport is what differs,
   not the underlying auth system.
 - Authorization is role-based (`CUSTOMER` / `ADMIN` / `SUPER_ADMIN`) via
@@ -152,6 +155,8 @@ message.
 | `POST`   | `/api/v1/auth/register`                              | Public                              | Register a new CUSTOMER account and start a session                                                                                                                                                                                                          |
 | `POST`   | `/api/v1/auth/login`                                 | Public                              | Start a session for an existing account                                                                                                                                                                                                                      |
 | `POST`   | `/api/v1/auth/logout`                                | Public (idempotent)                 | Revoke the current session                                                                                                                                                                                                                                   |
+| `POST`   | `/api/v1/auth/forgot-password`                       | Public                              | Email a one-hour, single-use password reset link (same answer whether or not the account exists)                                                                                                                                                             |
+| `POST`   | `/api/v1/auth/reset-password`                        | Public                              | Set a new password from the link; signs the account out everywhere                                                                                                                                                                                           |
 | `GET`    | `/api/v1/auth/me`                                    | Any authenticated user              | The caller's own account                                                                                                                                                                                                                                     |
 | `POST`   | `/api/v1/auth/refresh`                               | Public (refresh token required)     | Rotate to a new access/refresh token pair                                                                                                                                                                                                                    |
 | `GET`    | `/api/v1/users`                                      | `ADMIN`, `SUPER_ADMIN`              | Paginated user list                                                                                                                                                                                                                                          |

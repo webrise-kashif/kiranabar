@@ -87,6 +87,24 @@ describe("EmailsPage", () => {
     expect(screen.getAllByText("Not sent").length).toBeGreaterThan(0);
   });
 
+  it("names a password reset email", async () => {
+    mockLog([
+      entry({
+        id: "e4",
+        subject: "Reset your Kiranabar password",
+        kind: "PASSWORD_RESET",
+        orderId: null,
+      }),
+    ]);
+
+    renderPage();
+
+    const row = within(
+      (await screen.findByText("Reset your Kiranabar password")).closest("tr") as HTMLElement,
+    );
+    expect(row.getByText("Password reset")).toBeInTheDocument();
+  });
+
   it("narrows to the ones that failed", async () => {
     const queries = mockLog([entry({})]);
     renderPage();

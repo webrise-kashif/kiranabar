@@ -802,3 +802,63 @@ test("a shopper signs in from a page that needs it, returns there, and logs out"
   await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("a shopper who forgot their password asks for a link, and a bad link says how to get a new one", async ({
+  page,
+}) => {
+  const errors = trackBrowserErrors(page);
+
+  await page.goto("/account");
+  await expectHydrated(page, errors);
+  await page.getByRole("link", { name: "Forgot password?" }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/forgot-password");
+
+  // No such account: the answer is the same either way, and nothing is created.
+  await page.getByLabel("Email").fill(`smoke-nobody-${RUN_ID}@example.com`);
+  await page.getByRole("button", { name: "Send reset link" }).click();
+  await expect(page.getByRole("status")).toContainText("Check your email");
+
+  // A link that was never sent: the real API turns it down.
+  await page.goto(`/reset-password?token=${"0".repeat(64)}`);
+  await expectHydrated(page, errors);
+  await page.getByLabel("New password").fill("a brand new password");
+  await page.getByRole("button", { name: "Save new password" }).click();
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("This reset link has expired or was already used");
+  await alert.getByRole("link", { name: "Get a new link" }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/forgot-password");
+  expect(errors).toEqual([]);
+});
+
+test("the store and the admin keep separate sessions in one browser", async ({ page }) => {
+  const errors = trackBrowserErrors(page);
+  // Sign in to the admin in this browser (page.request shares its cookies),
+  // the way the Admin Portal does it.
+  const asAdmin = { "X-Client-App": "admin" };
+  const adminLogin = await page.request.post(`${API_URL}/auth/login`, {
+    headers: asAdmin,
+    data: { email: "admin@example.com", password: "dev-password-123" },
+  });
+  expect(adminLogin.ok(), "sign in to the admin").toBe(true);
+
+  // The store isn't signed in by it.
+  await page.goto("/account");
+  await expectHydrated(page, errors);
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+
+  // Signing in to the store, then out of it, leaves the admin signed in.
+  await page.getByLabel("Email").fill("customer@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("dev-password-123");
+  await page.getByRole("main").getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+
+  const me = await page.request.get(`${API_URL}/auth/me`, { headers: asAdmin });
+  expect(me.status(), "the admin is still signed in").toBe(200);
+  expect(((await me.json()) as { data: { user: { email: string } } }).data.user.email).toBe(
+    "admin@example.com",
+  );
+  await page.request.post(`${API_URL}/auth/logout`, { headers: asAdmin, data: {} });
+  expect(errors).toEqual([]);
+});
