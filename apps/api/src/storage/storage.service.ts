@@ -1,6 +1,9 @@
-import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { Injectable, ServiceUnavailableException } from "@nestjs/common";
 import { AppConfigService, type StorageConfig } from "../config/app-config.service";
+
+/** A key as uploads name them: a folder, then a random name (e.g. videos/<uuid>.mp4). */
+const UPLOADED_KEY = /^[a-z]+\/[0-9a-f-]+\.[a-z0-9]+$/;
 
 /**
  * The only code that talks to object storage: any S3-compatible bucket
@@ -46,5 +49,21 @@ export class StorageService {
       }),
     );
     return `${this.config.publicUrl}/${key}`;
+  }
+
+  /**
+   * Deletes the file behind one of this bucket's URLs, as putPublicObject
+   * returned it. Anything else -- a YouTube link, another site's file --
+   * isn't ours to delete and is left alone, as is everything when storage
+   * isn't set up.
+   */
+  async deletePublicObject(url: string): Promise<void> {
+    if (this.config.provider !== "s3" || !this.client) return;
+    const prefix = `${this.config.publicUrl}/`;
+    if (!url.startsWith(prefix)) return;
+    const key = url.slice(prefix.length);
+    if (!UPLOADED_KEY.test(key)) return;
+
+    await this.client.send(new DeleteObjectCommand({ Bucket: this.config.bucket, Key: key }));
   }
 }

@@ -289,8 +289,10 @@ endpoint list. Order emails are sent -- confirmation and status updates to the c
 and a new-order email to the store, plus a review reminder to account
 customers a few days after delivery, with staff choosing the customer
 emails' wording in the admin (see `docs/architecture.md`'s "Customer
-emails"); SMS and online payment (JazzCash, Easypaisa, cards) are not. Image **upload** is
-implemented (`POST /uploads/images`, to an S3-compatible bucket — see
+emails"); SMS and online payment (JazzCash, Easypaisa, cards) are not. Image and product
+video **upload** is implemented (`POST /uploads/images` and
+`/uploads/videos`, to an S3-compatible bucket; a product's video can also
+be a YouTube link — see
 `docs/architecture.md`'s "Image uploads and storage"). Do not add
 business features without an explicit request — see `docs/requirements.md`
 for the agreed MVP scope before starting any of it, and update that

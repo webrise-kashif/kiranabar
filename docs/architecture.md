@@ -158,8 +158,29 @@ storage:setup` creates such a bucket for development.
   streams in, so an oversized upload is cut off rather than buffered.
 - **Names:** each object gets a random key (`images/<uuid>.<ext>`), so a URL
   never changes content and is served `Cache-Control: immutable`.
-- **Not handled yet:** deleting a file when its product image or collection
-  image is removed, and files uploaded but never attached. Both leave
+- **Videos:** `POST /api/v1/uploads/videos` works the same way for a
+  product's one video (`videoUrl`): MP4 or WebM, recognised by their first
+  bytes (an `ftyp` box that isn't QuickTime's; an EBML header declaring
+  `webm`), up to 50 MB, stored as `videos/<uuid>.<ext>`. QuickTime `.mov`
+  (an iPhone's default) and Matroska `.mkv` are refused: most browsers
+  can't play them. Files are played as uploaded -- nothing converts or
+  shrinks them -- so longer videos belong on YouTube: `videoUrl` also
+  takes a YouTube link (watch, youtu.be, shorts, embed), which the store
+  plays in YouTube's privacy-enhanced player (`youtube-nocookie.com`).
+  Which links count is one shared rule (`productVideoUrlSchema` and
+  `youtubeVideoId` in `packages/validation`). A reverse proxy in front of
+  the API must allow request bodies this big (e.g. nginx
+  `client_max_body_size 51m`).
+- **A removed video's file is deleted:** when staff remove or replace a
+  product's uploaded video, or delete the product, `ProductsService`
+  deletes the file (`StorageService.deletePublicObject`) once no product
+  shows it. This runs after the save and never fails it -- a file left
+  behind only costs storage, so a failure is logged instead. Only this
+  bucket's upload keys are ever deleted; YouTube links and other sites'
+  files are left alone.
+- **Not handled yet:** deleting a file when its product image or
+  collection image is removed, and files uploaded but never attached
+  (e.g. a video uploaded in the form, then removed before saving). Both leave
   unreferenced objects in the bucket; a cleanup job can sweep them later.
 
 Environment configuration is centralized in `apps/api/src/config`:

@@ -24,6 +24,7 @@ const PRODUCT = {
   collectionId: null,
   collection: null,
   images: [],
+  videoUrl: null,
   inventory: { quantityAvailable: 10, quantityReserved: 0, version: 0 },
   variants: [],
 };
@@ -188,5 +189,93 @@ describe("ProductFormPage", () => {
     // An emptied field must be sent as null ("clear it") -- omitting it
     // would leave the stored value unchanged.
     expect(patchBody).toMatchObject({ salePrice: null, description: null });
+  });
+
+  describe("video", () => {
+    const YOUTUBE = "https://youtu.be/dQw4w9WgXcQ";
+    const COLLECTIONS = () =>
+      jsonResponse({ data: { items: [], total: 0, page: 1, pageSize: 100 } });
+    const INVENTORY = () =>
+      jsonResponse({ data: { quantityAvailable: 10, quantityReserved: 0, version: 0 } });
+
+    it("puts the video first, then the image, and creates the product with it", async () => {
+      let postBody: unknown;
+      mockFetchRoutes({
+        "GET /collections": COLLECTIONS,
+        "POST /products": (init) => {
+          postBody = JSON.parse(init?.body as string);
+          return jsonResponse({ data: PRODUCT }, 201);
+        },
+        "GET /products/p1/inventory": INVENTORY,
+        "GET /products/p1": () => jsonResponse({ data: PRODUCT }),
+      });
+
+      renderAt("/products/new");
+      const user = userEvent.setup();
+
+      const video = screen.getByLabelText("Upload a video file");
+      const image = screen.getByLabelText("Image");
+      expect(video.compareDocumentPosition(image) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+      await user.type(screen.getByLabelText(/^Name/), "Classic Tee");
+      await user.type(screen.getByLabelText(/^Slug/), "classic-tee");
+      await user.type(screen.getByLabelText(/^SKU/), "TSHIRT-001");
+      await user.type(screen.getByLabelText(/^Price/), "24.99");
+      await user.type(screen.getByLabelText("YouTube link"), YOUTUBE);
+      await user.click(screen.getByRole("button", { name: "Use link" }));
+      await user.click(screen.getByRole("button", { name: "Create product" }));
+
+      expect(await screen.findByRole("heading", { name: "Edit Classic Tee" })).toBeInTheDocument();
+      expect(postBody).toMatchObject({ videoUrl: YOUTUBE });
+    });
+
+    it("manages an existing product's video in its media section, saving straight away", async () => {
+      const patches: unknown[] = [];
+      let current: Record<string, unknown> = { ...PRODUCT, videoUrl: YOUTUBE };
+      mockFetchRoutes({
+        "GET /collections": COLLECTIONS,
+        "GET /products/p1/inventory": INVENTORY,
+        "GET /products/p1": () => jsonResponse({ data: current }),
+        "PATCH /products/p1": (init) => {
+          const body = JSON.parse(init?.body as string) as Record<string, unknown>;
+          patches.push(body);
+          current = { ...current, ...body };
+          return jsonResponse({ data: current });
+        },
+      });
+
+      renderAt("/products/p1");
+      const user = userEvent.setup();
+
+      const media = within(
+        (await screen.findByRole("heading", { name: "Video and images" })).closest("section")!,
+      );
+      // Not part of the details form above.
+      const saveButton = screen.getByRole("button", { name: "Save changes" });
+      expect(within(saveButton.closest("form")!).queryByLabelText("YouTube link")).toBeNull();
+      expect(media.getByRole("img", { name: "YouTube video preview" })).toBeInTheDocument();
+
+      await user.click(media.getByRole("button", { name: "Remove video" }));
+
+      expect(await media.findByText("No video")).toBeInTheDocument();
+      expect(patches).toEqual([{ videoUrl: null }]);
+    });
+
+    it("shows why a video couldn't be saved", async () => {
+      mockFetchRoutes({
+        "GET /collections": COLLECTIONS,
+        "GET /products/p1/inventory": INVENTORY,
+        "GET /products/p1": () => jsonResponse({ data: { ...PRODUCT, videoUrl: YOUTUBE } }),
+        "PATCH /products/p1": () =>
+          jsonResponse({ error: { code: "FORBIDDEN", message: "Not allowed" } }, 403),
+      });
+
+      renderAt("/products/p1");
+
+      await userEvent.setup().click(await screen.findByRole("button", { name: "Remove video" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Not allowed");
+      expect(screen.getByRole("img", { name: "YouTube video preview" })).toBeInTheDocument();
+    });
   });
 });

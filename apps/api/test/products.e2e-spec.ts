@@ -56,7 +56,7 @@ describe("Products (e2e)", () => {
   });
 
   afterAll(async () => {
-    await prisma.product.deleteMany({ where: { slug } });
+    await prisma.product.deleteMany({ where: { slug: { startsWith: slug } } });
     await app.close();
   });
 
@@ -147,6 +147,152 @@ describe("Products (e2e)", () => {
         .expect(200);
 
       expect(res.body.data).toMatchObject({ price: "19.99", salePrice: null, description: null });
+    });
+  });
+
+  describe("video", () => {
+    const YOUTUBE = "https://youtu.be/dQw4w9WgXcQ";
+
+    it("creates a product with a video", async () => {
+      const res = await request(app.getHttpServer())
+        .post("/api/v1/products")
+        .set("Cookie", adminCookies)
+        .send({
+          name: "Spec Video Product",
+          slug: `${slug}-video`,
+          sku: `${sku}-VIDEO`,
+          price: "10.00",
+          videoUrl: "http://localhost:7070/kiranabar-images/videos/spec.mp4",
+        })
+        .expect(201);
+
+      expect(res.body.data.videoUrl).toBe("http://localhost:7070/kiranabar-images/videos/spec.mp4");
+    });
+
+    it("adds a YouTube video that shoppers see", async () => {
+      const res = await request(app.getHttpServer())
+        .patch(`/api/v1/products/${productId}`)
+        .set("Cookie", adminCookies)
+        .send({ videoUrl: YOUTUBE })
+        .expect(200);
+      expect(res.body.data.videoUrl).toBe(YOUTUBE);
+
+      const shopper = await request(app.getHttpServer())
+        .get(`/api/v1/products/${slug}`)
+        .expect(200);
+      expect(shopper.body.data.videoUrl).toBe(YOUTUBE);
+    });
+
+    it("rejects a link that isn't a video", async () => {
+      const res = await request(app.getHttpServer())
+        .patch(`/api/v1/products/${productId}`)
+        .set("Cookie", adminCookies)
+        .send({ videoUrl: "https://kiranabar.pk/some-page" })
+        .expect(400);
+
+      expect(JSON.stringify(res.body.error)).toContain("Paste a YouTube link");
+    });
+
+    it("removes the video with null", async () => {
+      const res = await request(app.getHttpServer())
+        .patch(`/api/v1/products/${productId}`)
+        .set("Cookie", adminCookies)
+        .send({ videoUrl: null })
+        .expect(200);
+
+      expect(res.body.data.videoUrl).toBeNull();
+    });
+  });
+
+  // Requires the local S3-compatible storage (docker compose / CI's service).
+  describe("video files in storage", () => {
+    const MP4 = Buffer.concat([
+      Buffer.from([0x00, 0x00, 0x00, 0x18]),
+      Buffer.from("ftypisom"),
+      Buffer.from([0x00, 0x00, 0x02, 0x00]),
+      Buffer.from("isomiso2"),
+      Buffer.from("rest-of-the-video"),
+    ]);
+    let made = 0;
+
+    const admin = () => ({
+      post: (path: string) =>
+        request(app.getHttpServer()).post(`/api/v1${path}`).set("Cookie", adminCookies),
+      patch: (path: string) =>
+        request(app.getHttpServer()).patch(`/api/v1${path}`).set("Cookie", adminCookies),
+      delete: (path: string) =>
+        request(app.getHttpServer()).delete(`/api/v1${path}`).set("Cookie", adminCookies),
+    });
+
+    async function uploadVideo(): Promise<string> {
+      const res = await admin().post("/uploads/videos").attach("file", MP4, "clip.mp4").expect(201);
+      return (res.body as { data: { url: string } }).data.url;
+    }
+
+    async function productWith(videoUrl: string): Promise<string> {
+      made += 1;
+      const res = await admin()
+        .post("/products")
+        .send({
+          name: `Spec Video File ${made}`,
+          slug: `${slug}-file-${made}`,
+          sku: `${sku}-FILE-${made}`,
+          price: "10.00",
+          videoUrl,
+        })
+        .expect(201);
+      return res.body.data.id as string;
+    }
+
+    /** Whether a browser can still play the file. */
+    const isStored = async (url: string) => (await fetch(url)).status === 200;
+
+    it("deletes the file when the video is removed", async () => {
+      const url = await uploadVideo();
+      const id = await productWith(url);
+      expect(await isStored(url)).toBe(true);
+
+      await admin().patch(`/products/${id}`).send({ videoUrl: null }).expect(200);
+
+      expect(await isStored(url)).toBe(false);
+    });
+
+    it("deletes the old file when the video is replaced, keeping the new one", async () => {
+      const old = await uploadVideo();
+      const replacement = await uploadVideo();
+      const id = await productWith(old);
+
+      await admin().patch(`/products/${id}`).send({ videoUrl: replacement }).expect(200);
+
+      expect(await isStored(old)).toBe(false);
+      expect(await isStored(replacement)).toBe(true);
+      await admin().patch(`/products/${id}`).send({ videoUrl: null }).expect(200);
+    });
+
+    it("keeps the file while it's unchanged, or another product still shows it", async () => {
+      const url = await uploadVideo();
+      const first = await productWith(url);
+      const second = await productWith(url);
+
+      await admin().patch(`/products/${first}`).send({ name: "Renamed" }).expect(200);
+      expect(await isStored(url)).toBe(true);
+
+      await admin().patch(`/products/${first}`).send({ videoUrl: null }).expect(200);
+      expect(await isStored(url)).toBe(true);
+
+      await admin().patch(`/products/${second}`).send({ videoUrl: null }).expect(200);
+      expect(await isStored(url)).toBe(false);
+    });
+
+    it("deletes the file when its product is deleted", async () => {
+      const url = await uploadVideo();
+      const id = await productWith(url);
+
+      await admin().delete(`/products/${id}`).expect(200);
+      expect(await isStored(url)).toBe(true); // archived, not deleted
+      await admin().delete(`/products/${id}/permanent`).expect(200);
+
+      expect(await isStored(url)).toBe(false);
     });
   });
 

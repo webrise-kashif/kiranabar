@@ -101,6 +101,12 @@ at endpoints ahead of time.
   products and collections, stored in an S3-compatible bucket. A product's
   photo can still be added by URL. Collection images show on the store's
   "Shop by collection" tiles.
+- **Product video**: one per product -- a pasted YouTube link, or an
+  uploaded MP4 or WebM (up to 50 MB). The store's product page opens on
+  it -- first in the gallery, in the main photo's place -- and plays it
+  only when the shopper presses play (a YouTube video's player loads only
+  then). Choosing a photo, or a variant with its own photo, shows that
+  instead.
 - **Order management**: view orders (filter by status, e.g. those waiting
   to be confirmed), see the customer's phone and email with the history of
   other orders to the same phone (delivered / returned / cancelled) -- the

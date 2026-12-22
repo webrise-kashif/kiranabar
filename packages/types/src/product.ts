@@ -82,6 +82,8 @@ export interface Product {
   collectionId: string | null;
   collection: CollectionSummary | null;
   images: ProductImage[];
+  /** A YouTube link or an uploaded MP4/WebM; shown first, before the photos. */
+  videoUrl: string | null;
   inventory: ProductInventory | null;
   /** Always an array, even for a product with no variants. */
   variants: ProductVariant[];
@@ -114,5 +116,10 @@ export interface ProductDetail extends Product {
 
 /** What `POST /uploads/images` returns: where the stored image can be read. */
 export interface UploadedImage {
+  url: string;
+}
+
+/** What `POST /uploads/videos` returns: where the stored video can be played. */
+export interface UploadedVideo {
   url: string;
 }

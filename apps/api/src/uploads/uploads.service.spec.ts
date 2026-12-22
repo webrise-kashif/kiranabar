@@ -74,4 +74,56 @@ describe("UploadsService", () => {
     );
     expect(storage.putPublicObject).not.toHaveBeenCalled();
   });
+
+  describe("videos", () => {
+    /** An MP4-family file's first box: its size, "ftyp", then the brand. */
+    const ftyp = (brand: string) => [0x00, 0x00, 0x00, 0x18, ...Buffer.from(`ftyp${brand}`)];
+    /** A Matroska-family file: the EBML header, then its document type. */
+    const ebml = (docType: string) => [
+      0x1a,
+      0x45,
+      0xdf,
+      0xa3,
+      0x9f,
+      0x42,
+      0x82,
+      0x84,
+      ...Buffer.from(docType),
+    ];
+
+    it.each([
+      ["an MP4", ftyp("isom"), "mp4", "video/mp4"],
+      ["an MP4 from a phone", ftyp("mp42"), "mp4", "video/mp4"],
+      ["a WebM", ebml("webm"), "webm", "video/webm"],
+    ] as const)("stores %s under a random name", async (_name, bytes, extension, contentType) => {
+      const upload = file([...bytes], "rest-of-the-video");
+
+      const result = await service.uploadVideo(upload);
+
+      const [key, body, type] = storage.putPublicObject.mock.calls[0]!;
+      expect(key).toMatch(new RegExp(`^videos/[0-9a-f-]{36}\\.${extension}$`));
+      expect(body).toBe(upload.buffer);
+      expect(type).toBe(contentType);
+      expect(result).toEqual({ url: `https://images.test/${key}` });
+    });
+
+    it.each([
+      // QuickTime: iPhones' default, but most browsers outside Safari can't play it.
+      ["a QuickTime .mov", ftyp("qt  ")],
+      ["a Matroska .mkv", ebml("matroska")],
+      ["an image", SIGNATURES.png],
+      ["a text file", [...Buffer.from("hello, world")]],
+    ])("refuses %s without storing anything", async (_name, bytes) => {
+      await expect(service.uploadVideo(file([...bytes], ""))).rejects.toThrow(
+        new BadRequestException("Choose an MP4 or WebM video"),
+      );
+      expect(storage.putPublicObject).not.toHaveBeenCalled();
+    });
+
+    it("asks for a file when none was sent", async () => {
+      await expect(service.uploadVideo(undefined)).rejects.toThrow(
+        new BadRequestException("Choose a video to upload"),
+      );
+    });
+  });
 });

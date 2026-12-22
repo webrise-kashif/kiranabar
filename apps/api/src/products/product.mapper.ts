@@ -106,6 +106,7 @@ export function toProduct(
       .slice()
       .sort((a, b) => a.position - b.position)
       .map(toProductImage),
+    videoUrl: product.videoUrl,
     inventory: product.inventory ? toInventory(product.inventory) : null,
     variants: product.variants.map(toProductVariant),
     rating,

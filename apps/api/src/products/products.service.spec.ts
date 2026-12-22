@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CollectionsService } from "../collections/collections.service";
 import type { PrismaService } from "../prisma/prisma.service";
 import type { CheckoutSettingsService } from "../settings/checkout-settings.service";
+import type { StorageService } from "../storage/storage.service";
 import { ProductsService } from "./products.service";
 
 const DB_PRODUCT = {
@@ -17,6 +18,7 @@ const DB_PRODUCT = {
   status: "ACTIVE" as const,
   collectionId: null,
   collection: null,
+  videoUrl: null as string | null,
   images: [],
   inventory: {
     id: "inv-1",
@@ -92,16 +94,19 @@ describe("ProductsService", () => {
   let prisma: ReturnType<typeof buildPrismaMock>;
   let collectionsService: ReturnType<typeof buildCollectionsServiceMock>;
   let settings: { get: ReturnType<typeof vi.fn> };
+  let storage: { deletePublicObject: ReturnType<typeof vi.fn> };
   let service: ProductsService;
 
   beforeEach(() => {
     prisma = buildPrismaMock();
     collectionsService = buildCollectionsServiceMock();
     settings = { get: vi.fn().mockResolvedValue({ lowStockThreshold: 5 }) };
+    storage = { deletePublicObject: vi.fn().mockResolvedValue(undefined) };
     service = new ProductsService(
       prisma as unknown as PrismaService,
       collectionsService as unknown as CollectionsService,
       settings as unknown as CheckoutSettingsService,
+      storage as unknown as StorageService,
     );
   });
 
@@ -401,6 +406,35 @@ describe("ProductsService", () => {
         expect.objectContaining({ data: { price: "15.00", salePrice: null } }),
       );
       expect(result.salePrice).toBeNull();
+    });
+  });
+
+  describe("a removed video's file", () => {
+    const VIDEO = "http://localhost:7070/kiranabar-images/videos/abc.mp4";
+
+    // The product is saved either way: a file left behind only costs
+    // storage, while a failed save would lose staff's changes.
+    it("is deleted after the save, and a failure to delete never fails it", async () => {
+      prisma.product.findUnique.mockResolvedValue({ ...DB_PRODUCT, videoUrl: VIDEO });
+      prisma.product.update.mockResolvedValue(DB_PRODUCT);
+      prisma.product.count.mockResolvedValue(0);
+      storage.deletePublicObject.mockRejectedValue(new Error("storage down"));
+
+      await expect(service.update("prod-1", { videoUrl: null })).resolves.toMatchObject({
+        id: "prod-1",
+        videoUrl: null,
+      });
+      expect(storage.deletePublicObject).toHaveBeenCalledWith(VIDEO);
+    });
+
+    it("is deleted after the product is, and a failure to delete never fails it", async () => {
+      prisma.product.findUnique.mockResolvedValue({ status: "ARCHIVED", videoUrl: VIDEO });
+      prisma.product.delete.mockResolvedValue(DB_PRODUCT);
+      prisma.product.count.mockResolvedValue(0);
+      storage.deletePublicObject.mockRejectedValue(new Error("storage down"));
+
+      await expect(service.remove("prod-1")).resolves.toBeUndefined();
+      expect(storage.deletePublicObject).toHaveBeenCalledWith(VIDEO);
     });
   });
 

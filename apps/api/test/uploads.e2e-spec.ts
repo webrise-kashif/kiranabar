@@ -131,4 +131,55 @@ describe("Uploads (e2e)", () => {
 
     expect(res.body).toMatchObject({ error: { message: "Images can be at most 5 MB" } });
   });
+
+  describe("videos", () => {
+    // The start of an MP4: a 24-byte "ftyp" box with the "isom" brand.
+    const MP4 = Buffer.concat([
+      Buffer.from([0x00, 0x00, 0x00, 0x18]),
+      Buffer.from("ftypisom"),
+      Buffer.from([0x00, 0x00, 0x02, 0x00]),
+      Buffer.from("isomiso2"),
+      Buffer.from("rest-of-the-video"),
+    ]);
+    const uploadVideo = () => request(app.getHttpServer()).post("/api/v1/uploads/videos");
+
+    it("rejects a CUSTOMER", async () => {
+      await uploadVideo().set("Cookie", customerCookies).attach("file", MP4, "a.mp4").expect(403);
+    });
+
+    it("stores an ADMIN's MP4 and returns a URL anyone can play it from", async () => {
+      const res = await uploadVideo()
+        .set("Cookie", adminCookies)
+        .attach("file", MP4, "clip.mp4")
+        .expect(201);
+
+      const { url } = (res.body as { data: { url: string } }).data;
+      uploadedUrls.push(url);
+      expect(url).toMatch(/\/videos\/[0-9a-f-]{36}\.mp4$/);
+
+      const video = await fetch(url);
+      expect(video.status).toBe(200);
+      expect(video.headers.get("content-type")).toBe("video/mp4");
+    });
+
+    it("refuses a file that isn't a video", async () => {
+      const res = await uploadVideo()
+        .set("Cookie", adminCookies)
+        .attach("file", PNG, { filename: "clip.mp4", contentType: "video/mp4" })
+        .expect(400);
+
+      expect(res.body).toMatchObject({ error: { message: "Choose an MP4 or WebM video" } });
+    });
+
+    it("refuses a video over 50 MB with 413", async () => {
+      const tooBig = Buffer.concat([MP4, Buffer.alloc(50 * 1024 * 1024)]);
+
+      const res = await uploadVideo()
+        .set("Cookie", adminCookies)
+        .attach("file", tooBig, "huge.mp4")
+        .expect(413);
+
+      expect(res.body).toMatchObject({ error: { message: "Videos can be at most 50 MB" } });
+    });
+  });
 });

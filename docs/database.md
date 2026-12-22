@@ -218,7 +218,7 @@ product. Instead:
 
 ```
 Product (id, name, slug, description, collectionId, status, sku, price,
-          salePrice, currency, ... — completely unchanged)
+          salePrice, currency, videoUrl, ... — completely unchanged)
   ├── Inventory (its own row, unchanged)
   └── ProductVariant[] (optional, 0..N)
         id, productId, sku, price, salePrice, currency,
@@ -256,7 +256,8 @@ Product (id, name, slug, description, collectionId, status, sku, price,
 - **URL only — no binary data in Postgres.** `url` usually comes from
   `POST /uploads/images` (object storage -- see "Image uploads and storage"
   in `docs/architecture.md`), or any other image URL; the database never
-  stores image bytes. The same goes for `collections.image_url`.
+  stores image bytes. The same goes for `collections.image_url` and
+  `products.video_url` (a YouTube link or `POST /uploads/videos`' URL).
 - **`position`** (integer, ascending) orders a product's gallery.
 - **`isPrimary`** flags the lead image. Still **not** enforced at the
   database level as "exactly one true per product" — Postgres partial
