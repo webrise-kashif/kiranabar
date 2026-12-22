@@ -200,7 +200,7 @@ onBeforeUnmount(() => document.removeEventListener("keydown", closeOnEscape));
         <RichText
           v-if="product.description"
           :text="product.description"
-          class="mt-4 text-sm text-gray-700"
+          class="mt-4 line-clamp-3 text-sm text-gray-700"
         />
         <NuxtLink
           :to="`/products/${product.slug}`"
