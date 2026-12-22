@@ -115,9 +115,9 @@ describe("Email log (e2e)", () => {
 
     const confirmation = items.find((item) => item.kind === "ORDER_PLACED")!;
     expect(confirmation).toMatchObject({ to: guestEmail, orderId });
-    // SAVED where EMAIL_PROVIDER=log (saved to a file), NOT_SENT where it's
-    // none -- never SENT, since no email leaves a test run.
-    expect(["SAVED", "NOT_SENT"]).toContain(confirmation.status);
+    // Saved to a file: test runs never send email, whatever apps/api/.env
+    // says (vitest.config.e2e.ts sets EMAIL_PROVIDER=log).
+    expect(confirmation.status).toBe("SAVED");
   });
 
   it("shows one in full, with the guest's private order link hidden", async () => {

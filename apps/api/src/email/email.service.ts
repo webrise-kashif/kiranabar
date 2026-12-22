@@ -20,6 +20,18 @@ export interface EmailMessage {
   orderId?: string;
 }
 
+/**
+ * Addresses that can't belong to anyone (RFC 2606): the made-up ones test
+ * runs and previews use, e.g. smoke-guest-1@example.com.
+ */
+const TEST_ADDRESS =
+  /@(?:[^@]+\.)?(?:example\.(?:com|net|org)|[^@.]+\.(?:test|example|invalid|localhost))$/i;
+
+/** A test address as the recipient, or as the shopper a store email is about. */
+function isForTestAddress(message: EmailMessage): boolean {
+  return [message.to, message.replyTo].some((address) => address && TEST_ADDRESS.test(address));
+}
+
 /** Where "log" mode saves emails; overridable for tests. */
 export const EMAIL_LOG_DIR = Symbol("EMAIL_LOG_DIR");
 
@@ -57,30 +69,34 @@ export class EmailService {
       await this.record(message, "FAILED", error instanceof Error ? error.message : String(error));
       throw error;
     }
-    // In development ("log") the email is only written to a file.
-    await this.record(message, this.config.email.provider === "log" ? "SAVED" : "SENT");
+    await this.record(message, this.savesToFile(message) ? "SAVED" : "SENT");
+  }
+
+  /**
+   * In development ("log") every email is only written to a file -- and so
+   * is any email for a made-up test address, even with a real SMTP server
+   * (a test run against a dev API that sends real email).
+   */
+  private savesToFile(message: EmailMessage): boolean {
+    return this.config.email.provider === "log" || isForTestAddress(message);
   }
 
   private async deliver(message: EmailMessage): Promise<void> {
     const email = this.config.email;
     // The log's labels stay here: they're not part of the email.
     const { kind: _kind, orderId: _orderId, ...mail } = message;
-    switch (email.provider) {
-      case "none":
-        return;
-      case "log":
-        return this.saveToFile(mail);
-      case "smtp":
-        // One connection setup for the life of the app.
-        this.transporter ??= nodemailer.createTransport({
-          host: email.host,
-          port: email.port,
-          secure: email.secure,
-          ...(email.user ? { auth: { user: email.user, pass: email.pass } } : {}),
-        });
-        await this.transporter.sendMail({ from: email.from, ...mail });
-        return;
+    // send() never gets here with "none".
+    if (email.provider !== "smtp" || this.savesToFile(message)) {
+      return this.saveToFile(mail);
     }
+    // One connection setup for the life of the app.
+    this.transporter ??= nodemailer.createTransport({
+      host: email.host,
+      port: email.port,
+      secure: email.secure,
+      ...(email.user ? { auth: { user: email.user, pass: email.pass } } : {}),
+    });
+    await this.transporter.sendMail({ from: email.from, ...mail });
   }
 
   private async record(message: EmailMessage, status: EmailStatus, error?: string) {

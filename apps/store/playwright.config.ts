@@ -33,6 +33,10 @@ export default defineConfig({
       // migrated, seeded database: the tests sign in as the seeded admin.
       command: "pnpm --filter @kiranabar/api start",
       cwd: "../..",
+      // Saves emails as files instead of sending them. A dev API that's
+      // already running is reused as it is, but it never emails the tests'
+      // made-up addresses either (see apps/api/src/email/email.service.ts).
+      env: { EMAIL_PROVIDER: "log" },
       url: `${API_URL}/health`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,

@@ -11,6 +11,10 @@ export default defineConfig({
     // checkout settings (delivery fee, cash-on-delivery limit), which
     // would leak into other files' checkouts if they ran alongside it.
     fileParallelism: false,
+    // Emails are saved as files (apps/api/.mail/), never sent, even when
+    // apps/api/.env has a real SMTP server: the specs email made-up
+    // addresses, and the store's own. Environment variables win over .env.
+    env: { EMAIL_PROVIDER: "log" },
   },
   plugins: [swc.vite()],
 });
