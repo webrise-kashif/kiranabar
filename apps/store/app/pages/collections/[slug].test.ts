@@ -34,6 +34,7 @@ function product(id: string, name: string): Product {
     status: "ACTIVE",
     collectionId: "c1",
     collection: { id: "c1", name: "Kitchen", slug: "kitchen" },
+    videoUrl: null,
     images: [],
     inventory: { quantityAvailable: 5, quantityReserved: 0, version: 0 },
     variants: [],

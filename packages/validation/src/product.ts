@@ -44,6 +44,60 @@ export const updateProductImageSchema = createProductImageSchema.partial().exten
 });
 export type UpdateProductImageInput = z.infer<typeof updateProductImageSchema>;
 
+const YOUTUBE_HOSTS = new Set([
+  "youtube.com",
+  "www.youtube.com",
+  "m.youtube.com",
+  "youtu.be",
+  "www.youtube-nocookie.com",
+]);
+const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
+
+/**
+ * An http(s) link's parts. A regex rather than `URL`, which this package
+ * can't count on in every client (React Native's is incomplete).
+ */
+function linkParts(link: string): { host: string; path: string; query: string } | null {
+  const match = /^https?:\/\/([^/?#]+)([^?#]*)(\?[^#]*)?(#.*)?$/i.exec(link);
+  if (!match) return null;
+  return { host: match[1]!.toLowerCase(), path: match[2] ?? "", query: match[3] ?? "" };
+}
+
+/**
+ * The video in a YouTube link (watch, youtu.be, shorts, or embed), or null
+ * for anything else -- e.g. to build the player's address from a link staff
+ * pasted.
+ */
+export function youtubeVideoId(link: string): string | null {
+  const parts = linkParts(link);
+  if (!parts || !YOUTUBE_HOSTS.has(parts.host)) return null;
+  const [first, second] = parts.path.split("/").filter(Boolean);
+  const id =
+    parts.host === "youtu.be"
+      ? first
+      : first === "watch"
+        ? /[?&]v=([^&]*)/.exec(parts.query)?.[1]
+        : first === "shorts" || first === "embed"
+          ? second
+          : undefined;
+  return id && YOUTUBE_ID.test(id) ? id : null;
+}
+
+/** A video file browsers play: an MP4 or WebM, as POST /uploads/videos stores them. */
+function isVideoFile(link: string): boolean {
+  const parts = linkParts(link);
+  return parts !== null && /\.(mp4|webm)$/i.test(parts.path);
+}
+
+/** A product's one video: a YouTube link, or an uploaded video file. */
+export const productVideoUrlSchema = z
+  .string()
+  .trim()
+  .max(2000)
+  .refine((link) => youtubeVideoId(link) !== null || isVideoFile(link), {
+    message: "Paste a YouTube link, or upload an MP4 or WebM video",
+  });
+
 export const createProductSchema = z
   .object({
     name: z.string().trim().min(1, "Name is required").max(200),
@@ -56,6 +110,7 @@ export const createProductSchema = z
     status: productStatusSchema.default("DRAFT"),
     collectionId: z.string().uuid().optional(),
     images: z.array(createProductImageSchema).max(20).optional(),
+    videoUrl: productVideoUrlSchema.optional(),
     /** Starting `quantityAvailable`; reserved always starts at 0 -- nothing can be reserved before the product exists. */
     initialQuantity: z.coerce.number().int().min(0).default(0),
   })
@@ -76,6 +131,8 @@ export const updateProductSchema = z
     currency: currencySchema.optional(),
     status: productStatusSchema.optional(),
     collectionId: z.string().uuid().nullable().optional(),
+    /** `null` removes the video. */
+    videoUrl: productVideoUrlSchema.nullable().optional(),
   })
   .refine((data) => !data.salePrice || !data.price || Number(data.salePrice) < Number(data.price), {
     message: "salePrice must be less than price",

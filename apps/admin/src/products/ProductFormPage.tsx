@@ -13,6 +13,7 @@ import { useFlashMessage } from "../lib/use-flash-message";
 import { inputClass } from "../lib/ui";
 import { createProduct, fetchProduct, updateProduct } from "./api";
 import { ProductImagesEditor } from "./ProductImagesEditor";
+import { ProductVideoField } from "./ProductVideoField";
 import { ProductInventoryEditor } from "./ProductInventoryEditor";
 import { ProductVariantsEditor } from "./ProductVariantsEditor";
 
@@ -77,6 +78,9 @@ export function ProductFormPage() {
   // Create only: becomes the new product's primary photo. An existing
   // product's photos are managed in ProductImagesEditor below the form.
   const [imageUrl, setImageUrl] = useState<string | null>(null);
+  // Create only, likewise: an existing product's video is saved on its own,
+  // in the "Video and images" section.
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (isCreate) return;
@@ -107,6 +111,7 @@ export function ProductFormPage() {
     event.preventDefault();
     setSubmitError(null);
     setSaved(false);
+
     setSubmitting(true);
 
     try {
@@ -121,6 +126,7 @@ export function ProductFormPage() {
           currency: STORE_CURRENCY,
           status: form.status,
           collectionId: orUndefined(form.collectionId),
+          videoUrl: videoUrl ?? undefined,
           initialQuantity: form.initialQuantity,
           images: imageUrl ? [{ url: imageUrl, isPrimary: true }] : undefined,
         });
@@ -293,6 +299,12 @@ export function ProductFormPage() {
             </Field>
           )}
           {isCreate && (
+            <div className="flex flex-col gap-2 sm:col-span-2">
+              <span className="text-sm font-medium text-gray-700">Video</span>
+              <ProductVideoField value={videoUrl} onChange={setVideoUrl} />
+            </div>
+          )}
+          {isCreate && (
             <div className="sm:col-span-2">
               <ImageUploadField
                 id="product-image"
@@ -319,13 +331,27 @@ export function ProductFormPage() {
 
       {product && (
         <div className="mt-6 flex max-w-2xl flex-col gap-6">
-          <ProductImagesEditor
-            productId={product.id}
-            images={product.images}
-            onChange={() => {
-              void fetchProduct(product.id).then(setProduct);
-            }}
-          />
+          <section className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
+            <h3 className="mb-4 text-sm font-semibold text-gray-900">Video and images</h3>
+            <h4 className="mb-3 text-xs font-semibold tracking-wide text-gray-500 uppercase">
+              Video
+            </h4>
+            <ProductVideoField
+              value={product.videoUrl}
+              onChange={async (url) => {
+                setProduct(await updateProduct(product.id, { videoUrl: url }));
+              }}
+            />
+            <div className="mt-6 border-t border-gray-100 pt-6">
+              <ProductImagesEditor
+                productId={product.id}
+                images={product.images}
+                onChange={() => {
+                  void fetchProduct(product.id).then(setProduct);
+                }}
+              />
+            </div>
+          </section>
           <ProductInventoryEditor productId={product.id} />
           <ProductVariantsEditor
             productId={product.id}

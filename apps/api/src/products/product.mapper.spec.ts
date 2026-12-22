@@ -13,6 +13,7 @@ const BASE_PRODUCT = {
   status: "ACTIVE" as const,
   collectionId: null,
   collection: null,
+  videoUrl: null,
   images: [],
   inventory: null,
   variants: [],

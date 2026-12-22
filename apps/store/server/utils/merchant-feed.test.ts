@@ -15,6 +15,7 @@ function product(overrides: Partial<Product> = {}): Product {
     status: "ACTIVE",
     collectionId: "c1",
     collection: { id: "c1", name: "Earrings", slug: "earrings" },
+    videoUrl: null,
     images: [
       {
         id: "i2",

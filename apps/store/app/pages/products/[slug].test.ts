@@ -32,6 +32,7 @@ function product(overrides: Record<string, unknown> = {}) {
     collectionId: "c1",
     collection: { id: "c1", name: "Shirts", slug: "shirts" },
     images: [image()],
+    videoUrl: null,
     inventory: { quantityAvailable: 10, quantityReserved: 0, version: 0 },
     variants: [],
     rating: { average: null, count: 0 },
@@ -257,6 +258,96 @@ describe("Product detail page", () => {
     expect(main().attributes()).toMatchObject({
       src: "https://cdn.example.com/tee-back.jpg",
       alt: "Tee, back",
+    });
+  });
+
+  describe("video", () => {
+    const YOUTUBE = "https://youtu.be/dQw4w9WgXcQ";
+    const thumb = (wrapper: Awaited<ReturnType<typeof mountAt>>) =>
+      wrapper.find("button[aria-label='Show video']");
+    const playButton = (wrapper: Awaited<ReturnType<typeof mountAt>>) =>
+      wrapper.find("button[aria-label='Play video']");
+
+    it("opens on the video, first in the gallery, with YouTube's player loaded only on play", async () => {
+      mockFetchRoutes({
+        "/products/classic-tee": () => jsonResponse({ data: product({ videoUrl: YOUTUBE }) }),
+      });
+      const wrapper = await mountAt("classic-tee");
+
+      // First in the strip, chosen, with YouTube's still of the video.
+      const buttons = wrapper.findAll("[data-gallery] button");
+      expect(buttons[0]?.attributes("aria-label")).toBe("Show video");
+      expect(thumb(wrapper).attributes("aria-pressed")).toBe("true");
+      expect(thumb(wrapper).find("img").attributes("src")).toBe(
+        "https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg",
+      );
+      // In the photo's place: the still and a play button, not the player yet.
+      expect(wrapper.find("[data-main-image]").exists()).toBe(false);
+      expect(playButton(wrapper).find("img").attributes("src")).toBe(
+        "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+      );
+      expect(wrapper.find("iframe").exists()).toBe(false);
+
+      await playButton(wrapper).trigger("click");
+
+      const player = wrapper.find("iframe");
+      expect(player.attributes("src")).toBe(
+        "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&rel=0",
+      );
+      expect(player.attributes("title")).toBe("Classic Tee video");
+    });
+
+    it("switches to a photo from its thumbnail, and back to the video, playing it", async () => {
+      mockFetchRoutes({
+        "/products/classic-tee": () => jsonResponse({ data: product({ videoUrl: YOUTUBE }) }),
+      });
+      const wrapper = await mountAt("classic-tee");
+
+      await wrapper.find("button[aria-label='Show image 1']").trigger("click");
+      expect(wrapper.find("[data-main-image]").attributes("src")).toBe(
+        "https://cdn.example.com/tee-front.jpg",
+      );
+      expect(playButton(wrapper).exists()).toBe(false);
+      expect(thumb(wrapper).attributes("aria-pressed")).toBe("false");
+
+      // Choosing the video's thumbnail means "watch it".
+      await thumb(wrapper).trigger("click");
+      expect(wrapper.find("iframe").attributes("src")).toContain("autoplay=1");
+    });
+
+    it("opens on an uploaded video file, waiting to be played", async () => {
+      const file = "https://cdn.example.com/videos/abc.mp4";
+      mockFetchRoutes({
+        "/products/classic-tee": () => jsonResponse({ data: product({ videoUrl: file }) }),
+      });
+      const wrapper = await mountAt("classic-tee");
+
+      const video = wrapper.find("main video");
+      expect(video.attributes("src")).toBe(file);
+      expect(video.attributes()).toHaveProperty("controls");
+      expect(video.attributes()).not.toHaveProperty("autoplay");
+      expect(wrapper.findAll("[data-gallery] button")[0]?.attributes("aria-label")).toBe(
+        "Show video",
+      );
+    });
+
+    it("shows the video alone when there are no photos", async () => {
+      mockFetchRoutes({
+        "/products/classic-tee": () =>
+          jsonResponse({ data: product({ images: [], videoUrl: YOUTUBE }) }),
+      });
+      const wrapper = await mountAt("classic-tee");
+
+      expect(playButton(wrapper).exists()).toBe(true);
+      expect(wrapper.find("[data-gallery]").exists()).toBe(false);
+    });
+
+    it("offers no video when the product has none", async () => {
+      mockFetchRoutes({ "/products/classic-tee": () => jsonResponse({ data: product() }) });
+      const wrapper = await mountAt("classic-tee");
+
+      expect(thumb(wrapper).exists()).toBe(false);
+      expect(wrapper.find("[data-main-image]").exists()).toBe(true);
     });
   });
 
@@ -581,6 +672,27 @@ describe("Product detail page", () => {
         "Color: Blue · Size: M",
       ]);
       expect(wrapper.find("button[type=submit]").attributes("disabled")).toBeDefined();
+    });
+
+    it("shows the chosen variant's photo in place of the product's video", async () => {
+      mockFetchRoutes({
+        "/products/classic-tee": () =>
+          jsonResponse({
+            data: product({
+              videoUrl: "https://youtu.be/dQw4w9WgXcQ",
+              images: [image(), RED_IMAGE],
+              variants: [variant({ images: [RED_IMAGE] })],
+            }),
+          }),
+      });
+      const wrapper = await mountAt("classic-tee");
+      expect(wrapper.find("[data-main-image]").exists()).toBe(false);
+
+      await wrapper.find("input[type=radio][value=v1]").setValue(true);
+
+      expect(wrapper.find("[data-main-image]").attributes("src")).toBe(
+        "https://cdn.example.com/tee-red.jpg",
+      );
     });
 
     it("switches price, stock, and photos to the chosen variant", async () => {

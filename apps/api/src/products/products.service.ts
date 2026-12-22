@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from "@nestjs/common";
 import type {
@@ -25,6 +26,7 @@ import { Prisma } from "@prisma/client";
 import { CollectionsService } from "../collections/collections.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { CheckoutSettingsService } from "../settings/checkout-settings.service";
+import { StorageService } from "../storage/storage.service";
 import { stockSummary } from "./stock-level";
 import {
   PRODUCT_INCLUDE,
@@ -70,10 +72,13 @@ function normalizeInitialImages(images: CreateProductImageInput[]): NormalizedIm
 
 @Injectable()
 export class ProductsService {
+  private readonly logger = new Logger(ProductsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly collectionsService: CollectionsService,
     private readonly settings: CheckoutSettingsService,
+    private readonly storage: StorageService,
   ) {}
 
   async create(input: CreateProductInput): Promise<Product> {
@@ -93,6 +98,7 @@ export class ProductsService {
           currency: input.currency,
           status: input.status,
           collectionId: input.collectionId,
+          videoUrl: input.videoUrl,
           images: input.images?.length
             ? { create: normalizeInitialImages(input.images) }
             : undefined,
@@ -251,6 +257,9 @@ export class ProductsService {
         include: PRODUCT_INCLUDE,
       });
 
+      if (existing.videoUrl && existing.videoUrl !== product.videoUrl) {
+        await this.discardVideo(existing.videoUrl);
+      }
       return toProduct(product, (await ratingsByProduct(this.prisma, [id])).get(id));
     } catch (error) {
       this.rethrowWriteError(error);
@@ -279,7 +288,7 @@ export class ProductsService {
   async remove(id: string): Promise<void> {
     const existing = await this.prisma.product.findUnique({
       where: { id },
-      select: { status: true },
+      select: { status: true, videoUrl: true },
     });
 
     if (!existing) {
@@ -294,6 +303,24 @@ export class ProductsService {
       await this.prisma.product.delete({ where: { id } });
     } catch (error) {
       this.rethrowDeleteError(error);
+    }
+    if (existing.videoUrl) {
+      await this.discardVideo(existing.videoUrl);
+    }
+  }
+
+  /**
+   * Deletes an uploaded video's file once no product shows it any more
+   * (StorageService ignores YouTube links and other sites' files). Runs
+   * after the save, and never fails it: a file left behind only costs
+   * storage.
+   */
+  private async discardVideo(url: string): Promise<void> {
+    try {
+      if ((await this.prisma.product.count({ where: { videoUrl: url } })) > 0) return;
+      await this.storage.deletePublicObject(url);
+    } catch (error) {
+      this.logger.warn(`Couldn't delete the video file ${url}: ${String(error)}`);
     }
   }
 

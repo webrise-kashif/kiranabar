@@ -76,8 +76,9 @@ export function ProductImagesEditor({
   }
 
   return (
-    <section className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-      <h3 className="mb-4 text-sm font-semibold text-gray-900">Images</h3>
+    // Sits in the product page's "Video and images" section, after the video.
+    <div>
+      <h4 className="mb-3 text-xs font-semibold tracking-wide text-gray-500 uppercase">Images</h4>
 
       {images.length > 0 && (
         <ul className="mb-4 divide-y divide-gray-100 border-y border-gray-100">
@@ -168,6 +169,6 @@ export function ProductImagesEditor({
           {error}
         </p>
       )}
-    </section>
+    </div>
   );
 }

@@ -201,6 +201,10 @@ model Product {
   collectionId String?     @map("collection_id")
   collection   Collection? @relation(fields: [collectionId], references: [id], onDelete: SetNull)
 
+  /// The product's one video: a YouTube link, or an uploaded MP4/WebM
+  /// (POST /uploads/videos). Shown first in the store's gallery.
+  videoUrl String? @map("video_url")
+
   images        ProductImage[]
   inventory     Inventory?
   cartItems     CartItem[]

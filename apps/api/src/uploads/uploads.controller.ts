@@ -12,30 +12,39 @@ import {
   type NestInterceptor,
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
-import type { UploadedImage } from "@kiranabar/types";
+import type { UploadedImage, UploadedVideo } from "@kiranabar/types";
 import { catchError, throwError, type Observable } from "rxjs";
 import { Roles } from "../auth/decorators/roles.decorator";
-import { UploadsService, type ImageFile } from "./uploads.service";
+import { UploadsService, type UploadFile } from "./uploads.service";
 
 const MAX_IMAGE_MB = 5;
+/** Enough for a short product clip from a phone; longer videos belong on YouTube. */
+const MAX_VIDEO_MB = 50;
 
 /** multer reports an oversized file as "File too large"; say what the limit is. */
-@Injectable()
-class ImageSizeLimitMessage implements NestInterceptor {
-  intercept(_context: ExecutionContext, next: CallHandler): Observable<unknown> {
-    return next
-      .handle()
-      .pipe(
-        catchError((error: unknown) =>
-          throwError(() =>
-            error instanceof PayloadTooLargeException
-              ? new PayloadTooLargeException(`Images can be at most ${MAX_IMAGE_MB} MB`)
-              : error,
+function sizeLimitMessage(message: string) {
+  @Injectable()
+  class SizeLimitMessage implements NestInterceptor {
+    intercept(_context: ExecutionContext, next: CallHandler): Observable<unknown> {
+      return next
+        .handle()
+        .pipe(
+          catchError((error: unknown) =>
+            throwError(() =>
+              error instanceof PayloadTooLargeException
+                ? new PayloadTooLargeException(message)
+                : error,
+            ),
           ),
-        ),
-      );
+        );
+    }
   }
+  return SizeLimitMessage;
 }
+
+/** Only ever one file per upload, cut off as soon as it passes the limit. */
+const oneFileOf = (megabytes: number) =>
+  FileInterceptor("file", { limits: { fileSize: megabytes * 1024 * 1024, files: 1 } });
 
 /**
  * File uploads, for any client (multipart/form-data, field "file"). Returns
@@ -52,10 +61,21 @@ export class UploadsController {
   // The size limit is enforced while the upload streams in, so an oversized
   // file is cut off rather than buffered in full.
   @UseInterceptors(
-    ImageSizeLimitMessage,
-    FileInterceptor("file", { limits: { fileSize: MAX_IMAGE_MB * 1024 * 1024, files: 1 } }),
+    sizeLimitMessage(`Images can be at most ${MAX_IMAGE_MB} MB`),
+    oneFileOf(MAX_IMAGE_MB),
   )
-  uploadImage(@UploadedFile() file: ImageFile | undefined): Promise<UploadedImage> {
+  uploadImage(@UploadedFile() file: UploadFile | undefined): Promise<UploadedImage> {
     return this.uploadsService.uploadImage(file);
+  }
+
+  @Roles("ADMIN", "SUPER_ADMIN")
+  @Post("videos")
+  @HttpCode(HttpStatus.CREATED)
+  @UseInterceptors(
+    sizeLimitMessage(`Videos can be at most ${MAX_VIDEO_MB} MB`),
+    oneFileOf(MAX_VIDEO_MB),
+  )
+  uploadVideo(@UploadedFile() file: UploadFile | undefined): Promise<UploadedVideo> {
+    return this.uploadsService.uploadVideo(file);
   }
 }
