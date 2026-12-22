@@ -13,7 +13,7 @@ const { sendMail, createTransport } = vi.hoisted(() => {
 vi.mock("nodemailer", () => ({ default: { createTransport }, createTransport }));
 
 const MESSAGE = {
-  to: "ayesha@example.com",
+  to: "ayesha@gmail.com",
   subject: "We've received your order #1A2B3C4D",
   html: "<p>Thank you</p>",
   text: "Thank you",
@@ -65,9 +65,9 @@ describe("EmailService", () => {
 
     const files = readdirSync(dir);
     expect(files).toHaveLength(1);
-    expect(files[0]).toMatch(/^\d{8}-\d{6}-\d{3}-ayesha-example-com\.html$/);
+    expect(files[0]).toMatch(/^\d{8}-\d{6}-\d{3}-ayesha-gmail-com\.html$/);
     const saved = readFileSync(join(dir, files[0]!), "utf8");
-    expect(saved).toContain("To: ayesha@example.com");
+    expect(saved).toContain("To: ayesha@gmail.com");
     expect(saved).toContain("Subject: We've received your order #1A2B3C4D");
     expect(saved).toContain("<p>Thank you</p>");
     expect(createTransport).not.toHaveBeenCalled();
@@ -110,11 +110,43 @@ describe("EmailService", () => {
       secure: false,
       user: "u",
       pass: "p",
-    }).send({ ...MESSAGE, replyTo: "customer@example.com" });
+    }).send({ ...MESSAGE, replyTo: "customer@gmail.com" });
 
     expect(sendMail).toHaveBeenCalledWith(
-      expect.objectContaining({ replyTo: "customer@example.com" }),
+      expect.objectContaining({ replyTo: "customer@gmail.com" }),
     );
+  });
+
+  describe("made-up test addresses (example.com, .test, ...)", () => {
+    // Test runs and previews use them, sometimes against a dev API that
+    // has a real SMTP server: those emails are saved, never sent.
+    it.each(["smoke-guest-1@example.com", "a@example.org", "b@shop.test", "c@x.invalid"])(
+      "saves an email to %s to a file instead of sending it",
+      async (to) => {
+        await service(SMTP, dir).send({ ...MESSAGE, to, kind: "ORDER_PLACED" });
+
+        expect(sendMail).not.toHaveBeenCalled();
+        expect(readdirSync(dir)).toHaveLength(1);
+        expect(emailLog.record).toHaveBeenCalledWith(expect.objectContaining({ to }), "SAVED");
+      },
+    );
+
+    it("saves the store's email about a test shopper's order (Reply-To) too", async () => {
+      await service(SMTP, dir).send({
+        ...MESSAGE,
+        to: "kiranabarofficial@gmail.com",
+        replyTo: "smoke-guest-1@example.com",
+      });
+
+      expect(sendMail).not.toHaveBeenCalled();
+      expect(readdirSync(dir)).toHaveLength(1);
+    });
+
+    it("still sends to a real address that merely looks similar", async () => {
+      await service(SMTP, dir).send({ ...MESSAGE, to: "ali@example.com.pk" });
+
+      expect(sendMail).toHaveBeenCalled();
+    });
   });
 
   it("connects without a login when the server needs none", async () => {

@@ -534,9 +534,17 @@ history":
 picks: `smtp` (any SMTP server, via `nodemailer` -- Gmail with an app
 password, or a transactional service such as Brevo or Resend), `log` (each
 email saved as an HTML file under `apps/api/.mail/`, to open in a browser
-during development), or `none` (the default, and what the test suites run
-with). The provider is checked at startup like image storage's:
-`EMAIL_PROVIDER=smtp` without `SMTP_HOST` and `EMAIL_FROM` fails fast.
+during development), or `none` (the default). The provider is checked at
+startup like image storage's: `EMAIL_PROVIDER=smtp` without `SMTP_HOST` and
+`EMAIL_FROM` fails fast.
+
+- **Test runs never send email**, even when `apps/api/.env` has a real SMTP
+  server: the API e2e suite (`vitest.config.e2e.ts`) and the API the browser
+  smoke tests start run with `EMAIL_PROVIDER=log`. A dev API that's already
+  running is reused by the smoke tests as it is, so `EmailService` also saves
+  -- never sends -- any email to a made-up address (`example.com/.net/.org`,
+  `.test`, `.example`, `.invalid`, `.localhost`; RFC 2606), or the store's
+  email about such a shopper's order (its Reply-To). It's logged as SAVED.
 
 - **Staff choose the wording** of the customer emails (not the new-order
   email to the store): `EmailWordingService` (`apps/api/src/settings/`)
