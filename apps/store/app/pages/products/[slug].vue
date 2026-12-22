@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { ProductImage } from "@kiranabar/types";
-import { youtubeVideoId } from "@kiranabar/validation";
 
 const route = useRoute();
 const slug = computed(() => String(route.params.slug));
@@ -182,27 +181,9 @@ function showVideo() {
   playing.value = true;
 }
 
-/**
- * A YouTube video plays in YouTube's player (privacy-enhanced mode), shown
- * as its still until played -- the player is a heavy download no shopper
- * should pay for unasked. A file plays in the browser's own player.
- */
-const video = computed(() => {
-  const url = product.value?.videoUrl;
-  if (!url) return null;
-  const id = youtubeVideoId(url);
-  return id
-    ? {
-        youtube: true as const,
-        player: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`,
-        still: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
-        thumbnail: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`,
-      }
-    : { youtube: false as const, url };
-});
 // The video takes the photo's place when chosen, and always when there are no photos.
 const mainShowsVideo = computed(
-  () => video.value !== null && (showingVideo.value || !mainImage.value),
+  () => !!product.value?.videoUrl && (showingVideo.value || !mainImage.value),
 );
 </script>
 
@@ -235,54 +216,14 @@ const mainShowsVideo = computed(
       <div class="grid gap-8 md:grid-cols-2">
         <div>
           <div
-            v-if="mainShowsVideo && video"
+            v-if="mainShowsVideo"
             class="aspect-square w-full overflow-hidden rounded-lg border border-gray-200 bg-black"
           >
-            <template v-if="video.youtube">
-              <iframe
-                v-if="playing"
-                :src="video.player"
-                :title="`${product.name} video`"
-                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                allowfullscreen
-                referrerpolicy="strict-origin-when-cross-origin"
-                class="h-full w-full"
-              />
-              <button
-                v-else
-                type="button"
-                aria-label="Play video"
-                class="group relative block h-full w-full"
-                @click="playing = true"
-              >
-                <img
-                  :src="video.still"
-                  :alt="`${product.name} video`"
-                  width="800"
-                  height="800"
-                  loading="eager"
-                  fetchpriority="high"
-                  class="h-full w-full object-cover"
-                />
-                <span class="absolute inset-0 flex items-center justify-center" aria-hidden="true">
-                  <span
-                    class="flex h-16 w-16 items-center justify-center rounded-full bg-white/90 shadow-lg transition group-hover:scale-105 group-hover:bg-white"
-                  >
-                    <svg viewBox="0 0 24 24" class="ml-1 h-7 w-7 fill-gray-900">
-                      <path d="M8 5v14l11-7z" />
-                    </svg>
-                  </span>
-                </span>
-              </button>
-            </template>
-            <video
-              v-else
-              :src="video.url"
-              controls
-              :autoplay="playing"
-              playsinline
-              preload="metadata"
-              class="h-full w-full object-contain"
+            <ProductVideoPlayer
+              v-model:playing="playing"
+              :url="product.videoUrl!"
+              :name="product.name"
+              eager
             />
           </div>
           <img
@@ -299,39 +240,16 @@ const mainShowsVideo = computed(
           <div v-else class="aspect-square w-full rounded-lg bg-gray-100" aria-hidden="true" />
 
           <div
-            v-if="gallery.length > 1 || (video && gallery.length > 0)"
+            v-if="gallery.length > 1 || (product.videoUrl && gallery.length > 0)"
             data-gallery
             class="mt-4 flex gap-3"
           >
-            <button
-              v-if="video"
-              type="button"
-              aria-label="Show video"
-              :aria-pressed="mainShowsVideo"
-              class="relative h-20 w-20 overflow-hidden rounded-md border-2 bg-gray-900"
-              :class="mainShowsVideo ? 'border-primary' : 'border-transparent'"
+            <ProductVideoThumbnail
+              v-if="product.videoUrl"
+              :url="product.videoUrl"
+              :pressed="mainShowsVideo"
               @click="showVideo"
-            >
-              <img
-                v-if="video.youtube"
-                :src="video.thumbnail"
-                alt=""
-                width="80"
-                height="80"
-                loading="lazy"
-                decoding="async"
-                class="h-full w-full object-cover"
-              />
-              <span class="absolute inset-0 flex items-center justify-center" aria-hidden="true">
-                <span
-                  class="flex h-8 w-8 items-center justify-center rounded-full bg-white/90 shadow"
-                >
-                  <svg viewBox="0 0 24 24" class="ml-0.5 h-4 w-4 fill-gray-900">
-                    <path d="M8 5v14l11-7z" />
-                  </svg>
-                </span>
-              </span>
-            </button>
+            />
             <button
               v-for="(galleryImage, index) in gallery"
               :key="galleryImage.id"

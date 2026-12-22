@@ -36,6 +36,16 @@ const image = computed(() => {
   return undefined;
 });
 
+// Like the product page: a product's video comes first, waiting to be played.
+const showingVideo = ref(true);
+const playing = ref(false);
+// A chosen variant (a colour, say) is shown by its photo.
+watch(selectedVariantId, () => {
+  showingVideo.value = false;
+  playing.value = false;
+});
+const showsVideo = computed(() => !!props.product.videoUrl && (showingVideo.value || !image.value));
+
 const closeButton = ref<HTMLButtonElement | null>(null);
 
 // On the document, not the dialog: adding to the cart disables the submit
@@ -65,23 +75,64 @@ onBeforeUnmount(() => document.removeEventListener("keydown", closeOnEscape));
         ref="closeButton"
         type="button"
         aria-label="Close"
-        class="absolute top-3 right-3 rounded-md px-2 py-1 text-xl leading-none text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+        class="absolute top-3 right-3 z-10 rounded-md bg-white/90 px-2 py-1 text-xl leading-none text-gray-500 shadow-sm hover:bg-gray-100 hover:text-gray-900"
         @click="emit('close')"
       >
         ×
       </button>
 
-      <img
-        v-if="image"
-        :src="image.url"
-        :alt="image.altText ?? product.name"
-        width="600"
-        height="600"
-        loading="lazy"
-        decoding="async"
-        class="aspect-square h-auto w-full rounded-md object-cover"
-      />
-      <div v-else class="aspect-square w-full rounded-md bg-gray-100" aria-hidden="true" />
+      <div>
+        <div v-if="showsVideo" class="aspect-square w-full overflow-hidden rounded-md bg-black">
+          <ProductVideoPlayer
+            v-model:playing="playing"
+            :url="product.videoUrl!"
+            :name="product.name"
+          />
+        </div>
+        <img
+          v-else-if="image"
+          :src="image.url"
+          :alt="image.altText ?? product.name"
+          width="600"
+          height="600"
+          loading="lazy"
+          decoding="async"
+          class="aspect-square h-auto w-full rounded-md object-cover"
+        />
+        <div v-else class="aspect-square w-full rounded-md bg-gray-100" aria-hidden="true" />
+
+        <div v-if="product.videoUrl && image" class="mt-3 flex gap-3">
+          <ProductVideoThumbnail
+            :url="product.videoUrl"
+            :pressed="showsVideo"
+            @click="
+              showingVideo = true;
+              playing = true;
+            "
+          />
+          <button
+            type="button"
+            aria-label="Show image 1"
+            :aria-pressed="!showsVideo"
+            class="h-20 w-20 overflow-hidden rounded-md border-2"
+            :class="!showsVideo ? 'border-primary' : 'border-transparent'"
+            @click="
+              showingVideo = false;
+              playing = false;
+            "
+          >
+            <img
+              :src="image.url"
+              :alt="image.altText ?? product.name"
+              width="80"
+              height="80"
+              loading="lazy"
+              decoding="async"
+              class="h-full w-full object-cover"
+            />
+          </button>
+        </div>
+      </div>
 
       <div>
         <h2 class="pr-8 text-xl font-bold tracking-tight text-gray-900">{{ product.name }}</h2>

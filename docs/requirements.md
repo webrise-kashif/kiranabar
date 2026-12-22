@@ -106,7 +106,7 @@ at endpoints ahead of time.
   it -- first in the gallery, in the main photo's place -- and plays it
   only when the shopper presses play (a YouTube video's player loads only
   then). Choosing a photo, or a variant with its own photo, shows that
-  instead.
+  instead. The product listings' quick view opens on it the same way.
 - **Order management**: view orders (filter by status, e.g. those waiting
   to be confirmed), see the customer's phone and email with the history of
   other orders to the same phone (delivered / returned / cancelled) -- the
