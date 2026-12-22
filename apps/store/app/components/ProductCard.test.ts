@@ -288,6 +288,84 @@ describe("ProductCard", () => {
       expect(wrapper.find("[role=dialog] [role=status]").text()).toBe("Added to cart.");
     });
 
+    describe("video", () => {
+      const YOUTUBE = "https://youtu.be/dQw4w9WgXcQ";
+      const PHOTO = {
+        id: "i1",
+        url: "https://cdn.example.com/tee.jpg",
+        altText: "Tee, front",
+        position: 0,
+        isPrimary: true,
+        variantId: null,
+      };
+
+      async function openQuickView(props: Partial<Product>) {
+        const wrapper = await mountCard(props);
+        await wrapper.find("button[data-quick-view]").trigger("click");
+        return { wrapper, dialog: () => wrapper.find("[role=dialog]") };
+      }
+
+      it("opens on the product's video, playing it only when asked", async () => {
+        const { dialog } = await openQuickView({ images: [PHOTO], videoUrl: YOUTUBE });
+
+        expect(dialog().find("button[aria-label='Show video']").attributes("aria-pressed")).toBe(
+          "true",
+        );
+        expect(
+          dialog().find("img[src='https://cdn.example.com/tee.jpg'][width='600']").exists(),
+        ).toBe(false);
+        expect(dialog().find("iframe").exists()).toBe(false);
+
+        await dialog().find("button[aria-label='Play video']").trigger("click");
+
+        expect(dialog().find("iframe").attributes("src")).toBe(
+          "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&rel=0",
+        );
+      });
+
+      it("switches to the photo and back", async () => {
+        const { dialog } = await openQuickView({ images: [PHOTO], videoUrl: YOUTUBE });
+
+        await dialog().find("button[aria-label='Show image 1']").trigger("click");
+        expect(dialog().find("img[width='600']").attributes("src")).toBe(
+          "https://cdn.example.com/tee.jpg",
+        );
+        expect(dialog().find("iframe").exists()).toBe(false);
+
+        await dialog().find("button[aria-label='Show video']").trigger("click");
+        expect(dialog().find("iframe").exists()).toBe(true);
+      });
+
+      it("plays an uploaded file in the browser's player", async () => {
+        const file = "https://cdn.example.com/videos/abc.mp4";
+        const { dialog } = await openQuickView({ images: [PHOTO], videoUrl: file });
+
+        expect(dialog().find("video").attributes("src")).toBe(file);
+      });
+
+      it("shows the chosen variant's photo in place of the video", async () => {
+        const red = { ...PHOTO, id: "i2", url: "https://cdn.example.com/red.jpg", variantId: "v1" };
+        const { dialog } = await openQuickView({
+          images: [PHOTO],
+          videoUrl: YOUTUBE,
+          variants: [variant({ images: [red] })],
+        });
+
+        await dialog().find("input[type=radio]").setValue();
+
+        expect(dialog().find("img[width='600']").attributes("src")).toBe(
+          "https://cdn.example.com/red.jpg",
+        );
+      });
+
+      it("shows no video controls for a product without one", async () => {
+        const { dialog } = await openQuickView({ images: [PHOTO] });
+
+        expect(dialog().find("button[aria-label='Show video']").exists()).toBe(false);
+        expect(dialog().find("button[aria-label='Show image 1']").exists()).toBe(false);
+      });
+    });
+
     it("makes the shopper choose an option, then prices and adds that variant", async () => {
       const bodies = mockCart();
       const wrapper = await mountCard({
